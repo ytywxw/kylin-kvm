@@ -14,6 +14,8 @@ IMAGE="deskflow-deb-builder:bullseye"
 CACHE="$REPO/.build-cache"
 DIST="$REPO/dist"
 QT_VERSION="${QT_VERSION:-6.7.3}"
+# Docker Hub 在本机网络不可直连，默认用 daocloud 代理
+BASE_IMAGE="${BASE_IMAGE:-docker.m.daocloud.io/library/debian:bullseye}"
 
 FRESH=0
 for a in "$@"; do
@@ -35,13 +37,15 @@ mkdir -p "$CACHE" "$DIST"
 
 if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
   say "构建编译环境镜像 $IMAGE（首次约 3-5 分钟）"
-  docker build --platform linux/amd64 -t "$IMAGE" \
+  docker build --platform linux/amd64 \
+      --build-arg BASE_IMAGE="$BASE_IMAGE" \
+      -t "$IMAGE" \
       -f "$REPO/scripts/docker/Dockerfile.builder" "$REPO/scripts/docker" \
     || die "镜像构建失败"
 fi
 
 TTY_OPT=""
-[ -t 1 ] && TTY_OPT="-t"
+if [ -t 1 ]; then TTY_OPT="-t"; fi
 
 say "开始编译（首次约 40-70 分钟，主要耗在 Qt6；后续重跑会复用缓存）"
 docker run --rm -i $TTY_OPT --platform linux/amd64 \

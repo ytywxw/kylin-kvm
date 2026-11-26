@@ -1,9 +1,11 @@
 # 构建环境：Debian bullseye（glibc 2.31，与银河麒麟 V10 SP1 一致）
 # 目的：产出可在 Kylin V10 SP1 上直接运行的自包含 deb（Qt6 等全部自带）
-FROM debian:bullseye
+# 基础镜像默认走 daocloud 代理（Docker Hub 直连不通），可用 --build-arg BASE_IMAGE= 覆盖
+ARG BASE_IMAGE=docker.m.daocloud.io/library/debian:bullseye
+FROM ${BASE_IMAGE}
 
-ARG DEBIAN_MIRROR=https://mirrors.tuna.tsinghua.edu.cn/debian
-ARG DEBIAN_SEC_MIRROR=https://mirrors.tuna.tsinghua.edu.cn/debian-security
+ARG DEBIAN_MIRROR=http://mirrors.tuna.tsinghua.edu.cn/debian
+ARG DEBIAN_SEC_MIRROR=http://mirrors.tuna.tsinghua.edu.cn/debian-security
 
 RUN set -eux; \
     sed -i "s|http://deb.debian.org/debian|${DEBIAN_MIRROR}|g; s|http://security.debian.org/debian-security|${DEBIAN_SEC_MIRROR}|g" /etc/apt/sources.list; \

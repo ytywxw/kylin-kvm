@@ -186,9 +186,14 @@ ver_field() { sed -n "s/^set(DESKFLOW_VERSION_$1 \([0-9]*\)).*/\1/p" "$SRC/CMake
 DESKFLOW_VERSION="$(ver_field MAJOR).$(ver_field MINOR).$(ver_field PATCH)"
 
 build_deskflow() {
+  say "准备可写源码副本（lupdate 需要回写 .ts，/src 是只读挂载）"
+  rm -rf "$WORK/src" "$WORK/deskflow-build" "$WORK/stage"
+  mkdir -p "$WORK/src"
+  tar -C "$SRC" --exclude=./.git --exclude=./.build-cache --exclude=./dist -cf - . \
+    | tar -C "$WORK/src" -xf - || die "复制源码失败"
+
   say "配置 Deskflow $DESKFLOW_VERSION"
-  rm -rf "$WORK/deskflow-build" "$WORK/stage"
-  cmake -S "$SRC" -B "$WORK/deskflow-build" -G Ninja \
+  cmake -S "$WORK/src" -B "$WORK/deskflow-build" -G Ninja \
       -DCMAKE_BUILD_TYPE=Release \
       -DCMAKE_INSTALL_PREFIX=/opt/deskflow \
       -DCMAKE_PREFIX_PATH="$PREFIX/qt6;$PREFIX" \
