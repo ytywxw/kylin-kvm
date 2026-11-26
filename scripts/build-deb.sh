@@ -10,7 +10,7 @@
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-IMAGE="deskflow-deb-builder:bullseye"
+IMAGE="deskflow-deb-builder:bullseye-v2"
 CACHE="$REPO/.build-cache"
 DIST="$REPO/dist"
 QT_VERSION="${QT_VERSION:-6.7.3}"

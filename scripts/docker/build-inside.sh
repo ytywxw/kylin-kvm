@@ -231,22 +231,32 @@ package_deb() {
   APP="$ROOT/opt/deskflow"
   mkdir -p "$APP/lib" "$APP/plugins" "$APP/translations" "$ROOT/usr/bin"
 
+  # 依赖库在 prefix 下有三处可能：lib/、lib64/（OpenSSL）、lib/x86_64-linux-gnu/（meson）
+  copy_libs() {
+    local g d f
+    for g in "$@"; do
+      for d in "$PREFIX/lib" "$PREFIX/lib64" "$PREFIX/lib/x86_64-linux-gnu"; do
+        if [ -d "$d" ]; then
+          for f in "$d"/$g; do
+            if [ -e "$f" ]; then cp -a "$f" "$APP/lib/" 2>/dev/null || true; fi
+          done
+        fi
+      done
+    done
+  }
+
   # Qt 运行库
   cp -a "$PREFIX"/qt6/lib/libQt6*.so.6* "$APP/lib/" 2>/dev/null || true
   # OpenSSL 3：Qt 以 -openssl-runtime 方式在运行时 dlopen
-  cp -a "$PREFIX/lib"/libssl.so.3*   "$APP/lib/" 2>/dev/null || true
-  cp -a "$PREFIX/lib"/libcrypto.so.3* "$APP/lib/" 2>/dev/null || true
+  copy_libs 'libssl.so.3*' 'libcrypto.so.3*'
   # libei / libportal
-  cp -a "$PREFIX/lib"/libei.so.1*     "$APP/lib/" 2>/dev/null || true
-  cp -a "$PREFIX/lib"/libportal.so.1* "$APP/lib/" 2>/dev/null || true
+  copy_libs 'libei.so.1*' 'libportal.so.1*'
   # glib（Kylin 只有 2.64，libportal 0.9.1 要 2.72）
-  cp -a "$PREFIX/lib"/libglib-2.0.so.0*   "$APP/lib/" 2>/dev/null || true
-  cp -a "$PREFIX/lib"/libgobject-2.0.so.0* "$APP/lib/" 2>/dev/null || true
-  cp -a "$PREFIX/lib"/libgio-2.0.so.0*    "$APP/lib/" 2>/dev/null || true
-  cp -a "$PREFIX/lib"/libgmodule-2.0.so.0* "$APP/lib/" 2>/dev/null || true
-  # Kylin 只有 xkbcommon 0.10（缺 xkbregistry），必须自带 1.x
-  cp -a /usr/lib/x86_64-linux-gnu/libxkbcommon.so.0*     "$APP/lib/" 2>/dev/null || true
-  cp -a /usr/lib/x86_64-linux-gnu/libxkbcommon-x11.so.0* "$APP/lib/" 2>/dev/null || true
+  copy_libs 'libglib-2.0.so.0*' 'libgobject-2.0.so.0*' 'libgio-2.0.so.0*' 'libgmodule-2.0.so.0*'
+  # Kylin 只有 xkbcommon 0.10 且无 xkbregistry，必须自带 1.x 三件套
+  cp -a /usr/lib/x86_64-linux-gnu/libxkbcommon.so.0*      "$APP/lib/" 2>/dev/null || true
+  cp -a /usr/lib/x86_64-linux-gnu/libxkbcommon-x11.so.0*  "$APP/lib/" 2>/dev/null || true
+  cp -a /usr/lib/x86_64-linux-gnu/libxkbregistry.so.0*    "$APP/lib/" 2>/dev/null || true
 
   # Qt 插件
   local p
