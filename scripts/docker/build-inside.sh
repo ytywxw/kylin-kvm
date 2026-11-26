@@ -66,8 +66,8 @@ build_openssl() {
   tar -xzf "$DL/openssl-$OPENSSL_VERSION.tar.gz" -C "$WORK/openssl-src" --strip-components=1
   cd "$WORK/openssl-build"
   "$WORK/openssl-src/config" --prefix="$PREFIX" --openssldir="$PREFIX/ssl" \
-      shared no-tests no-docs no-legacy >"$LOG/openssl.log" 2>&1 \
-    || die "OpenSSL 配置失败，见 $LOG/openssl.log"
+      shared no-tests no-legacy >"$LOG/openssl.log" 2>&1 \
+    || { tail -20 "$LOG/openssl.log"; die "OpenSSL 配置失败"; }
   make -j"$JOBS"       >>"$LOG/openssl.log" 2>&1 || die "OpenSSL 编译失败"
   make install_sw install_ssldirs >>"$LOG/openssl.log" 2>&1 || die "OpenSSL 安装失败"
   stamp openssl; ok "OpenSSL 完成"
@@ -77,6 +77,14 @@ build_openssl() {
 build_libei() {
   if stamped libei; then ok "libei 已就绪"; return; fi
   say "构建 libei $LIBEI_VERSION"
+  # libei 的 proto 代码生成需要 python jinja2
+  if ! python3 -c "import jinja2" >/dev/null 2>&1; then
+    say "安装 libei 依赖的 python 模块 jinja2"
+    pip3 install --no-cache-dir \
+        -i https://mirrors.tuna.tsinghua.edu.cn/pypi/web/simple \
+        --trusted-host mirrors.tuna.tsinghua.edu.cn jinja2 >>"$LOG/libei.log" 2>&1 \
+      || die "jinja2 安装失败，见 $LOG/libei.log"
+  fi
   fetch "https://gitlab.freedesktop.org/libinput/libei/-/archive/$LIBEI_VERSION/libei-$LIBEI_VERSION.tar.gz" \
         "libei-$LIBEI_VERSION.tar.gz"
   rm -rf "$WORK/libei-src" "$WORK/libei-build"
@@ -198,7 +206,7 @@ build_deskflow() {
       -DCMAKE_INSTALL_PREFIX=/opt/deskflow \
       -DCMAKE_PREFIX_PATH="$PREFIX/qt6;$PREFIX" \
       -DOPENSSL_ROOT_DIR="$PREFIX" \
-      -DBUILD_TESTS=OFF -DSKIP_BUILD_TESTS=ON -DBUILD_INSTALLER=OFF \
+      -DBUILD_TESTS=OFF -DSKIP_BUILD_TESTS=ON -DBUILD_INSTALLER=ON \
       -DCMAKE_INSTALL_RPATH=/opt/deskflow/lib \
       -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON \
       >"$LOG/deskflow-configure.log" 2>&1 \

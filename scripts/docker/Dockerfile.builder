@@ -71,7 +71,7 @@ RUN set -eux; \
     pip3 install --no-cache-dir \
         -i https://mirrors.tuna.tsinghua.edu.cn/pypi/web/simple \
         --trusted-host mirrors.tuna.tsinghua.edu.cn \
-        cmake==3.29.6 meson==1.3.2 ninja==1.11.1.1; \
+        cmake==3.29.6 meson==1.3.2 ninja==1.11.1.1 jinja2; \
     cmake --version | head -1; meson --version
 
 ENV GIT_TERMINAL_PROMPT=0
