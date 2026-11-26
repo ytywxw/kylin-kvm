@@ -1,22 +1,29 @@
 # 构建环境：Debian bullseye（glibc 2.31，与银河麒麟 V10 SP1 一致）
 # 目的：产出可在 Kylin V10 SP1 上直接运行的自包含 deb（Qt6 等全部自带）
 #
-# 注意：
-#  - 基础镜像默认走 daocloud 代理（Docker Hub 直连不通），可用 --build-arg BASE_IMAGE= 覆盖
-#  - bullseye 已 EOL，bullseye-security 的 Packages 索引还在但 pool 文件已被清理（全 404），
-#    因此只保留 bullseye/main（池文件完整），并用 Check-Valid-Until=false 容忍过期 Release
+# 背景（踩过的坑，勿随意改回）：
+#  1) 基础镜像走 daocloud 代理，Docker Hub 本机不可直连
+#  2) bullseye 已 EOL：debian-security 的 pool 已被清空（全 404）；
+#     而 mirrors.tuna 的 bullseye 索引自身残缺（libc6=u14 但 libc6-dev=u11），apt 无解。
+#     因此必须用官方归档 debian-archive：其索引冻结且自洽。
+#  3) 基础镜像自带比归档更新的包（libc6 u14 / perl-base u5 …），
+#     需要 --allow-downgrades 让 apt 降到归档版本对齐。
 ARG BASE_IMAGE=docker.m.daocloud.io/library/debian:bullseye
 FROM ${BASE_IMAGE}
 
-ARG DEBIAN_MIRROR=http://mirrors.tuna.tsinghua.edu.cn/debian
+ARG DEBIAN_MIRROR=http://mirrors.aliyun.com/debian-archive/debian
+ARG DEBIAN_MIRROR_FALLBACK=http://archive.debian.org/debian
 ARG APT_OPTS="-o Acquire::Retries=3 -o Acquire::Check-Valid-Until=false"
 
 RUN set -eux; \
     printf '%s\n' "deb ${DEBIAN_MIRROR} bullseye main" > /etc/apt/sources.list; \
     rm -rf /etc/apt/sources.list.d/*; \
-    apt-get update ${APT_OPTS}; \
-    apt-get install -y --no-install-recommends ${APT_OPTS} \
-        ca-certificates curl wget xz-utils \
+    if ! apt-get update ${APT_OPTS}; then \
+        echo "归档镜像不可用，切换官方归档站"; \
+        printf '%s\n' "deb ${DEBIAN_MIRROR_FALLBACK} bullseye main" > /etc/apt/sources.list; \
+        apt-get update ${APT_OPTS}; \
+    fi; \
+    PKGS="ca-certificates curl wget xz-utils \
         build-essential pkg-config file bison flex gperf perl \
         ninja-build python3 python3-pip python3-setuptools \
         dpkg-dev fakeroot patchelf \
@@ -32,8 +39,12 @@ RUN set -eux; \
         libxkbcommon-dev libxkbcommon-x11-dev \
         libfontconfig1-dev libfreetype6-dev zlib1g-dev \
         libdbus-1-dev libglib2.0-dev libevdev-dev libsystemd-dev libudev-dev \
-        libffi-dev libpcre2-dev libmount-dev gettext \
-    ; \
+        libffi-dev libpcre2-dev libmount-dev gettext"; \
+    if ! apt-get install -y --no-install-recommends --allow-downgrades ${APT_OPTS} ${PKGS}; then \
+        echo "首次安装失败，改为整体降级对齐归档版本后重试"; \
+        apt-get -y --allow-downgrades --no-install-recommends ${APT_OPTS} dist-upgrade; \
+        apt-get install -y --no-install-recommends --allow-downgrades ${APT_OPTS} ${PKGS}; \
+    fi; \
     rm -rf /var/lib/apt/lists/*
 
 # bullseye 自带 cmake 3.18 / meson 0.56，达不到 Qt6、libei、libportal 的下限
