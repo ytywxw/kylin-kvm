@@ -9,7 +9,7 @@ OPENSSL_VERSION="${OPENSSL_VERSION:-3.0.15}"
 LIBEI_VERSION="${LIBEI_VERSION:-1.5.0}"
 LIBPORTAL_VERSION="${LIBPORTAL_VERSION:-0.9.1}"
 GLIB_VERSION="${GLIB_VERSION:-2.72.4}"
-GCC_VERSION="${GCC_VERSION:-11.4.0}"
+GCC_VERSION="${GCC_VERSION:-12.4.0}"
 
 PREFIX=/cache/prefix
 DL=/cache/dl
@@ -192,29 +192,29 @@ build_qttools() {
 }
 
 # ---------------------------------------------------------------- GCC 11
-# Deskflow 用了 95 处 C++20 的 `using enum`，GCC 10 不支持（GCC 11 才实现）。
+# Deskflow 需要 C++20 的 `using enum`（GCC 11+）和数组版 make_shared（GCC 12+）。
 # bullseye 只有 GCC 10、backports 也没有，只能自己编一个（一次性，约 30-50 分钟）。
-build_gcc11() {
-  if stamped gcc11; then ok "GCC 11 已就绪"; return; fi
-  say "构建 GCC $GCC_VERSION（Deskflow 需要 C++20 using enum）"
+build_gcc12() {
+  if stamped gcc12; then ok "GCC 12 已就绪"; return; fi
+  say "构建 GCC $GCC_VERSION（Deskflow 需要 C++20 using enum + 数组版 make_shared，GCC 12 起支持）"
   fetch "https://mirrors.tuna.tsinghua.edu.cn/gnu/gcc/gcc-$GCC_VERSION/gcc-$GCC_VERSION.tar.xz" \
         "gcc-$GCC_VERSION.tar.xz"
   rm -rf "$WORK/gcc-src" "$WORK/gcc-build"
   mkdir -p "$WORK/gcc-src" "$WORK/gcc-build"
   tar -xf "$DL/gcc-$GCC_VERSION.tar.xz" -C "$WORK/gcc-src" --strip-components=1
   cd "$WORK/gcc-build"
-  "$WORK/gcc-src/configure" --prefix="$PREFIX/gcc11" \
+  "$WORK/gcc-src/configure" --prefix="$PREFIX/gcc12" \
       --enable-languages=c,c++ \
       --disable-multilib --disable-bootstrap \
       --disable-libsanitizer --disable-libssp --disable-werror \
       --with-system-zlib \
-      >"$LOG/gcc11.log" 2>&1 \
-    || { tail -30 "$LOG/gcc11.log"; die "GCC 配置失败"; }
-  make -j"$JOBS"       >>"$LOG/gcc11.log" 2>&1 || { tail -30 "$LOG/gcc11.log"; die "GCC 编译失败"; }
-  make install-strip   >>"$LOG/gcc11.log" 2>&1 || make install >>"$LOG/gcc11.log" 2>&1 || die "GCC 安装失败"
-  [ -x "$PREFIX/gcc11/bin/g++" ] || die "GCC 11 未生成 g++"
-  "$PREFIX/gcc11/bin/g++" --version | head -1 || true
-  stamp gcc11; ok "GCC 11 完成"
+      >"$LOG/gcc12.log" 2>&1 \
+    || { tail -30 "$LOG/gcc12.log"; die "GCC 配置失败"; }
+  make -j"$JOBS"       >>"$LOG/gcc12.log" 2>&1 || { tail -30 "$LOG/gcc12.log"; die "GCC 编译失败"; }
+  make install-strip   >>"$LOG/gcc12.log" 2>&1 || make install >>"$LOG/gcc12.log" 2>&1 || die "GCC 安装失败"
+  [ -x "$PREFIX/gcc12/bin/g++" ] || die "GCC 12 未生成 g++"
+  "$PREFIX/gcc12/bin/g++" --version | head -1 || true
+  stamp gcc12; ok "GCC 12 完成"
 }
 
 # ---------------------------------------------------------------- Deskflow 本体
@@ -229,11 +229,11 @@ build_deskflow() {
     | tar -C "$WORK/src" -xf - || die "复制源码失败"
 
   say "配置 Deskflow $DESKFLOW_VERSION"
-  export LD_LIBRARY_PATH="$PREFIX/gcc11/lib64:$PREFIX/gcc11/lib:${LD_LIBRARY_PATH:-}"
+  export LD_LIBRARY_PATH="$PREFIX/gcc12/lib64:$PREFIX/gcc12/lib:${LD_LIBRARY_PATH:-}"
   cmake -S "$WORK/src" -B "$WORK/deskflow-build" -G Ninja \
       -DCMAKE_BUILD_TYPE=Release \
-      -DCMAKE_C_COMPILER="$PREFIX/gcc11/bin/gcc" \
-      -DCMAKE_CXX_COMPILER="$PREFIX/gcc11/bin/g++" \
+      -DCMAKE_C_COMPILER="$PREFIX/gcc12/bin/gcc" \
+      -DCMAKE_CXX_COMPILER="$PREFIX/gcc12/bin/g++" \
       -DCMAKE_INSTALL_PREFIX=/opt/deskflow \
       -DCMAKE_PREFIX_PATH="$PREFIX/qt6;$PREFIX" \
       -DOPENSSL_ROOT_DIR="$PREFIX" \
@@ -285,8 +285,8 @@ package_deb() {
   copy_libs 'libglib-2.0.so.0*' 'libgobject-2.0.so.0*' 'libgio-2.0.so.0*' 'libgmodule-2.0.so.0*'
   # GCC 11 运行时库（Kylin 自带 libstdc++ 来自 GCC 9，缺 GLIBCXX_3.4.29）
   copy_libs 'libstdc++.so.6*' 'libgcc_s.so.1'
-  cp -a "$PREFIX/gcc11/lib64"/libstdc++.so.6* "$APP/lib/" 2>/dev/null || true
-  cp -a "$PREFIX/gcc11/lib64"/libgcc_s.so.1   "$APP/lib/" 2>/dev/null || true
+  cp -a "$PREFIX/gcc12/lib64"/libstdc++.so.6* "$APP/lib/" 2>/dev/null || true
+  cp -a "$PREFIX/gcc12/lib64"/libgcc_s.so.1   "$APP/lib/" 2>/dev/null || true
   # Kylin 只有 xkbcommon 0.10 且无 xkbregistry，必须自带 1.x 三件套
   cp -a /usr/lib/x86_64-linux-gnu/libxkbcommon.so.0*      "$APP/lib/" 2>/dev/null || true
   cp -a /usr/lib/x86_64-linux-gnu/libxkbcommon-x11.so.0*  "$APP/lib/" 2>/dev/null || true
@@ -410,7 +410,7 @@ build_glib
 build_libportal
 build_qtbase
 build_qttools
-build_gcc11
+build_gcc12
 build_deskflow
 package_deb
 

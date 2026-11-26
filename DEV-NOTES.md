@@ -111,7 +111,8 @@ git diff --stat upstream/master     # 相对上游改了哪些文件
 ## 6. 构建 amd64 deb（自包含，可直接装在本机）
 
 本机没有 Qt6、glibc 只有 2.31，所以 deb 必须**自带 Qt6 运行库**。另外 Deskflow 用了 95 处 C++20 的
-`using enum`，GCC 11 才支持，而 bullseye/backports 只有 GCC 10 —— 脚本会自己编译一份 GCC 11.4
+`using enum`（GCC 11+）和数组版 `std::make_shared`（GCC 12+），而 bullseye/backports 只有 GCC 10
+—— 脚本会自己编译一份 GCC 12.4
 （一次性，约 30–50 分钟，之后有标记跳过）。构建在
 `debian:bullseye`（glibc 2.31，与本机同源）容器里完成，脚本会自动编译
 OpenSSL 3、libei、glib、libportal、Qt 6.7.3、qttools(linguist)、Deskflow。
