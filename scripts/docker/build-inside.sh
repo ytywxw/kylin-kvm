@@ -91,7 +91,8 @@ build_libei() {
   mkdir -p "$WORK/libei-src"
   tar -xzf "$DL/libei-$LIBEI_VERSION.tar.gz" -C "$WORK/libei-src" --strip-components=1
   meson setup "$WORK/libei-build" "$WORK/libei-src" \
-      --prefix="$PREFIX" --buildtype=release >"$LOG/libei.log" 2>&1 \
+      --prefix="$PREFIX" --buildtype=release \
+      --wrap-mode=nodownload -Dtests=disabled >"$LOG/libei.log" 2>&1 \
     || { tail -30 "$LOG/libei.log"; die "libei 配置失败"; }
   ninja -C "$WORK/libei-build" -j"$JOBS" >>"$LOG/libei.log" 2>&1 || die "libei 编译失败"
   ninja -C "$WORK/libei-build" install   >>"$LOG/libei.log" 2>&1 || die "libei 安装失败"
@@ -108,7 +109,7 @@ build_glib() {
   mkdir -p "$WORK/glib-src"
   tar -xf "$DL/glib-$GLIB_VERSION.tar.xz" -C "$WORK/glib-src" --strip-components=1
   meson setup "$WORK/glib-build" "$WORK/glib-src" \
-      --prefix="$PREFIX" --buildtype=release \
+      --prefix="$PREFIX" --buildtype=release --wrap-mode=nodownload \
       -Dtests=false -Dselinux=disabled -Dman=false -Dgtk_doc=false \
       >"$LOG/glib.log" 2>&1 \
     || { tail -30 "$LOG/glib.log"; die "glib 配置失败"; }
@@ -127,7 +128,7 @@ build_libportal() {
   mkdir -p "$WORK/libportal-src"
   tar -xzf "$DL/libportal-$LIBPORTAL_VERSION.tar.gz" -C "$WORK/libportal-src" --strip-components=1
   meson setup "$WORK/libportal-build" "$WORK/libportal-src" \
-      --prefix="$PREFIX" --buildtype=release \
+      --prefix="$PREFIX" --buildtype=release --wrap-mode=nodownload \
       -Dintrospection=false -Dvapi=false -Ddocs=false -Dtests=false \
       >"$LOG/libportal.log" 2>&1 \
     || { tail -30 "$LOG/libportal.log"; die "libportal 配置失败"; }
