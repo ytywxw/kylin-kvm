@@ -63,6 +63,7 @@ RUN set -eux; \
         libfontconfig1-dev libfreetype6-dev zlib1g-dev \
         libdbus-1-dev libglib2.0-dev libevdev-dev libsystemd-dev libudev-dev \
         libffi-dev libpcre2-dev libmount-dev gettext \
+        libgmp-dev libmpfr-dev libmpc-dev texinfo \
     ; \
     rm -rf /var/lib/apt/lists/*
 
