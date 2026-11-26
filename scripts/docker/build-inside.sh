@@ -240,10 +240,12 @@ build_deskflow() {
       -DBUILD_TESTS=OFF -DSKIP_BUILD_TESTS=ON -DBUILD_INSTALLER=ON \
       -DCMAKE_INSTALL_RPATH=/opt/deskflow/lib \
       -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON \
+      -DCMAKE_EXE_LINKER_FLAGS="-Wl,-rpath-link,$PREFIX/lib/x86_64-linux-gnu -Wl,-rpath-link,$PREFIX/lib -Wl,-rpath-link,$PREFIX/lib64 -Wl,-rpath-link,$PREFIX/qt6/lib" \
+      -DCMAKE_SHARED_LINKER_FLAGS="-Wl,-rpath-link,$PREFIX/lib/x86_64-linux-gnu -Wl,-rpath-link,$PREFIX/lib -Wl,-rpath-link,$PREFIX/lib64 -Wl,-rpath-link,$PREFIX/qt6/lib" \
       >"$LOG/deskflow-configure.log" 2>&1 \
     || { tail -50 "$LOG/deskflow-configure.log"; die "Deskflow 配置失败"; }
   say "编译 Deskflow（约 5-10 分钟）"
-  cmake --build "$WORK/deskflow-build" -j"$JOBS" >>"$LOG/deskflow-build.log" 2>&1 \
+  cmake --build "$WORK/deskflow-build" -j"$JOBS" >"$LOG/deskflow-build.log" 2>&1 \
     || { tail -50 "$LOG/deskflow-build.log"; die "Deskflow 编译失败"; }
   DESTDIR="$WORK/stage" cmake --install "$WORK/deskflow-build" >>"$LOG/deskflow-build.log" 2>&1 \
     || die "Deskflow 安装到暂存目录失败"
