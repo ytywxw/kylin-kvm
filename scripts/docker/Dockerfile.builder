@@ -4,16 +4,18 @@
 # 背景（踩过的坑，勿随意改回）：
 #  1) 基础镜像走 daocloud 代理，Docker Hub 本机不可直连
 #  2) bullseye 已 EOL：debian-security 的 pool 已被清空（全 404）；
-#     而 mirrors.tuna 的 bullseye 索引自身残缺（libc6=u14 但 libc6-dev=u11），apt 无解。
-#     因此必须用官方归档 debian-archive：其索引冻结且自洽。
-#  3) 基础镜像自带比归档更新的包（libc6 u14 / perl-base u5 …），
-#     需要 --allow-downgrades 让 apt 降到归档版本对齐。
+#     mirrors.tuna 的 bullseye 索引自身残缺（libc6=u14 但 libc6-dev=u11），apt 无解。
+#     必须用官方归档 debian-archive：索引冻结且自洽。
+#  3) 基础镜像自带的包比归档新（libc6 u14 / perl-base u5 / libudev1 u8 …），
+#     而 libc6-dev、perl 这类包会精确依赖同版本，必须先显式降级对齐，
+#     否则 apt 报 "held broken packages"。仅加 --allow-downgrades 不会主动降级。
 ARG BASE_IMAGE=docker.m.daocloud.io/library/debian:bullseye
 FROM ${BASE_IMAGE}
 
+ENV DEBIAN_FRONTEND=noninteractive
 ARG DEBIAN_MIRROR=http://mirrors.aliyun.com/debian-archive/debian
 ARG DEBIAN_MIRROR_FALLBACK=http://archive.debian.org/debian
-ARG APT_OPTS="-o Acquire::Retries=3 -o Acquire::Check-Valid-Until=false"
+ARG APT_OPTS="-o Acquire::Retries=3 -o Acquire::Check-Valid-Until=false -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold"
 
 RUN set -eux; \
     printf '%s\n' "deb ${DEBIAN_MIRROR} bullseye main" > /etc/apt/sources.list; \
@@ -22,6 +24,17 @@ RUN set -eux; \
         echo "归档镜像不可用，切换官方归档站"; \
         printf '%s\n' "deb ${DEBIAN_MIRROR_FALLBACK} bullseye main" > /etc/apt/sources.list; \
         apt-get update ${APT_OPTS}; \
+    fi; \
+    ALIGN=$(dpkg-query -W -f='${Package} ${Version}\n' 2>/dev/null \
+        | while read -r p v; do \
+              [ -n "$v" ] || continue; \
+              av=$(apt-cache policy "$p" 2>/dev/null | awk '/Candidate:/{print $2}'); \
+              [ -n "$av" ] && [ "$av" != "(none)" ] || continue; \
+              if dpkg --compare-versions "$v" gt "$av"; then echo "$p"; fi; \
+          done | tr '\n' ' '); \
+    echo "比归档新的包（需降级对齐）：${ALIGN:-无}"; \
+    if [ -n "$ALIGN" ]; then \
+        apt-get install -y --no-install-recommends --allow-downgrades ${APT_OPTS} ${ALIGN}; \
     fi; \
     PKGS="ca-certificates curl wget xz-utils \
         build-essential pkg-config file bison flex gperf perl \
@@ -40,11 +53,7 @@ RUN set -eux; \
         libfontconfig1-dev libfreetype6-dev zlib1g-dev \
         libdbus-1-dev libglib2.0-dev libevdev-dev libsystemd-dev libudev-dev \
         libffi-dev libpcre2-dev libmount-dev gettext"; \
-    if ! apt-get install -y --no-install-recommends --allow-downgrades ${APT_OPTS} ${PKGS}; then \
-        echo "首次安装失败，改为整体降级对齐归档版本后重试"; \
-        apt-get -y --allow-downgrades --no-install-recommends ${APT_OPTS} dist-upgrade; \
-        apt-get install -y --no-install-recommends --allow-downgrades ${APT_OPTS} ${PKGS}; \
-    fi; \
+    apt-get install -y --no-install-recommends --allow-downgrades ${APT_OPTS} ${PKGS}; \
     rm -rf /var/lib/apt/lists/*
 
 # bullseye 自带 cmake 3.18 / meson 0.56，达不到 Qt6、libei、libportal 的下限
