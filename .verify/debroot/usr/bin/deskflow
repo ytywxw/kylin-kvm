@@ -1,0 +1,4 @@
+#!/bin/sh
+export LD_LIBRARY_PATH=/opt/deskflow/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
+export QT_PLUGIN_PATH=/opt/deskflow/plugins
+exec /opt/deskflow/bin/deskflow "$@"

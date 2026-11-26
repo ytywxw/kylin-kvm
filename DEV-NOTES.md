@@ -139,6 +139,16 @@ LD_LIBRARY_PATH=/tmp/df/deskflow/lib QT_PLUGIN_PATH=/tmp/df/deskflow/plugins \
 sudo dpkg -i dist/deskflow_*_amd64.deb
 ```
 
+已产出并验证（2026-11-26）：
+- `deskflow_1.27.0_amd64.deb`（gzip 压缩约 21MB，自包含 Qt6/glib/OpenSSL/GCC12 运行库）
+- 在本机实测可运行：`Deskflow: 1.27.0`，`initial language: zh_CN`，无缺失库
+- 39 个 Depends 全部为本机已有包，`dpkg -i` 不会报依赖
+
+打包注意（已固化进脚本）：
+- 桌面项/图标/metainfo 必须装到 `/usr/share` 下，否则应用菜单里看不到
+- Depends 只按**直接 DT_NEEDED** 计算；用 ldd 全闭包会把间接依赖（如 libicu67）算进去，
+  导致在目标系统上 dpkg 报缺包
+
 重跑与排错：
 - 各阶段有标记文件，重跑会跳过已完成步骤（缓存在 `.build-cache/`）
 - `sudo bash scripts/build-deb.sh --fresh` 从零再来

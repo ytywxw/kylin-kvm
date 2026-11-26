@@ -263,6 +263,15 @@ package_deb() {
   APP="$ROOT/opt/deskflow"
   mkdir -p "$APP/lib" "$APP/plugins" "$APP/translations" "$ROOT/usr/bin"
 
+  # 桌面项/图标/metainfo 必须在 /usr/share 下才会出现在应用菜单
+  local sub
+  for sub in applications icons metainfo; do
+    if [ -d "$APP/share/$sub" ]; then
+      mkdir -p "$ROOT/usr/share"
+      mv "$APP/share/$sub" "$ROOT/usr/share/"
+    fi
+  done
+
   # 依赖库在 prefix 下有三处可能：lib/、lib64/（OpenSSL）、lib/x86_64-linux-gnu/（meson）
   copy_libs() {
     local g d f
@@ -339,23 +348,24 @@ EOF
   fi
   ok "运行库齐全"
 
-  say "计算 deb 运行依赖"
+  say "计算 deb 运行依赖（只取直接 DT_NEEDED）"
   local deps
   deps="$(
     set +o pipefail
     {
-      for f in "$APP"/bin/*; do
-        if [ -f "$f" ] && [ -x "$f" ]; then LD_LIBRARY_PATH="$APP/lib" ldd "$f" 2>/dev/null || true; fi
+      for f in "$APP"/bin/* "$APP"/lib/*.so* "$APP"/plugins/*/*.so; do
+        if [ -f "$f" ]; then
+          LC_ALL=C readelf -d "$f" 2>/dev/null | sed -n 's/.*NEEDED.*\[\(.*\)\]/\1/p'
+        fi
       done
-      for f in "$APP"/plugins/*/*.so; do
-        if [ -f "$f" ]; then LD_LIBRARY_PATH="$APP/lib" ldd "$f" 2>/dev/null || true; fi
-      done
-    } | awk '/=> \//{print $3}' | sort -u \
-      | grep -v "^$APP/" \
-      | while read -r lib; do dpkg -S "$(readlink -f "$lib")" 2>/dev/null | cut -d: -f1; done \
-      | sort -u | grep -vx 'libc6' | tr '\n' ',' | sed 's/,$//'
+    } | sort -u | while read -r n; do
+        if [ -e "$APP/lib/$n" ]; then continue; fi
+        p=$(ldconfig -p 2>/dev/null | awk -v s="$n" '$1==s {print $NF; exit}')
+        if [ -z "$p" ]; then continue; fi
+        dpkg -S "$(readlink -f "$p")" 2>/dev/null | cut -d: -f1
+      done | sort -u | grep -vx 'libc6' | tr '\n' ',' | sed 's/,$//'
   )" || true
-  if [ -z "$deps" ]; then die "依赖计算失败（ldd 输出为空）"; fi
+  if [ -z "$deps" ]; then die "依赖计算失败"; fi
   local depends="libc6 (>= 2.31), $deps"
 
   mkdir -p "$ROOT/DEBIAN"
