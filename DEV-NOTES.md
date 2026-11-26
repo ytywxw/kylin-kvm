@@ -78,10 +78,33 @@ cmake --build build -j$(nproc)
 > Ubuntu 24.04 的 Qt 是 6.4，**不满足** 6.7 要求，请用 25.04+ 或 Fedora 41+/Debian trixie。
 > 若坚持在本机裸编：需自行安装 Qt 6.7+（Qt 官方在线安装器）+ 新版 GCC + CMake，工作量大且易冲突，不建议。
 
-## 4. 已有 .gitignore
+## 4. 上游同步状态
+
+当前工作树**与上游 master 完全一致**（`80221f0`），`git diff upstream/master HEAD` 只剩本地新增的
+三个构建脚本、`DEV-NOTES.md` 和 `.gitignore` 追加的几行。
+
+```bash
+git remote -v                 # upstream -> https://github.com/deskflow/deskflow.git
+git log --oneline upstream/master   # 上游最新提交
+git diff --stat upstream/master     # 相对上游改了哪些文件
+```
+
+说明：
+
+- 上游历史是**浅拉取**（`--depth 1`）。全量历史在这台机器上拉不动：
+  `github.com` 的 git 传输会出现 `GnuTLS recv error (-110)` 或连接超时，全量 pack 有数百 MB。
+  需要更深历史时可增量加深（网络好时）：
+  ```bash
+  env -u https_proxy -u http_proxy git fetch --deepen=100 upstream master
+  ```
+- **注意代理**：本机环境变量里有个 `https_proxy=http://127.0.0.1:42517`，它 CONNECT 到 GitHub 会返回
+  502/超时。所有 git 操作都要 `env -u https_proxy -u http_proxy -u HTTPS_PROXY -u HTTP_PROXY` 绕开它。
+- 早期的源码包快照缺少 `.github/`、`.gitattributes`、`.gitignore`，已从上游补回。
+
+## 5. 已有 .gitignore
 已补充 `build/`、CMake 中间产物、IDE 目录、打包产物（deb/rpm/AppImage/dmg/msi）等忽略规则，构建后 `git status` 不会被污染。
 
-## 5. 构建 amd64 deb（自包含，可直接装在本机）
+## 6. 构建 amd64 deb（自包含，可直接装在本机）
 
 本机没有 Qt6、glibc 只有 2.31，所以 deb 必须**自带 Qt6 运行库**。构建在
 `debian:bullseye`（glibc 2.31，与本机同源）容器里完成，脚本会自动编译
