@@ -1,16 +1,21 @@
 # 构建环境：Debian bullseye（glibc 2.31，与银河麒麟 V10 SP1 一致）
 # 目的：产出可在 Kylin V10 SP1 上直接运行的自包含 deb（Qt6 等全部自带）
-# 基础镜像默认走 daocloud 代理（Docker Hub 直连不通），可用 --build-arg BASE_IMAGE= 覆盖
+#
+# 注意：
+#  - 基础镜像默认走 daocloud 代理（Docker Hub 直连不通），可用 --build-arg BASE_IMAGE= 覆盖
+#  - bullseye 已 EOL，bullseye-security 的 Packages 索引还在但 pool 文件已被清理（全 404），
+#    因此只保留 bullseye/main（池文件完整），并用 Check-Valid-Until=false 容忍过期 Release
 ARG BASE_IMAGE=docker.m.daocloud.io/library/debian:bullseye
 FROM ${BASE_IMAGE}
 
 ARG DEBIAN_MIRROR=http://mirrors.tuna.tsinghua.edu.cn/debian
-ARG DEBIAN_SEC_MIRROR=http://mirrors.tuna.tsinghua.edu.cn/debian-security
+ARG APT_OPTS="-o Acquire::Retries=3 -o Acquire::Check-Valid-Until=false"
 
 RUN set -eux; \
-    sed -i "s|http://deb.debian.org/debian|${DEBIAN_MIRROR}|g; s|http://security.debian.org/debian-security|${DEBIAN_SEC_MIRROR}|g" /etc/apt/sources.list; \
-    apt-get update; \
-    apt-get install -y --no-install-recommends \
+    printf '%s\n' "deb ${DEBIAN_MIRROR} bullseye main" > /etc/apt/sources.list; \
+    rm -rf /etc/apt/sources.list.d/*; \
+    apt-get update ${APT_OPTS}; \
+    apt-get install -y --no-install-recommends ${APT_OPTS} \
         ca-certificates curl wget xz-utils \
         build-essential pkg-config file bison flex gperf perl \
         ninja-build python3 python3-pip python3-setuptools \
@@ -33,7 +38,9 @@ RUN set -eux; \
 
 # bullseye 自带 cmake 3.18 / meson 0.56，达不到 Qt6、libei、libportal 的下限
 RUN set -eux; \
-    pip3 install --no-cache-dir -i https://mirrors.tuna.tsinghua.edu.cn/pypi/web/simple \
+    pip3 install --no-cache-dir \
+        -i https://mirrors.tuna.tsinghua.edu.cn/pypi/web/simple \
+        --trusted-host mirrors.tuna.tsinghua.edu.cn \
         cmake==3.29.6 meson==1.3.2 ninja==1.11.1.1; \
     cmake --version | head -1; meson --version
 
