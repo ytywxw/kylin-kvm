@@ -368,10 +368,12 @@ EOF
   if [ -z "$deps" ]; then die "依赖计算失败"; fi
   local depends="libc6 (>= 2.31), $deps"
 
+  # 包名用 deskflow-local：Kylin 自带的 kylin-connectivity 声明了
+  # Replaces/Breaks: deskflow，叫 deskflow 会直接装不上
   mkdir -p "$ROOT/DEBIAN"
   local size; size="$(du -sk "$ROOT" | cut -f1)"
   cat > "$ROOT/DEBIAN/control" <<EOF
-Package: deskflow
+Package: deskflow-local
 Version: $DESKFLOW_VERSION
 Section: utils
 Priority: optional
@@ -380,6 +382,7 @@ Maintainer: local build <local@localhost>
 Installed-Size: $size
 Depends: $depends
 Recommends: xkb-data
+Replaces: deskflow
 Description: Keyboard and mouse sharing utility (self-contained build)
  Deskflow lets you share one keyboard and mouse across multiple computers.
  This build bundles Qt 6 and its runtime dependencies so it can run on
@@ -400,7 +403,7 @@ EOF
   chmod 755 "$ROOT/DEBIAN/postinst"
 
   say "生成 deb"
-  local deb="$DIST/deskflow_${DESKFLOW_VERSION}_amd64.deb"
+  local deb="$DIST/deskflow-local_${DESKFLOW_VERSION}_amd64.deb"
   dpkg-deb --root-owner-group -Zxz --build "$ROOT" "$deb" >/dev/null || die "dpkg-deb 打包失败"
   ok "deb -> $deb ($(du -h "$deb" | cut -f1))"
 
