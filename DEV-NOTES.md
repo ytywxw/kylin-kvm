@@ -117,7 +117,7 @@ sudo dpkg -i dist/deskflow_*_amd64.deb
 脚本结构：
 ```
 scripts/build-deb.sh              # 宿主机入口（调 docker）
-scripts/docker/Dockerfile.deb     # 编译环境
+scripts/docker/Dockerfile.builder     # 编译环境
 scripts/docker/build-inside.sh    # 容器内：编译各依赖 + 打包
 ```
 

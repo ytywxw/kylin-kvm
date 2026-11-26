@@ -36,7 +36,7 @@ mkdir -p "$CACHE" "$DIST"
 if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
   say "构建编译环境镜像 $IMAGE（首次约 3-5 分钟）"
   docker build --platform linux/amd64 -t "$IMAGE" \
-      -f "$REPO/scripts/docker/Dockerfile.deb" "$REPO/scripts/docker" \
+      -f "$REPO/scripts/docker/Dockerfile.builder" "$REPO/scripts/docker" \
     || die "镜像构建失败"
 fi
 
