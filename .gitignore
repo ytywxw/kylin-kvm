@@ -1,0 +1,35 @@
+# Build output
+build/
+build-*/
+out/
+install/
+cmake-build-*/
+CMakeCache.txt
+CMakeFiles/
+*.o
+*.so
+*.a
+*.moc
+moc_*.cpp
+qrc_*.cpp
+ui_*.h
+
+# IDE / editor
+.idea/
+.vscode/
+*.user
+*.swp
+compile_commands.json
+
+# Packaging artifacts
+*.deb
+*.rpm
+*.AppImage
+*.dmg
+*.exe
+*.msi
+
+# Sandbox / OS junk
+.Trash-*/
+.DS_Store
+*.tar.gz
