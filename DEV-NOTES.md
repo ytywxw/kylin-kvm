@@ -91,12 +91,16 @@ git diff --stat upstream/master     # 相对上游改了哪些文件
 
 说明：
 
-- 上游历史是**浅拉取**（`--depth 1`）。全量历史在这台机器上拉不动：
-  `github.com` 的 git 传输会出现 `GnuTLS recv error (-110)` 或连接超时，全量 pack 有数百 MB。
-  需要更深历史时可增量加深（网络好时）：
+- 上游历史是**完整的**：7438 个提交，2001-05-13 → 2026-11-17。
+  一次性 `fetch` 在这条链路上会因 TLS 中断失败，最终用**分批加深**拿到：
   ```bash
-  env -u https_proxy -u http_proxy git fetch --deepen=100 upstream master
+  for i in $(seq 1 40); do
+    git rev-parse --is-shallow-repository | grep -q false && break
+    env -u https_proxy -u http_proxy git -c http.version=HTTP/1.1 \
+        fetch --deepen=500 --no-tags upstream master
+  done
   ```
+  断了下一轮会从新边界继续，不会丢进度。
 - **注意代理**：本机环境变量里有个 `https_proxy=http://127.0.0.1:42517`，它 CONNECT 到 GitHub 会返回
   502/超时。所有 git 操作都要 `env -u https_proxy -u http_proxy -u HTTPS_PROXY -u HTTP_PROXY` 绕开它。
 - 早期的源码包快照缺少 `.github/`、`.gitattributes`、`.gitignore`，已从上游补回。
