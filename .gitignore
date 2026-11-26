@@ -33,3 +33,6 @@ compile_commands.json
 .Trash-*/
 .DS_Store
 *.tar.gz
+
+# WorkBuddy 工作区数据
+.workbuddy/

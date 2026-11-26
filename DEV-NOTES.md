@@ -34,7 +34,7 @@ deskflow/
 ├── CMakeLists.txt          # 顶层构建，C++20，Qt6 Core/Widgets/Network(/DBus)
 ├── src/
 │   ├── lib/                # 核心库：协议、平台后端、剪贴板、网络
-│   ├── apps/               # deskflow(GUI) / deskflow-core(无界面)
+│   ├── apps/               # deskflow-gui / deskflow-core / deskflow-daemon
 │   └── unittests/
 ├── deploy/                 # linux(deb/rpm/AppImage/flatpak/arch) / mac / windows 打包
 ├── docs/                   # dev/build.md 构建文档、Configuration.md 配置项、protocol_reference.md
@@ -73,7 +73,7 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DSKIP_BUILD_TESTS=ON
 cmake --build build -j$(nproc)
 ```
 
-产物在 `build/bin/`：`deskflow`（GUI）与 `deskflow-core`。
+产物在 `build/bin/`：`deskflow`（GUI）、`deskflow-core`、`deskflow-daemon`。
 
 > Ubuntu 24.04 的 Qt 是 6.4，**不满足** 6.7 要求，请用 25.04+ 或 Fedora 41+/Debian trixie。
 > 若坚持在本机裸编：需自行安装 Qt 6.7+（Qt 官方在线安装器）+ 新版 GCC + CMake，工作量大且易冲突，不建议。
