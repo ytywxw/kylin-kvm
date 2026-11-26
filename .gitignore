@@ -1,42 +1,62 @@
-# Build output
-build/
-build-*/
-out/
-install/
-cmake-build-*/
-CMakeCache.txt
-CMakeFiles/
-*.o
-*.so
-*.a
-*.moc
-moc_*.cpp
-qrc_*.cpp
-ui_*.h
+# SPDX-FileCopyrightText: Copyright (C) 2024 Chris Rizzitello <sithlord48@gmail.com>
+# SPDX-FileCopyrightText: Copyright (C) 2011 Synergy App Ltd
+# SPDX-FileCopyrightText: Copyright (C) 2010 Jason Axelson <BostonVaulter@gmail.com>
+# SPDX-License-Identifier: MIT
 
-# IDE / editor
-.idea/
-.vscode/
-*.user
-*.swp
-compile_commands.json
+# temp dirs created during build
+/build
+/dist
+/deps
+/tmp
+/vcpkg
+/vcpkg_installed
+/.cache
+/.venv
+aqtinstall.log
+Brewfile.lock.json
 
-# Packaging artifacts
-*.deb
-*.rpm
-*.AppImage
-*.dmg
-*.exe
-*.msi
-
-# Sandbox / OS junk
-.Trash-*/
+# typical developer-created files
+deskflow-config.toml
+.vscode
 .DS_Store
-*.tar.gz
+*.code-workspace
+.env*
+/scripts/*.egg-info
+/*.user
+*.ui.autosave
 
-# WorkBuddy 工作区数据
+#Qt creator 18 user files
+/.qtcreator
+
+# generated vcpkg file
+vcpkg.json
+
+#Generic linux files
+**/*.directory
+
+#CMake ignores
+CMakeLists.txt.user
+CMakeCache.txt
+CMakeUserPresets.json
+CMakeFiles/*
+
+# vscode folder
+/.vscode
+
+# scripts folder
+/scripts
+
+# Ai helperfilers
+**/[cC]laude.[mM][dD]
+**/CLAUDE.[mM][dD]
+
+# 本地自建 deb 的构建缓存
+/.build-cache
+
+# 工作区数据与沙箱回收站
 .workbuddy/
+.Trash-*/
 
-# 构建缓存与产物
-.build-cache/
-dist/
+# 工作区数据与沙箱回收站
+.workbuddy/
+.Trash-*/
