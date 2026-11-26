@@ -80,3 +80,49 @@ cmake --build build -j$(nproc)
 
 ## 4. 已有 .gitignore
 已补充 `build/`、CMake 中间产物、IDE 目录、打包产物（deb/rpm/AppImage/dmg/msi）等忽略规则，构建后 `git status` 不会被污染。
+
+## 5. 构建 amd64 deb（自包含，可直接装在本机）
+
+本机没有 Qt6、glibc 只有 2.31，所以 deb 必须**自带 Qt6 运行库**。构建在
+`debian:bullseye`（glibc 2.31，与本机同源）容器里完成，脚本会自动编译
+OpenSSL 3、libei、glib、libportal、Qt 6.7.3、qttools(linguist)、Deskflow。
+
+```bash
+cd /home/kylin/WorkBuddy/deskflow
+sudo bash scripts/build-deb.sh          # 首次约 40-70 分钟
+```
+
+产物：
+- `dist/deskflow_1.27.0_amd64.deb` —— 自包含 deb
+- `dist/deskflow-1.27.0-portable-x86_64.tar.gz` —— 免安装，先试效果用
+
+免安装试跑：
+```bash
+rm -rf /tmp/df && mkdir -p /tmp/df
+tar -xzf dist/deskflow-*-portable-x86_64.tar.gz -C /tmp/df
+LD_LIBRARY_PATH=/tmp/df/deskflow/lib QT_PLUGIN_PATH=/tmp/df/deskflow/plugins \
+    /tmp/df/deskflow/bin/deskflow
+```
+
+安装：
+```bash
+sudo dpkg -i dist/deskflow_*_amd64.deb
+```
+
+重跑与排错：
+- 各阶段有标记文件，重跑会跳过已完成步骤（缓存在 `.build-cache/`）
+- `sudo bash scripts/build-deb.sh --fresh` 从零再来
+- 日志在 `.build-cache/logs/`，失败时会直接打印关键片段
+
+脚本结构：
+```
+scripts/build-deb.sh              # 宿主机入口（调 docker）
+scripts/docker/Dockerfile.deb     # 编译环境
+scripts/docker/build-inside.sh    # 容器内：编译各依赖 + 打包
+```
+
+架构说明：
+- 包内 Qt6 等库放在 `/opt/deskflow/lib`，启动脚本 `/usr/bin/deskflow` 注入
+  `LD_LIBRARY_PATH`，因此不依赖系统 Qt，也不影响系统里其它程序。
+- arm64 需要另外交叉编译 Qt（或 qemu 全量模拟，耗时数小时），暂未包含。
+

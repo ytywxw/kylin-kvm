@@ -36,3 +36,7 @@ compile_commands.json
 
 # WorkBuddy 工作区数据
 .workbuddy/
+
+# 构建缓存与产物
+.build-cache/
+dist/
