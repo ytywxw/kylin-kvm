@@ -134,10 +134,15 @@ LD_LIBRARY_PATH=/tmp/df/deskflow/lib QT_PLUGIN_PATH=/tmp/df/deskflow/plugins \
     /tmp/df/deskflow/bin/deskflow
 ```
 
-安装：
+安装（包名已改为 deskflow-local）：
 ```bash
-sudo dpkg -i dist/deskflow_*_amd64.deb
+sudo dpkg -i dist/deskflow-local_*_amd64.deb
 ```
+
+> 为什么改名：Kylin 自带的 `kylin-connectivity`（多端协同，本身就是改名版 Deskflow）
+> 声明了 `Replaces/Breaks: deskflow, libei1, libportal1`，任何名为 `deskflow` 的包都会被拦住。
+> 我们改名 `deskflow-local` 并与系统自带工具并存；libei/libportal 已私有打包在
+> `/opt/deskflow/lib`，不受其 Breaks 影响。
 
 已产出并验证（2026-11-26）：
 - `deskflow_1.27.0_amd64.deb`（gzip 压缩约 21MB，自包含 Qt6/glib/OpenSSL/GCC12 运行库）
