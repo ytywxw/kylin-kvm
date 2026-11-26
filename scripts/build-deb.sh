@@ -28,33 +28,40 @@ done
 say() { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
 die() { printf '\033[1;31m!!  %s\033[0m\n' "$*" >&2; exit 1; }
 
+if [ "$FRESH" -eq 1 ]; then say "清理构建缓存"; rm -rf "$CACHE"; fi
+mkdir -p "$CACHE" "$DIST"
+
+# 全程日志：失败后可直接查看 .build-cache/build.log
+LOG="$CACHE/build.log"
+{ printf '\n===== %s =====\n' "$(date '+%F %T')"; } >> "$LOG"
+exec > >(tee -a "$LOG") 2>&1
+
 command -v docker >/dev/null 2>&1 || die "未找到 docker，请先安装"
 docker info >/dev/null 2>&1 || die "无法连接 docker 守护进程，请用 root 或 sudo 运行本脚本"
 
-[ "$FRESH" -eq 1 ] && { say "清理构建缓存"; rm -rf "$CACHE"; }
-
-mkdir -p "$CACHE" "$DIST"
+say "日志文件：$LOG"
 
 if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
   say "构建编译环境镜像 $IMAGE（首次约 3-5 分钟）"
-  docker build --platform linux/amd64 \
+  docker build --network host --platform linux/amd64 \
       --build-arg BASE_IMAGE="$BASE_IMAGE" \
       -t "$IMAGE" \
       -f "$REPO/scripts/docker/Dockerfile.builder" "$REPO/scripts/docker" \
-    || die "镜像构建失败"
+    || die "镜像构建失败（完整日志：$LOG）"
 fi
 
 TTY_OPT=""
 if [ -t 1 ]; then TTY_OPT="-t"; fi
 
 say "开始编译（首次约 40-70 分钟，主要耗在 Qt6；后续重跑会复用缓存）"
-docker run --rm -i $TTY_OPT --platform linux/amd64 \
+docker run --rm -i $TTY_OPT --network host --platform linux/amd64 \
     -v "$REPO":/src:ro \
     -v "$CACHE":/cache \
     -v "$DIST":/dist \
     -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" \
     -e QT_VERSION="$QT_VERSION" \
-    "$IMAGE" /src/scripts/docker/build-inside.sh
+    "$IMAGE" /src/scripts/docker/build-inside.sh \
+  || die "编译容器执行失败（日志：$LOG）"
 
 say "完成"
 ls -lh "$DIST" 2>/dev/null | sed 's/^/    /'
