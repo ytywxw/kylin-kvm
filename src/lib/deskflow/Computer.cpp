@@ -12,11 +12,6 @@
 
 #include <QProcess>
 
-#ifdef Q_OS_WIN
-#include "arch/win32/ArchMiscWindows.h"
-#include "platform/MSWindowsProcess.h"
-#endif
-
 namespace deskflow {
 
 namespace {

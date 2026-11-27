@@ -23,15 +23,8 @@ if(NOT PACKAGE_VERSION_LABEL)
     set (PACKAGE_VERSION_LABEL "${CPACK_PACKAGE_VERSION}")
 endif()
 
-if(WIN32)
-  include(windows/deploy.cmake)
-elseif(UNIX AND NOT APPLE)
-  include(linux/deploy.cmake)
-elseif(APPLE)
-  include(mac/deploy.cmake)
-else()
-  message(STATUS "UNKNOWN System: ${CMAKE_SYSTEM_NAME}")
-endif()
+# 仅保留 Linux 打包（Windows / macOS 支持已移除）
+include(linux/deploy.cmake)
 
 # Always use "deskflow" for start of name
 set(CPACK_PACKAGE_FILE_NAME "${CMAKE_PROJECT_NAME}-${PACKAGE_VERSION_LABEL}-${OS_STRING}")

@@ -21,10 +21,6 @@
 #include "gui/core/NetworkMonitor.h"
 #include "net/Fingerprint.h"
 
-#ifdef Q_OS_MACOS
-#include "gui/OSXHelpers.h"
-#endif
-
 class QAction;
 class QMenu;
 class QLocalServer;

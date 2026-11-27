@@ -18,10 +18,6 @@
 
 #include <stdexcept>
 
-#if defined(__APPLE__)
-#include "base/OSXAutoReleasePool.h"
-#endif
-
 // interrupt handler.  this just adds a quit event to the queue.
 static void interrupt(Arch::ThreadSignal, void *data)
 {

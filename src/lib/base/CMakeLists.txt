@@ -4,13 +4,6 @@
 # SPDX-FileCopyrightText: (C) 2009 - 2012 Nick Bolton
 # SPDX-License-Identifier: MIT
 
-if(APPLE)
-  set(PLATFORM_CODE
-    OSXAutoReleasePool.h
-    OSXAutoReleasePool.mm
-  )
-endif()
-
 add_library(base STATIC ${PLATFORM_CODE}
   BaseException.cpp
   BaseException.h

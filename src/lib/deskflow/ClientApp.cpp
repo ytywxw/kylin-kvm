@@ -23,10 +23,6 @@
 #include "net/SocketMultiplexer.h"
 #include "net/TCPSocketFactory.h"
 
-#if defined(Q_OS_WIN)
-#include "platform/MSWindowsComputer.h"
-#endif
-
 #include <QFileInfo> // Must include before XWindowsComputer to avoid conflicts with xlib.h
 
 #if WINAPI_XWINDOWS
@@ -35,10 +31,6 @@
 
 #if WINAPI_LIBEI
 #include "platform/EiComputer.h"
-#endif
-
-#if defined(Q_OS_MACOS)
-#include "platform/OSXComputer.h"
 #endif
 
 #include <memory>

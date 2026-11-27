@@ -60,3 +60,6 @@ CMakeFiles/*
 # 工作区数据与沙箱回收站
 .workbuddy/
 .Trash-*/
+
+# 本地验证用的解包/截图目录
+/.verify/

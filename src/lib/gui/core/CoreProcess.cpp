@@ -11,10 +11,6 @@
 #include "gui/ipc/CoreIpcClient.h"
 #include "gui/ipc/DaemonIpcClient.h"
 
-#if defined(Q_OS_MACOS)
-#include "OSXHelpers.h"
-#endif
-
 #ifdef Q_OS_LINUX
 #include <signal.h>
 #include <sys/prctl.h>

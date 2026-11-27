@@ -26,13 +26,6 @@ install(
   DESTINATION ${CMAKE_INSTALL_DATADIR}/metainfo/
 )
 
-# Prepare PKGBUILD for Arch Linux
-configure_file(
-  ${MY_DIR}/arch/PKGBUILD.in
-  ${CMAKE_BINARY_DIR}/PKGBUILD
-  @ONLY
-)
-
 set(CPACK_DEBIAN_PACKAGE_SECTION "utils")
 set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
 set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "qt6-svg-plugins")

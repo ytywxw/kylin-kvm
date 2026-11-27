@@ -10,10 +10,6 @@
 
 #include <thread>
 
-#if defined(Q_OS_WIN)
-#include "arch/win32/ArchMiscWindows.h"
-#endif
-
 //
 // Arch
 //

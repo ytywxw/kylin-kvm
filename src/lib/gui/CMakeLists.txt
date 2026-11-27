@@ -6,13 +6,6 @@ set(target gui)
 
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
 
-if(APPLE)
-  set (platform_sources
-    OSXHelpers.h
-    OSXHelpers.mm
-  )
-endif()
-
 add_library(${target} STATIC
   ${platform_sources}
   ComputerSetupModel.cpp

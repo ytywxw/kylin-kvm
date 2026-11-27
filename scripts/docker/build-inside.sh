@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 在 Debian bullseye 容器内执行：
-#   编译 OpenSSL3 / libei / libportal / Qt6.7 / Deskflow，
+#   编译 OpenSSL3 / glib / Qt6.7 / Deskflow（Wayland 后端默认关闭，需 libei+libportal）
 #   打出自包含 deb（Qt6 等运行库全部随包，适配 glibc 2.31 的银河麒麟 V10 SP1）。
 set -euo pipefail
 
@@ -8,6 +8,8 @@ QT_VERSION="${QT_VERSION:-6.7.3}"
 OPENSSL_VERSION="${OPENSSL_VERSION:-3.0.15}"
 LIBEI_VERSION="${LIBEI_VERSION:-1.5.0}"
 LIBPORTAL_VERSION="${LIBPORTAL_VERSION:-0.9.1}"
+# Wayland 后端开关：OFF 时不构建 libei/libportal（麒麟 V10 为 X11 会话）
+WAYLAND="${WAYLAND:-OFF}"
 GLIB_VERSION="${GLIB_VERSION:-2.72.4}"
 GCC_VERSION="${GCC_VERSION:-12.4.0}"
 
@@ -237,7 +239,7 @@ build_deskflow() {
       -DCMAKE_INSTALL_PREFIX=/opt/deskflow \
       -DCMAKE_PREFIX_PATH="$PREFIX/qt6;$PREFIX" \
       -DOPENSSL_ROOT_DIR="$PREFIX" \
-      -DBUILD_TESTS=OFF -DSKIP_BUILD_TESTS=ON -DBUILD_INSTALLER=ON \
+      -DBUILD_INSTALLER=ON -DENABLE_WAYLAND="$WAYLAND" \
       -DCMAKE_INSTALL_RPATH=/opt/deskflow/lib \
       -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON \
       -DCMAKE_EXE_LINKER_FLAGS="-Wl,-rpath-link,$PREFIX/lib/x86_64-linux-gnu -Wl,-rpath-link,$PREFIX/lib -Wl,-rpath-link,$PREFIX/lib64 -Wl,-rpath-link,$PREFIX/qt6/lib" \
@@ -291,7 +293,7 @@ package_deb() {
   # OpenSSL 3：Qt 以 -openssl-runtime 方式在运行时 dlopen
   copy_libs 'libssl.so.3*' 'libcrypto.so.3*'
   # libei / libportal
-  copy_libs 'libei.so.1*' 'libportal.so.1*'
+  if [ "$WAYLAND" = "ON" ]; then copy_libs 'libei.so.1*' 'libportal.so.1*'; fi
   # glib（Kylin 只有 2.64，libportal 0.9.1 要 2.72）
   copy_libs 'libglib-2.0.so.0*' 'libgobject-2.0.so.0*' 'libgio-2.0.so.0*' 'libgmodule-2.0.so.0*'
   # GCC 11 运行时库（Kylin 自带 libstdc++ 来自 GCC 9，缺 GLIBCXX_3.4.29）
@@ -420,9 +422,9 @@ EOF
 }
 
 build_openssl
-build_libei
+if [ "$WAYLAND" = "ON" ]; then build_libei; fi
 build_glib
-build_libportal
+if [ "$WAYLAND" = "ON" ]; then build_libportal; fi
 build_qtbase
 build_qttools
 build_gcc12

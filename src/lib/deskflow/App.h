@@ -14,11 +14,7 @@
 #include "deskflow/IApp.h"
 #include "net/SocketMultiplexer.h"
 
-#if defined(Q_OS_WIN)
-#include "deskflow/win32/AppUtilWindows.h"
-#else
 #include "deskflow/unix/AppUtilUnix.h"
-#endif
 
 #include <QObject>
 #include <QThread>

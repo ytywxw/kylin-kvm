@@ -17,10 +17,6 @@
 #include "deskflow/ServerApp.h"
 #include "deskflow/ipc/CoreIpcServer.h"
 
-#if defined(Q_OS_WIN)
-#include "arch/win32/ArchMiscWindows.h"
-#endif
-
 #include <QApplication>
 #include <QFileInfo>
 #include <QSharedMemory>

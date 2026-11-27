@@ -31,20 +31,12 @@
 // must be before computer header includes
 #include <QFileInfo>
 
-#if defined(Q_OS_WIN)
-#include "platform/MSWindowsComputer.h"
-#endif
-
 #if WINAPI_XWINDOWS
 #include "platform/XWindowsComputer.h"
 #endif
 
 #if WINAPI_LIBEI
 #include "platform/EiComputer.h"
-#endif
-
-#if defined(Q_OS_MACOS)
-#include "platform/OSXComputer.h"
 #endif
 
 #include <fstream>

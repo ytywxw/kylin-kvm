@@ -25,16 +25,9 @@
 
 #pragma once
 
-#if defined(Q_OS_WIN)
-#include "arch/win32/ArchDaemonWindows.h"
-#include "arch/win32/ArchLogWindows.h"
-#include "arch/win32/ArchMultithreadWindows.h"
-#include "arch/win32/ArchNetworkWinsock.h"
-#else
 #include "arch/unix/ArchLogUnix.h"
 #include "arch/unix/ArchMultithreadPosix.h"
 #include "arch/unix/ArchNetworkBSD.h"
-#endif
 
 /*!
 \def ARCH

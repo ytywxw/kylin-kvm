@@ -3,6 +3,11 @@
 # SPDX-FileCopyrightText: (C) 2009 - 2012 Nick Bolton
 # SPDX-License-Identifier: MIT
 
+# Wayland 后端（libei + xdg-desktop-portal）默认关闭。
+# 麒麟 V10 / V10 SP1 是 X11 会话，用不到这部分依赖；
+# 麒麟 V11 使用自研 Wayland 合成器 Kylin-WLCOM，需要时用 -DENABLE_WAYLAND=ON 重新构建。
+option(ENABLE_WAYLAND "Build the Wayland backend (libei + xdg-desktop-portal)" OFF)
+
 if(UNIX AND NOT APPLE)
   include(FindPkgConfig)
   find_package(PkgConfig REQUIRED)
@@ -13,106 +18,29 @@ if(UNIX AND NOT APPLE)
   pkg_check_modules(LIBXKBREGISTRY REQUIRED xkbregistry)
   message(STATUS "xkbregistry version: ${LIBXKBREGISTRY_VERSION}")
 
-  pkg_check_modules(LIBEI REQUIRED QUIET "libei-1.0 >= ${REQUIRED_LIBEI_VERSION}")
-  message(STATUS "libei version: ${LIBEI_VERSION}")
+  if(ENABLE_WAYLAND)
+    pkg_check_modules(LIBEI REQUIRED QUIET "libei-1.0 >= ${REQUIRED_LIBEI_VERSION}")
+    message(STATUS "libei version: ${LIBEI_VERSION}")
 
-  pkg_check_modules(LIBPORTAL REQUIRED QUIET "libportal >= ${REQUIRED_LIBPORTAL_VERSION}")
-  message(STATUS "libportal version: ${LIBPORTAL_VERSION}")
+    pkg_check_modules(LIBPORTAL REQUIRED QUIET "libportal >= ${REQUIRED_LIBPORTAL_VERSION}")
+    message(STATUS "libportal version: ${LIBPORTAL_VERSION}")
 
-  # Check if we have the restore ability in the IC portal
-  include(CMakePushCheckState)
-  include(CheckSymbolExists)
-  cmake_push_check_state(RESET)
-  set(CMAKE_REQUIRED_INCLUDES "${CMAKE_REQUIRED_INCLUDES};${LIBPORTAL_INCLUDE_DIRS};")
-  set(CMAKE_REQUIRED_LIBRARIES "${CMAKE_REQUIRED_LIBRARIES};${LIBPORTAL_LINK_LIBRARIES};")
-  check_symbol_exists(xdp_input_capture_session_get_restore_token "libportal/inputcapture.h" HAVE_IC_RESTORE)
-  check_symbol_exists(xdp_session_request_clipboard "libportal/portal-helpers.h;libportal/clipboard.h" HAVE_LP_CLIPBOARD)
-  check_symbol_exists(xdp_global_shortcut_new "libportal/globalshortcuts.h" HAVE_LP_SHORTCUTS)
-  cmake_pop_check_state()
+    # Check if we have the restore ability in the IC portal
+    include(CMakePushCheckState)
+    include(CheckSymbolExists)
+    cmake_push_check_state(RESET)
+    set(CMAKE_REQUIRED_INCLUDES "${CMAKE_REQUIRED_INCLUDES};${LIBPORTAL_INCLUDE_DIRS};")
+    set(CMAKE_REQUIRED_LIBRARIES "${CMAKE_REQUIRED_LIBRARIES};${LIBPORTAL_LINK_LIBRARIES};")
+    check_symbol_exists(xdp_input_capture_session_get_restore_token "libportal/inputcapture.h" HAVE_IC_RESTORE)
+    check_symbol_exists(xdp_session_request_clipboard "libportal/portal-helpers.h;libportal/clipboard.h" HAVE_LP_CLIPBOARD)
+    check_symbol_exists(xdp_global_shortcut_new "libportal/globalshortcuts.h" HAVE_LP_SHORTCUTS)
+    cmake_pop_check_state()
+  else()
+    message(STATUS "Wayland backend disabled (ENABLE_WAYLAND=OFF), X11 only")
+  endif()
 endif()
 
-if(WIN32)
-  set(PLATFORM_SOURCES
-    IMSWindowsClipboardFacade.h
-    MSWindowsClipboard.cpp
-    MSWindowsClipboard.h
-    MSWindowsClipboardAnyTextConverter.cpp
-    MSWindowsClipboardAnyTextConverter.h
-    MSWindowsClipboardBitmapConverter.cpp
-    MSWindowsClipboardBitmapConverter.h
-    MSWindowsClipboardFacade.cpp
-    MSWindowsClipboardFacade.h
-    MSWindowsClipboardHTMLConverter.cpp
-    MSWindowsClipboardHTMLConverter.h
-    MSWindowsClipboardUTF16Converter.cpp
-    MSWindowsClipboardUTF16Converter.h
-    MSWindowsComputer.cpp
-    MSWindowsComputer.h
-    MSWindowsDebugOutputter.cpp
-    MSWindowsDebugOutputter.h
-    MSWindowsDesks.cpp
-    MSWindowsDesks.h
-    MSWindowsEventQueueBuffer.cpp
-    MSWindowsEventQueueBuffer.h
-    MSWindowsHook.cpp
-    MSWindowsHook.h
-    MSWindowsKeyState.cpp
-    MSWindowsKeyState.h
-    MSWindowsPowerManager.cpp
-    MSWindowsPowerManager.h
-    MSWindowsProcess.cpp
-    MSWindowsProcess.h
-    MSWindowsScreenSaver.cpp
-    MSWindowsScreenSaver.h
-    MSWindowsSession.cpp
-    MSWindowsSession.h
-    MSWindowsWatchdog.cpp
-    MSWindowsWatchdog.h
-  )
-elseif(APPLE)
-  set(PLATFORM_SOURCES
-    IOSXKeyResource.cpp
-    IOSXKeyResource.h
-    OSXAutoTypes.h
-    OSXClipboard.cpp
-    OSXClipboard.h
-    OSXClipboardAnyBitmapConverter.cpp
-    OSXClipboardAnyBitmapConverter.h
-    OSXClipboardAnyTextConverter.cpp
-    OSXClipboardAnyTextConverter.h
-    OSXClipboardBMPConverter.cpp
-    OSXClipboardBMPConverter.h
-    OSXClipboardHTMLConverter.cpp
-    OSXClipboardHTMLConverter.h
-    OSXClipboardTextConverter.cpp
-    OSXClipboardTextConverter.h
-    OSXClipboardUTF8Converter.cpp
-    OSXClipboardUTF8Converter.h
-    OSXClipboardUTF16Converter.cpp
-    OSXClipboardUTF16Converter.h
-    OSXCocoaApp.h
-    OSXCocoaApp.m
-    OSXComputer.h
-    OSXComputer.mm
-    OSXEventQueueBuffer.cpp
-    OSXEventQueueBuffer.h
-    OSXKeyLayoutResource.cpp
-    OSXKeyLayoutResource.h
-    OSXKeyState.cpp
-    OSXKeyState.h
-    OSXMediaKeySupport.h
-    OSXMediaKeySupport.m
-    OSXPasteboardPeeker.h
-    OSXPasteboardPeeker.m
-    OSXPowerManager.cpp
-    OSXPowerManager.h
-    OSXScreenSaver.cpp
-    OSXScreenSaver.h
-    OSXScreenSaverControl.h
-    OSXScreenSaverUtil.h
-    OSXScreenSaverUtil.m
-  )
-elseif(UNIX)
+if(UNIX AND NOT APPLE)
   set(PLATFORM_SOURCES
     XDGPortalRegistry.h
     XDGPowerManager.cpp
@@ -191,17 +119,27 @@ add_library(platform STATIC ${PLATFORM_SOURCES})
 
 target_link_libraries(platform PUBLIC client ${libs})
 
-if(UNIX)
+if(UNIX AND NOT APPLE)
   target_link_libraries(platform PRIVATE net app)
 
-  if(APPLE)
-    find_library(COCOA_LIBRARY Cocoa)
-    target_link_libraries(platform PUBLIC ${COCOA_LIBRARY})
-  else()
-    if(${LIBXKBCOMMON_VERSION} VERSION_GREATER_EQUAL "1.10")
-      target_compile_definitions(platform PRIVATE HAVE_XKB_KEYMAP_MOD_GET_MASK=1)
-    endif()
-    target_compile_definitions(platform PUBLIC WINAPI_LIBEI WINAPI_LIBPORTAL)
+  if(${LIBXKBCOMMON_VERSION} VERSION_GREATER_EQUAL "1.10")
+    target_compile_definitions(platform PRIVATE HAVE_XKB_KEYMAP_MOD_GET_MASK=1)
+  endif()
+
+  target_include_directories(platform
+    PUBLIC
+      ${LIBXKBCOMMON_INCLUDE_DIRS}
+      ${LIBXKBREGISTRY_INCLUDE_DIRS}
+    )
+
+  if(LIBEI_FOUND)
+    target_compile_definitions(platform PUBLIC WINAPI_LIBEI)
+    target_include_directories(platform PUBLIC ${LIBEI_INCLUDE_DIRS})
+    target_link_libraries(platform PRIVATE ${LIBEI_LINK_LIBRARIES})
+  endif()
+
+  if(LIBPORTAL_FOUND)
+    target_compile_definitions(platform PUBLIC WINAPI_LIBPORTAL)
     if (HAVE_IC_RESTORE)
       target_compile_definitions(platform PUBLIC HAVE_LIBPORTAL_INPUTCAPTURE_RESTORE)
     endif()
@@ -211,21 +149,16 @@ if(UNIX)
     if (HAVE_LP_SHORTCUTS)
       target_compile_definitions(platform PUBLIC HAVE_LIBPORTAL_SHORTCUTS)
     endif()
-    target_include_directories(platform
-      PUBLIC
-        ${LIBEI_INCLUDE_DIRS}
-        ${LIBPORTAL_INCLUDE_DIRS}
-        ${LIBXKBCOMMON_INCLUDE_DIRS}
-        ${LIBXKBREGISTRY_INCLUDE_DIRS}
-      )
-    target_link_libraries(platform
-      PUBLIC
-        Qt6::DBus
-        ${LIBXKBREGISTRY_LINK_LIBRARIES}
-      PRIVATE
-        Qt6::Gui
-        ${LIBXKBCOMMON_LINK_LIBRARIES}
-        ${LIBEI_LINK_LIBRARIES} ${LIBPORTAL_LINK_LIBRARIES}
-      )
+    target_include_directories(platform PUBLIC ${LIBPORTAL_INCLUDE_DIRS})
+    target_link_libraries(platform PRIVATE ${LIBPORTAL_LINK_LIBRARIES})
   endif()
+
+  target_link_libraries(platform
+    PUBLIC
+      Qt6::DBus
+      ${LIBXKBREGISTRY_LINK_LIBRARIES}
+    PRIVATE
+      Qt6::Gui
+      ${LIBXKBCOMMON_LINK_LIBRARIES}
+    )
 endif()
