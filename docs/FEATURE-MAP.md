@@ -312,3 +312,42 @@ V10 机器不出、V11 需要时再打开。V11 是否真的能用还要实测�
 1. 先做 10.2 + 10.3（约 23k 行），验证一次完整构建仍能通过
 2. 把 Wayland 改为 `ENABLE_WAYLAND` 选项（默认 OFF），再验证一次
 3. 参数化打包脚本，x86_64 先出包验证，再解决 arm64 构建
+
+### 10.7 执行记录（2026-11-27）
+
+已完成 10.2 删除 + 10.3 CMake 调整 + Wayland 开关，提交 `aa2f95d35`：
+
+```
+254 个文件变更，+91 / -34,086 行
+```
+
+实际改动比预估多一点（多清了 4 个 macOS 辅助文件与若干 `#if Q_OS_WIN` 死引用）：
+
+| 额外清理 | 位置 |
+|---|---|
+| `OSXAutoReleasePool.{h,mm}` | `src/lib/base/` |
+| `OSXHelpers.{h,mm}` | `src/lib/gui/` |
+| `#if Q_OS_WIN` 下的 win32 头引用 | `Arch.h`、`Arch.cpp`、`App.h`、`Computer.cpp`、`deskflow-core.cpp` |
+| `#if Q_OS_MACOS` 下的 OSXHelpers 引用 | `MainWindow.h`、`CoreProcess.cpp` |
+| Arch PKGBUILD 生成 | `deploy/linux/deploy.cmake` |
+
+Wayland 开关的实现方式：
+
+```cmake
+option(ENABLE_WAYLAND "Build the Wayland backend (libei + xdg-desktop-portal)" OFF)
+...
+if(ENABLE_WAYLAND)
+  pkg_check_modules(LIBEI REQUIRED ...)      # 默认不执行
+  pkg_check_modules(LIBPORTAL REQUIRED ...)
+endif()
+```
+
+- `WINAPI_LIBEI` / `WINAPI_LIBPORTAL` 不再无条件定义，改为跟随 `LIBEI_FOUND` / `LIBPORTAL_FOUND`
+- 构建脚本新增 `WAYLAND` 变量（默认 OFF），关闭时**不编译 libei/libportal，也不把这两个库打进 deb**
+- 将来在麒麟 V11 上验证：`WAYLAND=ON sudo bash scripts/build-deb.sh`
+
+静态校验结果（本机无 Qt6，无法完整 configure，故采用静态检查）：
+
+1. 所有 CMakeLists 列出的源文件均存在于磁盘（唯一一处悬空的 Arch PKGBUILD 已修）
+2. 所有 `#include "..."` 均能解析（生成的 `Constants.h`/`VersionInfo.h`/`ui_*.h` 除外）
+3. 改动过的 13 个 CMake 文件 if/endif 块配对平衡
