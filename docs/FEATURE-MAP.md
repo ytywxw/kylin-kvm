@@ -406,3 +406,49 @@ cat /etc/os-release | grep KYLIN_RELEASE_ID
 可以在 `ServerApp.cpp` / `ClientApp.cpp` 的 EI 分支外包一层 try/catch，失败时退回
 `XWindowsComputer`。代价是行为不完整（只能控制 XWayland 应用），容易被误认为"坏了"，
 是否做取决于实际测试结果。
+
+---
+
+## 11. 麒麟 V11 实测结论（10.41.119.122，2026-11-27）
+
+### 11.1 那台机器的实际情况
+
+| 项目 | 实测值 |
+|---|---|
+| 系统 | Kylin V11，`KYLIN_RELEASE_ID=2603`，内核 6.6.0-76 |
+| 架构 | **aarch64（arm64）**，`dpkg --print-architecture` = arm64 |
+| 会话 | `wayland`，合成器 `kylin-wlcom`（`kylin-wayland-compositor 1.3.1.0`） |
+| 可选会话 | 只有 `kylin-wlcom.desktop`，**没有 xsessions** |
+| Xwayland | 在运行（`:0 -rootless`），X11 应用可跑，但只影响 XWayland 窗口 |
+| 根分区 | `/usr` 为 **ro 的 overlay**（ostree 部署 + KARE 覆盖层） |
+| glibc | 2.38 |
+| 系统自带 | 无 `libei`、无 `libportal`；有 `ydotool`（无 ydotoold 守护）、`krd-daemon` |
+
+### 11.2 三条输入注入通道的实测结果
+
+| 通道 | 结果 | 证据 |
+|---|---|---|
+| xdg-desktop-portal（RemoteDesktop / InputCapture） | ❌ **不可用** | `ukui.portal` 只声明 FileChooser/Inhibit/Notification/AppChooser/Print；portal 前端接口列表里没有 RemoteDesktop、InputCapture，连 ScreenCast 都没有 |
+| libei（EIS socket） | ❌ **无入口** | `/run/user/1000` 下没有 eis socket，环境变量也没有 `LIBEI_SOCKET`；libei 只能经 portal 拿 fd，而 portal 没实现 |
+| wlroots 虚拟输入协议 | ✅ **可用** | 合成器对外声明了 `zwp_virtual_keyboard_manager_v1`、`zwlr_virtual_pointer_manager_v1`、`zwlr_data_control_manager_v1`、`zwlr_screencopy_manager_v1`（用 Python 直连 wayland-0 枚举 73 个全局接口确认） |
+| uinput（/dev/uinput） | ⚠️ 可行但需 root | `crw------- root root`，ydotoold 未运行 |
+
+### 11.3 由此得出的结论
+
+1. **Deskflow 现有的两个后端在 V11 上都用不了**
+   - X11 后端：V11 没有 X11 会话；XWayland 虽在，但 XTest/XRecord 只能触及 XWayland 窗口，无法控制原生 Wayland 应用。
+   - EI 后端：需要 EIS，EIS 只能由 portal 提供，而 UKUI portal 没实现 RemoteDesktop/InputCapture，启动即失败。
+2. **V11 作为「被控端」是可行的**，路径是新增一个 wlroots 后端：
+   用 `zwp_virtual_keyboard_manager_v1` + `zwlr_virtual_pointer_manager_v1` 注入键鼠，
+   `zwlr_data_control_manager_v1` 做剪贴板。**不需要 root，不需要 portal**。
+   工作量估计：新增 1 个 Computer/KeyState/Clipboard 后端实现，约 800–1,200 行，另加 CMake 开关。
+3. **V11 作为「主控端」目前无解**：捕获全局输入在 Wayland 上没有可用接口
+   （portal InputCapture 缺失，读 `/dev/input` 需要 root 且会绕过合成器）。
+4. **arm64 构建是硬需求**：那台 V11 就是 aarch64，x86_64 包在它上面直接报「可执行文件格式错误」。
+
+### 11.4 建议的推进顺序
+
+1. 先确认 V11 的角色：只做被控端，还是也要做主控端？（决定要不要做 wlroots 后端）
+2. 若只做被控端：实现 wlroots 后端，工程量中等，可以不依赖 portal，适配面也最广（其他 wlroots 桌面同样适用）
+3. arm64 构建并行推进（打包脚本参数化 → 在 V11 上原生编译，或 x86 上用 qemu/交叉编译）
+4. V11 上安装 deb 前要确认 ostree 只读根的影响，必要时改用开明包格式
