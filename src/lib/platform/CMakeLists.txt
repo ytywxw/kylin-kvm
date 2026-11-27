@@ -10,6 +10,10 @@
 # 仅当确定只部署在 V10 上时，才用 -DENABLE_WAYLAND=OFF 编一个更小的包。
 option(ENABLE_WAYLAND "Build the Wayland backend (libei + xdg-desktop-portal)" ON)
 
+# wlroots 虚拟输入后端：直接向合成器注入键鼠，不需要 portal/EIS/root。
+# 麒麟 V11（kylin-wlcom）支持该路径；若合成器未声明相关协议，运行时会自动回退。
+option(ENABLE_WLR_BACKEND "Build the wlroots virtual-input backend" ON)
+
 if(UNIX AND NOT APPLE)
   include(FindPkgConfig)
   find_package(PkgConfig REQUIRED)
@@ -19,6 +23,13 @@ if(UNIX AND NOT APPLE)
 
   pkg_check_modules(LIBXKBREGISTRY REQUIRED xkbregistry)
   message(STATUS "xkbregistry version: ${LIBXKBREGISTRY_VERSION}")
+
+  if(ENABLE_WLR_BACKEND)
+    pkg_check_modules(WAYLAND_CLIENT REQUIRED wayland-client)
+    message(STATUS "wayland-client version: ${WAYLAND_CLIENT_VERSION}")
+    find_program(WAYLAND_SCANNER NAMES wayland-scanner REQUIRED)
+    message(STATUS "wayland-scanner: ${WAYLAND_SCANNER}")
+  endif()
 
   if(ENABLE_WAYLAND)
     pkg_check_modules(LIBEI REQUIRED QUIET "libei-1.0 >= ${REQUIRED_LIBEI_VERSION}")
@@ -44,6 +55,8 @@ endif()
 
 if(UNIX AND NOT APPLE)
   set(PLATFORM_SOURCES
+    EiClipboard.cpp
+    EiClipboard.h
     XDGPortalRegistry.h
     XDGPowerManager.cpp
     XDGPowerManager.h
@@ -81,10 +94,35 @@ if(UNIX AND NOT APPLE)
     )
   endif()
 
+  if(WAYLAND_CLIENT_FOUND)
+    set(WLR_PROTOCOL_DIR ${CMAKE_CURRENT_SOURCE_DIR}/protocol)
+    set(WLR_GENERATED)
+    foreach(proto virtual-keyboard-unstable-v1 wlr-virtual-pointer-unstable-v1)
+      set(proto_header ${CMAKE_CURRENT_BINARY_DIR}/${proto}-client-protocol.h)
+      set(proto_code ${CMAKE_CURRENT_BINARY_DIR}/${proto}-client-protocol.c)
+      add_custom_command(
+        OUTPUT ${proto_header} ${proto_code}
+        COMMAND ${WAYLAND_SCANNER} client-header ${WLR_PROTOCOL_DIR}/${proto}.xml ${proto_header}
+        COMMAND ${WAYLAND_SCANNER} private-code ${WLR_PROTOCOL_DIR}/${proto}.xml ${proto_code}
+        DEPENDS ${WLR_PROTOCOL_DIR}/${proto}.xml
+        COMMENT "Generating ${proto} protocol code"
+      )
+      list(APPEND WLR_GENERATED ${proto_header} ${proto_code})
+    endforeach()
+
+    list(APPEND PLATFORM_SOURCES
+      WlrVirtualInput.cpp
+      WlrVirtualInput.h
+      WlrKeyState.cpp
+      WlrKeyState.h
+      WlrComputer.cpp
+      WlrComputer.h
+      ${WLR_GENERATED}
+    )
+  endif()
+
   if(LIBEI_FOUND)
     list(APPEND PLATFORM_SOURCES
-      EiClipboard.cpp
-      EiClipboard.h
       EiComputer.cpp
       EiComputer.h
       EiEventQueueBuffer.cpp
@@ -133,6 +171,12 @@ if(UNIX AND NOT APPLE)
       ${LIBXKBCOMMON_INCLUDE_DIRS}
       ${LIBXKBREGISTRY_INCLUDE_DIRS}
     )
+
+  if(WAYLAND_CLIENT_FOUND)
+    target_compile_definitions(platform PUBLIC WINAPI_WLR)
+    target_include_directories(platform PRIVATE ${CMAKE_CURRENT_BINARY_DIR} ${WAYLAND_CLIENT_INCLUDE_DIRS})
+    target_link_libraries(platform PRIVATE ${WAYLAND_CLIENT_LINK_LIBRARIES})
+  endif()
 
   if(LIBEI_FOUND)
     target_compile_definitions(platform PUBLIC WINAPI_LIBEI)

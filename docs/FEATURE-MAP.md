@@ -452,3 +452,72 @@ cat /etc/os-release | grep KYLIN_RELEASE_ID
 2. 若只做被控端：实现 wlroots 后端，工程量中等，可以不依赖 portal，适配面也最广（其他 wlroots 桌面同样适用）
 3. arm64 构建并行推进（打包脚本参数化 → 在 V11 上原生编译，或 x86 上用 qemu/交叉编译）
 4. V11 上安装 deb 前要确认 ostree 只读根的影响，必要时改用开明包格式
+
+---
+
+## 12. 新增 wlroots 虚拟输入后端（V11 被控端）
+
+### 12.1 为什么是这个方案
+
+V11 的 portal 没有 RemoteDesktop/InputCapture，也没有 EIS socket，所以 libei 路线走不通；
+但它的合成器 `kylin-wlcom` 声明了 wlroots 的三个协议，可以**直接注入**，且**不需要 root、不需要 portal**：
+
+| 协议 | 用途 |
+|---|---|
+| `zwp_virtual_keyboard_manager_v1` | 键盘注入 |
+| `zwlr_virtual_pointer_manager_v1` | 鼠标移动/按键/滚轮（`motion_absolute` 需 v2） |
+| `zwlr_data_control_manager_v1` | 剪贴板（本期未接入，见 12.4） |
+
+### 12.2 代码结构
+
+| 文件 | 职责 | 行数 |
+|---|---|---|
+| `src/lib/platform/WlrVirtualInput.{h,cpp}` | wayland 连接、绑全局、创建虚拟键盘/指针、键码注入、键盘布局上传 | ~330 |
+| `src/lib/platform/WlrKeyState.{h,cpp}` | 键码 ↔ KeyID 映射（由 `EiKeyState` 改造，两处差异：构造函数与 fakeKey 出口） | ~340 |
+| `src/lib/platform/WlrComputer.{h,cpp}` | `PlatformComputer` 实现，仅作被控端；鼠标绝对/相对移动、按钮、滚轮、剪贴板中转 | ~290 |
+| `src/lib/platform/protocol/*.xml` | 三个 wlroots 协议定义（从 wlroots 仓库取，构建时用 wayland-scanner 生成代码） | — |
+
+接入点：`src/lib/deskflow/ClientApp.cpp` 的 Wayland 分支里**优先尝试 wlr 后端**，
+不可用时（合成器没提供协议）自动回退到 EI：
+
+```cpp
+if (isWayland()) {
+#if WINAPI_WLR
+    if (wlrInput->init(err)) return new Computer(new WlrComputer(...), events);
+    LOG_INFO("wlroots virtual input unavailable: %s", err.c_str());
+#endif
+#if WINAPI_LIBEI
+    return new Computer(new EiComputer(...), events);   // Fedora/GNOME 等仍走 portal
+#endif
+}
+```
+
+构建开关：`ENABLE_WLR_BACKEND`（默认 ON），需要 `libwayland-dev` + `wayland-scanner`，
+镜像里已加入 `libwayland-dev libwayland-bin`。
+
+### 12.3 已做的验证
+
+本机没有 Qt6 运行环境，无法完整 configure，因此用**编译期语法检查**代替：
+
+- 下载 wayland 1.18 与 xkbcommon 1.4 的开发头文件（解包到工作目录，未改动系统）
+- 用缓存里的 GCC 12 + Qt 6.7 头文件，对四个文件执行 `-fsyntax-only -std=c++20`
+- 结果：`WlrVirtualInput` / `WlrKeyState` / `WlrComputer` / `ClientApp` **全部通过**
+- 协议 XML 用 `wayland-scanner` 实际生成过 client-header 与 private-code，无报错
+
+仍需真机构建与真机运行验证（见 12.5）。
+
+### 12.4 本期范围（MVP）
+
+**已实现**：键盘注入、鼠标绝对/相对移动、按键、滚轮、屏幕尺寸读取（wl_output）、多键区布局（xkb）。
+
+**未实现**：
+- 剪贴板与系统互通：目前只在 Deskflow 内部中转，不与 V11 上的其它应用交换剪贴板。
+  后续可用 `zwlr_data_control_manager_v1` 补齐（协议 XML 已放进仓库）。
+- 主控端（输入捕获）：Wayland 下没有可用接口，明确不支持。
+
+### 12.5 下一步
+
+1. 出 x86_64 包，确认 V10 上功能不退化（X11 路径完全没动）
+2. 出 arm64 包（V11 是 aarch64），在 V11 上以「客户端」模式连 V10
+3. 观察日志：成功时打印 `detected wayland platform, using wlroots virtual input`；
+   失败会打印 `wlroots virtual input unavailable: ...` 并回退

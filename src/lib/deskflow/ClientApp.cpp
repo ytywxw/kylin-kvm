@@ -33,6 +33,11 @@
 #include "platform/EiComputer.h"
 #endif
 
+#if WINAPI_WLR
+#include "platform/WlrComputer.h"
+#include "platform/WlrVirtualInput.h"
+#endif
+
 #include <memory>
 
 ClientApp::ClientApp(IEventQueue *events, const QString &processName) : App(events, processName)
@@ -106,6 +111,21 @@ deskflow::Computer *ClientApp::createComputer()
   return new deskflow::Computer(new OSXComputer(getEvents(), false, languageSync), getEvents());
 #else
   if (deskflow::platform::isWayland()) {
+#if WINAPI_WLR
+    // 麒麟 V11（kylin-wlcom）等开放了 wlroots 虚拟输入协议的合成器：
+    // 不需要 portal，也不需要 EIS，优先走这条路径
+    {
+      std::string wlrError;
+      auto wlrInput = std::make_unique<deskflow::WlrVirtualInput>();
+      if (wlrInput->init(wlrError)) {
+        LOG_INFO("detected wayland platform, using wlroots virtual input");
+        return new deskflow::Computer(
+            new deskflow::WlrComputer(getEvents(), std::move(wlrInput)), getEvents()
+        );
+      }
+      LOG_INFO("wlroots virtual input unavailable: %s", wlrError.c_str());
+    }
+#endif
 #if WINAPI_LIBEI
     LOG_INFO("detected wayland platform");
     return new deskflow::Computer(new deskflow::EiComputer(false, getEvents(), true), getEvents());

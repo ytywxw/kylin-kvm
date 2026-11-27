@@ -60,6 +60,7 @@ RUN set -eux; \
         libxcb-shm0-dev libxcb-sync-dev libxcb-xfixes0-dev \
         libxcb-xinerama0-dev libxcb-xinput-dev libxcb-xkb-dev libxcb-glx0-dev \
         libxkbcommon-dev libxkbcommon-x11-dev libxkbregistry-dev \
+        libwayland-dev libwayland-bin \
         libfontconfig1-dev libfreetype6-dev zlib1g-dev libxkbfile-dev \
         libdbus-1-dev libglib2.0-dev libevdev-dev libsystemd-dev libudev-dev \
         libffi-dev libpcre2-dev libmount-dev gettext \
