@@ -43,8 +43,6 @@ CMakeFiles/*
 # vscode folder
 /.vscode
 
-# scripts folder
-/scripts
 
 # Ai helperfilers
 **/[cC]laude.[mM][dD]
