@@ -248,9 +248,25 @@ C 档全做，产品代码可降到 **约 40k 行**，产物只剩一个 2MB 级
 | 麒麟 V10 / V10 SP1 | **X11**（本机只有 `/usr/share/xsessions/ukui.desktop`，无 wayland-sessions） | `XWindows*` 后端即可 |
 | 麒麟 V11（2025-08 发布） | **Wayland**（自研 Kylin-WLCOM，基于 wlroots，UKUI 4.20） | 只能走 `Ei*` / `Portal*` 后端 |
 
-结论：**Wayland 那 4,640 行不能删**，但可以不让它参与编译。用 CMake 开关控制（`ENABLE_WAYLAND=OFF`），
-V10 机器不出、V11 需要时再打开。V11 是否真的能用还要实测——它的自研合成器是否实现
-`xdg-desktop-portal` 的 InputCapture / RemoteDesktop 接口，目前无法从代码判断。
+结论：**Wayland 代码不能删，而且默认必须编进去**（`ENABLE_WAYLAND=ON`）。
+
+原因是后端的选用分两段（`ServerApp.cpp:393`、`ClientApp.cpp:108`）：
+
+```cpp
+if (isWayland()) {          // 运行期：看 XDG_SESSION_TYPE
+#if WINAPI_LIBEI            // 编译期：这个宏决定"有没有 EI 后端"
+    return new EiComputer(...);
+#else
+    throw XNoEiSupport();   // X11-only 的包在 V11 上直接抛异常，起不来
+#endif
+}
+```
+
+所以「本机 X11 就只编 X11」是行不通的：只带 X11 的 deb 装到 V11 上不是功能受限，
+而是**启动即抛 `XNoEiSupport`**。一个包要同时覆盖 V10 与 V11，就必须两个后端都编，
+运行时自动按会话选择。代价是多编 libei + libportal 约 5 分钟、deb 大约 2MB。
+
+`ENABLE_WAYLAND=OFF` 只适用于「确定全部部署在 V10」的场景。
 
 ### 10.2 可删清单（与麒麟无关的全部）
 
@@ -344,10 +360,49 @@ endif()
 
 - `WINAPI_LIBEI` / `WINAPI_LIBPORTAL` 不再无条件定义，改为跟随 `LIBEI_FOUND` / `LIBPORTAL_FOUND`
 - 构建脚本新增 `WAYLAND` 变量（默认 OFF），关闭时**不编译 libei/libportal，也不把这两个库打进 deb**
-- 将来在麒麟 V11 上验证：`WAYLAND=ON sudo bash scripts/build-deb.sh`
+- 默认值最初设为 OFF（打算「本机 X11 就只编 X11」），**这是个错误判断**，已改为 ON：
+  后端是编译期能力 + 运行期选择，X11-only 的包在 V11 上一启动就抛 `XNoEiSupport`。
 
 静态校验结果（本机无 Qt6，无法完整 configure，故采用静态检查）：
 
 1. 所有 CMakeLists 列出的源文件均存在于磁盘（唯一一处悬空的 Arch PKGBUILD 已修）
 2. 所有 `#include "..."` 均能解析（生成的 `Constants.h`/`VersionInfo.h`/`ui_*.h` 除外）
 3. 改动过的 13 个 CMake 文件 if/endif 块配对平衡
+
+### 10.8 一个 deb 通吃 V10 / V11 之前，还有两件事要验证
+
+编译开关只是第一层。真正决定「能不能在 V11 上跑」的还有两个变量，都不是改代码能解决的：
+
+**① V11 的合成器是否实现 xdg-desktop-portal 的 RemoteDesktop / InputCapture**
+
+Wayland 下注入键鼠必须经过 portal 授权，如果 Kylin-WLCOM 没实现这两个接口，
+`EiComputer` 初始化会失败，报错退不出。在任意 V11 机器上跑下面三条即可判断：
+
+```bash
+echo $XDG_SESSION_TYPE                      # 期望 wayland
+busctl --user list | grep -i portal         # 期望有 org.freedesktop.portal.Desktop
+gdbus introspect --session --dest org.freedesktop.portal.Desktop \
+  --object-path /org/freedesktop/portal/desktop | grep -iE "RemoteDesktop|InputCapture"
+```
+
+第三条如果两个接口都没有，Wayland 后端就是死路，只能等麒麟适配或退回 XWayland。
+
+**② V11 的根分区是只读的（ostree + KARE 容器）**
+
+据公开评测，V11 采用 ostree 不可变根，`/usr` 常态只读，apt 跑在 KARE 容器里，
+用户包安装落在 overlay 上。这意味着 `dpkg -i` 可能装不进去，或装完重启后消失。
+验证命令：
+
+```bash
+findmnt -no FSTYPE,OPTIONS /          # 看是否 ro / overlay
+cat /etc/os-release | grep KYLIN_RELEASE_ID
+```
+
+如果真的只读，V11 上要用麒麟的开明包（kaiming）格式，而不是 deb。
+
+**③（可选）给 Wayland 失败加个回退**
+
+目前 `isWayland()` 为真但 portal 不可用时是硬抛异常。如果想让它「至少能在 XWayland 里用」，
+可以在 `ServerApp.cpp` / `ClientApp.cpp` 的 EI 分支外包一层 try/catch，失败时退回
+`XWindowsComputer`。代价是行为不完整（只能控制 XWayland 应用），容易被误认为"坏了"，
+是否做取决于实际测试结果。

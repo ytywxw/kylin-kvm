@@ -3,10 +3,12 @@
 # SPDX-FileCopyrightText: (C) 2009 - 2012 Nick Bolton
 # SPDX-License-Identifier: MIT
 
-# Wayland 后端（libei + xdg-desktop-portal）默认关闭。
-# 麒麟 V10 / V10 SP1 是 X11 会话，用不到这部分依赖；
-# 麒麟 V11 使用自研 Wayland 合成器 Kylin-WLCOM，需要时用 -DENABLE_WAYLAND=ON 重新构建。
-option(ENABLE_WAYLAND "Build the Wayland backend (libei + xdg-desktop-portal)" OFF)
+# Wayland 后端（libei + xdg-desktop-portal）。
+# 后端是“编译期决定有没有、运行期按 XDG_SESSION_TYPE 选择”：
+#   V10/V10 SP1 走 X11，V11（Kylin-WLCOM）走 Wayland。
+# 因此默认 ON —— 同一个 deb 才能同时覆盖 V10 与 V11。
+# 仅当确定只部署在 V10 上时，才用 -DENABLE_WAYLAND=OFF 编一个更小的包。
+option(ENABLE_WAYLAND "Build the Wayland backend (libei + xdg-desktop-portal)" ON)
 
 if(UNIX AND NOT APPLE)
   include(FindPkgConfig)

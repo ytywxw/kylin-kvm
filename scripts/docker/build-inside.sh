@@ -8,8 +8,9 @@ QT_VERSION="${QT_VERSION:-6.7.3}"
 OPENSSL_VERSION="${OPENSSL_VERSION:-3.0.15}"
 LIBEI_VERSION="${LIBEI_VERSION:-1.5.0}"
 LIBPORTAL_VERSION="${LIBPORTAL_VERSION:-0.9.1}"
-# Wayland 后端开关：OFF 时不构建 libei/libportal（麒麟 V10 为 X11 会话）
-WAYLAND="${WAYLAND:-OFF}"
+# Wayland 后端开关：默认 ON —— 一个包同时覆盖 V10(X11) 与 V11(Wayland)
+# 仅当确定只部署 V10 时才设 WAYLAND=OFF（省 2 个依赖、deb 小约 2MB）
+WAYLAND="${WAYLAND:-ON}"
 GLIB_VERSION="${GLIB_VERSION:-2.72.4}"
 GCC_VERSION="${GCC_VERSION:-12.4.0}"
 
