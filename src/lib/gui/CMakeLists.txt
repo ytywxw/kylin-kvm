@@ -22,6 +22,9 @@ add_library(${target} STATIC
   Messages.cpp
   Messages.h
   StyleUtils.h
+  Theme.cpp
+  Theme.h
+  theme.qrc
   TlsUtility.cpp
   TlsUtility.h
   VersionChecker.cpp

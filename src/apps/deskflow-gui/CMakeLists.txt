@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 
 # Linux only: Windows / macOS packaging support was removed from this fork.
-set(target deskflow)
+set(target kylin-kvm)
 
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
 

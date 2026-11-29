@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: 2026 Kylin KVM Developers
+# SPDX-License-Identifier: MIT
+
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Kylin KVM
+Name[zh_CN]=麒麟跨屏键鼠
+Name[zh_HK]=麒麟跨屏鍵鼠
+Comment=Share one keyboard and mouse across computers
+Comment[zh_CN]=一套键鼠跨屏控制多台电脑
+Comment[zh_HK]=一套鍵鼠跨屏控制多台電腦
+Exec=kylin-kvm
+Icon=kylin-kvm
+Terminal=false
+StartupWMClass=kylin-kvm
+Categories=Utility;Network;
+Keywords=keyboard;mouse;sharing;network;share;kvm;
+Keywords[zh_CN]=键盘;鼠标;跨屏;共享;键鼠;多屏;
+X-GNOME-UsesNotifications=true

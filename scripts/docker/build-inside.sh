@@ -226,31 +226,31 @@ DESKFLOW_VERSION="$(ver_field MAJOR).$(ver_field MINOR).$(ver_field PATCH)"
 
 build_deskflow() {
   say "准备可写源码副本（lupdate 需要回写 .ts，/src 是只读挂载）"
-  rm -rf "$WORK/src" "$WORK/deskflow-build" "$WORK/stage"
+  rm -rf "$WORK/src" "$WORK/kylin-kvm-build" "$WORK/stage"
   mkdir -p "$WORK/src"
   tar -C "$SRC" --exclude=./.git --exclude=./.build-cache --exclude=./dist -cf - . \
     | tar -C "$WORK/src" -xf - || die "复制源码失败"
 
   say "配置 Deskflow $DESKFLOW_VERSION"
   export LD_LIBRARY_PATH="$PREFIX/gcc12/lib64:$PREFIX/gcc12/lib:${LD_LIBRARY_PATH:-}"
-  cmake -S "$WORK/src" -B "$WORK/deskflow-build" -G Ninja \
+  cmake -S "$WORK/src" -B "$WORK/kylin-kvm-build" -G Ninja \
       -DCMAKE_BUILD_TYPE=Release \
       -DCMAKE_C_COMPILER="$PREFIX/gcc12/bin/gcc" \
       -DCMAKE_CXX_COMPILER="$PREFIX/gcc12/bin/g++" \
-      -DCMAKE_INSTALL_PREFIX=/opt/deskflow \
+      -DCMAKE_INSTALL_PREFIX=/opt/kylin-kvm \
       -DCMAKE_PREFIX_PATH="$PREFIX/qt6;$PREFIX" \
       -DOPENSSL_ROOT_DIR="$PREFIX" \
       -DBUILD_INSTALLER=ON -DENABLE_WAYLAND="$WAYLAND" \
-      -DCMAKE_INSTALL_RPATH=/opt/deskflow/lib \
+      -DCMAKE_INSTALL_RPATH=/opt/kylin-kvm/lib \
       -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON \
       -DCMAKE_EXE_LINKER_FLAGS="-Wl,-rpath-link,$PREFIX/lib/x86_64-linux-gnu -Wl,-rpath-link,$PREFIX/lib -Wl,-rpath-link,$PREFIX/lib64 -Wl,-rpath-link,$PREFIX/qt6/lib" \
       -DCMAKE_SHARED_LINKER_FLAGS="-Wl,-rpath-link,$PREFIX/lib/x86_64-linux-gnu -Wl,-rpath-link,$PREFIX/lib -Wl,-rpath-link,$PREFIX/lib64 -Wl,-rpath-link,$PREFIX/qt6/lib" \
       >"$LOG/deskflow-configure.log" 2>&1 \
     || { tail -50 "$LOG/deskflow-configure.log"; die "Deskflow 配置失败"; }
   say "编译 Deskflow（约 5-10 分钟）"
-  cmake --build "$WORK/deskflow-build" -j"$JOBS" >"$LOG/deskflow-build.log" 2>&1 \
+  cmake --build "$WORK/kylin-kvm-build" -j"$JOBS" >"$LOG/deskflow-build.log" 2>&1 \
     || { tail -50 "$LOG/deskflow-build.log"; die "Deskflow 编译失败"; }
-  DESTDIR="$WORK/stage" cmake --install "$WORK/deskflow-build" >>"$LOG/deskflow-build.log" 2>&1 \
+  DESTDIR="$WORK/stage" cmake --install "$WORK/kylin-kvm-build" >>"$LOG/deskflow-build.log" 2>&1 \
     || die "Deskflow 安装到暂存目录失败"
   ok "Deskflow 构建完成"
 }
@@ -263,7 +263,7 @@ package_deb() {
   cp -a "$WORK/stage/opt" "$ROOT/"
   if [ -d "$WORK/stage/usr" ]; then cp -a "$WORK/stage/usr" "$ROOT/"; fi
 
-  APP="$ROOT/opt/deskflow"
+  APP="$ROOT/opt/kylin-kvm"
   mkdir -p "$APP/lib" "$APP/plugins" "$APP/translations" "$ROOT/usr/bin"
 
   # 桌面项/图标/metainfo 必须在 /usr/share 下才会出现在应用菜单
@@ -325,13 +325,13 @@ EOF
 
   # 启动包装脚本：注入库路径，彻底不依赖系统 Qt
   local t
-  for t in deskflow deskflow-core deskflow-daemon; do
+  for t in kylin-kvm kylin-kvm-core; do
     [ -x "$APP/bin/$t" ] || continue
     cat > "$ROOT/usr/bin/$t" <<EOF
 #!/bin/sh
-export LD_LIBRARY_PATH=/opt/deskflow/lib\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}
-export QT_PLUGIN_PATH=/opt/deskflow/plugins
-exec /opt/deskflow/bin/$t "\$@"
+export LD_LIBRARY_PATH=/opt/kylin-kvm/lib\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}
+export QT_PLUGIN_PATH=/opt/kylin-kvm/plugins
+exec /opt/kylin-kvm/bin/$t "\$@"
 EOF
     chmod 755 "$ROOT/usr/bin/$t"
   done
@@ -371,12 +371,12 @@ EOF
   if [ -z "$deps" ]; then die "依赖计算失败"; fi
   local depends="libc6 (>= 2.31), $deps"
 
-  # 包名用 deskflow-local：Kylin 自带的 kylin-connectivity 声明了
-  # Replaces/Breaks: deskflow，叫 deskflow 会直接装不上
+  # 包名 kylin-kvm：Kylin 自带的 kylin-connectivity 声明了 Replaces/Breaks: deskflow，
+  # 使用新名字既避开冲突，也便于从旧的 deskflow-local 平滑升级
   mkdir -p "$ROOT/DEBIAN"
   local size; size="$(du -sk "$ROOT" | cut -f1)"
   cat > "$ROOT/DEBIAN/control" <<EOF
-Package: deskflow-local
+Package: kylin-kvm
 Version: $DESKFLOW_VERSION
 Section: utils
 Priority: optional
@@ -385,7 +385,7 @@ Maintainer: local build <local@localhost>
 Installed-Size: $size
 Depends: $depends
 Recommends: xkb-data
-Replaces: deskflow
+Replaces: deskflow-local
 Description: Keyboard and mouse sharing utility (self-contained build)
  Deskflow lets you share one keyboard and mouse across multiple computers.
  This build bundles Qt 6 and its runtime dependencies so it can run on
@@ -406,15 +406,15 @@ EOF
   chmod 755 "$ROOT/DEBIAN/postinst"
 
   say "生成 deb"
-  local deb="$DIST/deskflow-local_${DESKFLOW_VERSION}_amd64.deb"
+  local deb="$DIST/kylin-kvm_${DESKFLOW_VERSION}_amd64.deb"
   dpkg-deb --root-owner-group -Zxz --build "$ROOT" "$deb" >/dev/null || die "dpkg-deb 打包失败"
   ok "deb -> $deb ($(du -h "$deb" | cut -f1))"
 
   # 便携包：不安装也能在宿主机上冒烟测试
-  tar -C "$ROOT/opt" -czf "$DIST/deskflow-${DESKFLOW_VERSION}-portable-x86_64.tar.gz" deskflow
-  ok "便携包 -> $DIST/deskflow-${DESKFLOW_VERSION}-portable-x86_64.tar.gz"
+  tar -C "$ROOT/opt" -czf "$DIST/kylin-kvm-${DESKFLOW_VERSION}-portable-x86_64.tar.gz" kylin-kvm
+  ok "便携包 -> $DIST/kylin-kvm-${DESKFLOW_VERSION}-portable-x86_64.tar.gz"
 
-  printf '%s\n' "$depends" > "$DIST/deskflow-${DESKFLOW_VERSION}-depends.txt"
+  printf '%s\n' "$depends" > "$DIST/kylin-kvm-${DESKFLOW_VERSION}-depends.txt"
 
   if [ -n "${HOST_UID:-}" ] && [ -n "${HOST_GID:-}" ]; then
     chown -R "$HOST_UID:$HOST_GID" "$DIST" 2>/dev/null || true

@@ -5,7 +5,7 @@
 #   sudo bash scripts/build-deb.sh            # 构建 amd64 deb
 #   sudo bash scripts/build-deb.sh --fresh    # 清掉缓存从零构建
 #
-# 产物：dist/deskflow_<版本>_amd64.deb
+# 产物：dist/kylin-kvm_<版本>_amd64.deb
 #       dist/deskflow-<版本>-portable-x86_64.tar.gz （免安装，便于先试）
 set -euo pipefail
 
@@ -68,14 +68,14 @@ ls -lh "$DIST" 2>/dev/null | sed 's/^/    /'
 cat <<EOF
 
 安装：
-    sudo dpkg -i $DIST/deskflow_*_amd64.deb
+    sudo dpkg -i $DIST/kylin-kvm_*_amd64.deb
     sudo apt-get -f install      # 若有依赖缺失会自动补齐
 启动：
     deskflow                      # 或在开始菜单搜索 Deskflow
 
 免安装先试用（推荐，不污染系统）：
     rm -rf /tmp/df && mkdir -p /tmp/df
-    tar -xzf $DIST/deskflow-*-portable-x86_64.tar.gz -C /tmp/df
+    tar -xzf $DIST/kylin-kvm-*-portable-x86_64.tar.gz -C /tmp/df
     LD_LIBRARY_PATH=/tmp/df/deskflow/lib QT_PLUGIN_PATH=/tmp/df/deskflow/plugins \\
         /tmp/df/deskflow/bin/deskflow
 EOF

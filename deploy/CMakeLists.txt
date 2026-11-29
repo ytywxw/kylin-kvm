@@ -26,7 +26,7 @@ endif()
 # 仅保留 Linux 打包（Windows / macOS 支持已移除）
 include(linux/deploy.cmake)
 
-# Always use "deskflow" for start of name
+# 包文件名以项目名开头（kylin-kvm）
 set(CPACK_PACKAGE_FILE_NAME "${CMAKE_PROJECT_NAME}-${PACKAGE_VERSION_LABEL}-${OS_STRING}")
 message(STATUS "Package Basename: ${CPACK_PACKAGE_FILE_NAME}")
 

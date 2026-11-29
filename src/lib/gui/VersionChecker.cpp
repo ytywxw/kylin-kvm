@@ -27,7 +27,7 @@ void VersionChecker::checkLatest() const
   const QString url = Settings::value(Settings::Gui::UpdateCheckUrl).toString();
   qDebug("checking for updates at: %s", qPrintable(url));
   auto request = QNetworkRequest(url);
-  auto userAgent = QString("%1 %2 on %3").arg(kAppName, kVersion, QSysInfo::prettyProductName());
+  auto userAgent = QString("%1 %2 on %3").arg(kAppDisplayName, kVersion, QSysInfo::prettyProductName());
   request.setHeader(QNetworkRequest::UserAgentHeader, userAgent);
   request.setRawHeader("X-Deskflow-Version", kVersion);
   request.setRawHeader("X-Deskflow-Language", qPrintable(QLocale::system().name()));

@@ -15,6 +15,7 @@
 #include "gui/Diagnostic.h"
 #include "gui/MainWindow.h"
 #include "gui/Messages.h"
+#include "gui/Theme.h"
 #include "gui/StyleUtils.h"
 
 #include <QApplication>
@@ -119,9 +120,8 @@ int main(int argc, char *argv[])
     return s_exitDuplicate;
   }
 
-  if (!deskflow::platform::isMac() && qEnvironmentVariable("XDG_CURRENT_DESKTOP") != QLatin1String("KDE")) {
-    QApplication::setStyle("fusion");
-  }
+  // 统一主题：调色板 + 中文字体 + 样式表（见 gui/theme/kylin.qss）
+  deskflow::gui::Theme::apply(&app);
 
   // Sets the fallback icon path and fallback theme
   updateIconTheme();

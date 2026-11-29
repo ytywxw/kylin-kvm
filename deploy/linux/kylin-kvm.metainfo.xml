@@ -1,14 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-	<id>org.deskflow.deskflow</id>
+	<id>kylin-kvm.desktop</id>
 	<metadata_license>CC0-1.0</metadata_license>
 	<project_license>GPL-2.0-only</project_license>
-	<name>Deskflow</name>
-	<developer id="org.deskflow">
-		<name>Deskflow Developers</name>
+	<name>Kylin KVM</name>
+	<name xml:lang="zh_CN">麒麟跨屏键鼠</name>
+	<developer id="kylin-kvm">
+		<name>Kylin KVM Developers</name>
 	</developer>
 	<summary>Software Keyboard and mouse sharing</summary>
-	<summary xml:lang="zh_CN">用软件共享键鼠</summary>
+	<summary xml:lang="zh_CN">一套键鼠跨屏控制多台电脑</summary>
 	<summary xml:lang="ko">키보드 및 마우스 공유 소프트웨어</summary>
 	<description>
 		<p>
