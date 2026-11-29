@@ -16,7 +16,6 @@
 #include "dialogs/AboutDialog.h"
 #include "dialogs/ClientConfigDialog.h"
 #include "dialogs/FingerprintDialog.h"
-#include "dialogs/HelpDialog.h"
 #include "dialogs/ServerConfigDialog.h"
 #include "dialogs/SettingsDialog.h"
 
@@ -35,7 +34,6 @@
 #include <QCheckBox>
 #include <QCloseEvent>
 #include <QComboBox>
-#include <QDesktopServices>
 #include <QFileDialog>
 #include <QLocalServer>
 #include <QLocalSocket>
@@ -80,7 +78,6 @@ MainWindow::MainWindow()
       m_actionStartCore{new QAction(this)},
       m_actionRestartCore{new QAction(this)},
       m_actionStopCore{new QAction(this)},
-      m_actionShowHelp{new QAction(this)},
       m_networkMonitor{new NetworkMonitor(this)}
 {
   ui->setupUi(this);
@@ -121,10 +118,6 @@ MainWindow::MainWindow()
   m_actionStopCore->setIcon(QIcon::fromTheme(QIcon::ThemeIcon::ProcessStop));
   m_actionStopCore->setMenuRole(QAction::NoRole);
 
-  m_actionShowHelp->setIcon(QIcon::fromTheme(QStringLiteral("question")));
-  m_actionShowHelp->setMenuRole(QAction::NoRole);
-  m_actionShowHelp->setShortcut(QKeySequence::HelpContents);
-
   // Setup the Instance Checking
   // In case of a previous crash remove first
   QLocalServer::removeServer(m_guiSocketName);
@@ -136,7 +129,6 @@ MainWindow::MainWindow()
   connectSlots();
   setupTrayIcon();
   updateComputerName();
-  setHelpFilePath();
 
   qDebug().noquote() << "active settings path:" << Settings::settingsPath();
 
@@ -268,7 +260,6 @@ void MainWindow::connectSlots()
   connect(m_actionStartCore, &QAction::triggered, this, &MainWindow::startCore);
   connect(m_actionRestartCore, &QAction::triggered, this, &MainWindow::resetCore);
   connect(m_actionStopCore, &QAction::triggered, this, &MainWindow::stopCore);
-  connect(m_actionShowHelp, &QAction::triggered, this, &MainWindow::showHelpViewer);
 
   // Mac os tray will only show a menu
   if (!deskflow::platform::isMac())
@@ -299,8 +290,6 @@ void MainWindow::connectSlots()
   connect(m_logDock->toggleViewAction(), &QAction::toggled, this, &MainWindow::toggleLogVisible);
 
   connect(m_statusBar, &StatusBar::requestShowMyFingerprints, this, &MainWindow::showMyFingerprint);
-  connect(m_statusBar, &StatusBar::requestUpdateVersion, this, &MainWindow::openGetNewVersionUrl);
-  connect(&m_versionChecker, &VersionChecker::updateFound, m_statusBar, &StatusBar::updateFound);
 
   connect(m_guiDupeChecker, &QLocalServer::newConnection, this, &MainWindow::showAndActivate);
 
@@ -441,7 +430,6 @@ void MainWindow::clearSettings()
   m_networkMonitor->stopMonitoring();
 
   disconnect(&m_coreProcess, nullptr, this, nullptr);
-  disconnect(&m_versionChecker, nullptr, this, nullptr);
   disconnect(m_guiDupeChecker, nullptr, this, nullptr);
   disconnect(m_trayIcon, nullptr, this, nullptr);
   disconnect(m_logDock->toggleViewAction(), nullptr, this, nullptr);
@@ -469,11 +457,6 @@ void MainWindow::openAboutDialog()
 {
   AboutDialog about(this);
   about.exec();
-}
-
-void MainWindow::openGetNewVersionUrl() const
-{
-  QDesktopServices::openUrl(QUrl(kUrlDownload));
 }
 
 void MainWindow::openSettings()
@@ -650,16 +633,6 @@ void MainWindow::open()
   const auto kCriticalDialogDelay = 100;
   QTimer::singleShot(kCriticalDialogDelay, this, &messages::raiseCriticalDialog);
 
-  if (!Settings::value(Settings::Gui::AutoUpdateCheck).isValid()) {
-    Settings::setValue(Settings::Gui::AutoUpdateCheck, messages::showUpdateCheckOption(this));
-  }
-
-  if (Settings::value(Settings::Gui::AutoUpdateCheck).toBool()) {
-    m_versionChecker.checkLatest();
-  } else {
-    qDebug() << "skipping check for new version, disabled";
-  }
-
   if (Settings::value(Settings::Gui::AutoStartCore).toBool()) {
     startCore();
   }
@@ -678,7 +651,6 @@ void MainWindow::createMenuBar()
   m_menuView->addAction(m_logDock->toggleViewAction());
 
   m_menuHelp->addAction(m_actionAbout);
-  m_menuHelp->addAction(m_actionShowHelp);
 
   auto menuBar = new QMenuBar(this);
   menuBar->addMenu(m_menuFile);
@@ -935,15 +907,6 @@ void MainWindow::closeEvent(QCloseEvent *event)
   event->accept();
   QApplication::quit();
 }
-
-void MainWindow::showFirstConnectedMessage()
-{
-  if (Settings::value(Settings::Gui::ShownFirstConnectedMessage).toBool())
-    return;
-  Settings::setValue(Settings::Gui::ShownFirstConnectedMessage, true);
-  messages::showFirstConnectedMessage(this);
-}
-
 void MainWindow::updateStatus()
 {
   using enum ProcessState;
@@ -964,12 +927,6 @@ void MainWindow::coreProcessStateChanged(ProcessState state)
   if (state == Started) {
     qDebug() << "recording that core has started";
     Settings::setValue(Settings::Gui::AutoStartCore, true);
-    if (m_coreProcess.mode() == CoreMode::Server &&
-        !Settings::value(Settings::Gui::ShownServerFirstStartMessage).toBool()) {
-      qDebug() << "starting core server for first time";
-      messages::showFirstServerStartMessage(this);
-      Settings::setValue(Settings::Gui::ShownServerFirstStartMessage, true);
-    }
   }
 
   if (state == Started || state == Starting || state == RetryPending) {
@@ -1025,9 +982,6 @@ void MainWindow::coreConnectionStateChanged(ConnectionState state)
           ui->cbHostname->setCurrentText(host);
         }
       }
-    }
-    if (isVisible()) {
-      showFirstConnectedMessage();
     }
   }
 }
@@ -1097,8 +1051,6 @@ void MainWindow::updateText()
   m_actionStopCore->setText(tr("S&top"));
   //: %1 will be the replaced with the appname
   m_actionAbout->setText(tr("About %1...").arg(kAppDisplayName));
-
-  m_actionShowHelp->setText(tr("View &Help"));
 
   //: start / restart core shortcut
   m_actionStartCore->setShortcut(QKeySequence(tr("Ctrl+S")));
@@ -1320,39 +1272,6 @@ void MainWindow::updateIpLabel(const QStringList &addresses)
 void MainWindow::updateTimeoutDelay(int newDelay)
 {
   m_statusBar->setConnectionInterval(newDelay);
-}
-
-void MainWindow::setHelpFilePath()
-{
-  const QString appPath = QCoreApplication::applicationDirPath();
-  auto buildPath = QString("%1/../docs/HelpMain.md").arg(appPath);
-  auto installPath = QString("%1/../share/doc/%2/HelpMain.md").arg(appPath, kAppId);
-  if (deskflow::platform::isMac()) {
-    installPath = QString("%1/../Resources/docs/HelpMain.md").arg(appPath);
-    buildPath = QString("%1/../../../../docs/HelpMain.md").arg(appPath);
-  } else if (deskflow::platform::isWindows()) {
-    installPath = QString("%1/docs/HelpMain.md").arg(appPath);
-  }
-
-  buildPath = QDir::cleanPath(buildPath);
-  installPath = QDir::cleanPath(installPath);
-
-  if (QFile::exists(installPath))
-    m_helpPath = QUrl::fromLocalFile(installPath);
-  else if (QFile::exists(buildPath))
-    m_helpPath = QUrl::fromLocalFile(buildPath);
-  else
-    m_helpPath = kUrlWiki;
-}
-
-void MainWindow::showHelpViewer() const
-{
-  if (m_helpPath.isLocalFile()) {
-    HelpDialog dialogHelp(this->centralWidget(), m_helpPath);
-    dialogHelp.exec();
-  } else {
-    QDesktopServices::openUrl(m_helpPath);
-  }
 }
 
 bool MainWindow::canRunCore() const

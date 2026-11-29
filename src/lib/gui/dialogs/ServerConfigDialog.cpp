@@ -46,8 +46,6 @@ ServerConfigDialog::ServerConfigDialog(QWidget *parent, ServerConfig &config)
   ui->lblNewComputer->setPixmap(QIcon::fromTheme("video-display").pixmap(QSize(64, 64)));
   ui->btnBrowseConfigFile->setIcon(QIcon::fromTheme(QIcon::ThemeIcon::DocumentOpen));
 
-  if (!deskflow::platform::isWindows())
-    ui->cbWin32KeepForeground->setVisible(false);
   initConnections();
 }
 
@@ -77,19 +75,16 @@ void ServerConfigDialog::save()
     Settings::setValue(Settings::Server::XdpRestoreToken, QString());
     Settings::setValue(Settings::Server::XdpClipboardRetried, false);
   }
-  Settings::setValue(Settings::Server::Protocol, networkProtocolToOption(m_protocol));
+  // 单平台部署：协议固定为 barrier，不再提供切换
+  Settings::setValue(Settings::Server::Protocol, kBarrierProtocolOption);
   Settings::setValue(Settings::Server::EnableClipboard, m_enableClipboard);
-  Settings::setValue(Settings::Server::ClipboardSize, m_clipboardSize);
+  Settings::setValue(Settings::Server::ClipboardSize, 3);
   Settings::setValue(Settings::Server::EnableHeartbeat, m_enableHeartbeat);
   Settings::setValue(Settings::Server::Heartbeat, m_heartbeatRate);
   Settings::setValue(Settings::Server::EnableSwitchDelay, m_enableSwitchDelay);
   Settings::setValue(Settings::Server::SwitchDelay, m_switchDelay);
   Settings::setValue(Settings::Server::DefaultLockToComputerState, m_defaultLockToComputerState);
   Settings::setValue(Settings::Server::DisableLockToComputer, m_disableLockToComputer);
-  Settings::setValue(Settings::Server::EnableSwitchDoubleTap, m_enableSwitchDoubleTap);
-  Settings::setValue(Settings::Server::SwitchDoubleTap, m_switchDoubleTap);
-  Settings::setValue(Settings::Server::RelativeMouseMoves, m_relativeMouseMoves);
-  Settings::setValue(Settings::Server::Win32KeepForeground, m_win32keepForeground);
   Settings::setValue(Settings::Server::ExternalConfig, ui->groupExternalConfig->isChecked());
   Settings::setValue(Settings::Server::ExternalConfigFile, ui->lineConfigFile->text());
 
@@ -240,23 +235,8 @@ void ServerConfigDialog::toggleClipboard(bool enabled)
 
   m_enableClipboard = enabled;
 
-  ui->sbClipboardSizeLimit->setEnabled(enabled);
-  if (enabled && !ui->sbClipboardSizeLimit->value()) {
-    m_clipboardSize = Settings::defaultValue(Settings::Server::ClipboardSize).toUInt();
-    ui->sbClipboardSizeLimit->setValue(m_clipboardSize ? m_clipboardSize : 1);
-  }
   setButtonBoxEnabledButtons();
 }
-
-void ServerConfigDialog::setClipboardLimit(int limit)
-{
-  if (m_clipboardSize == limit)
-    return;
-
-  m_clipboardSize = limit;
-  setButtonBoxEnabledButtons();
-}
-
 void ServerConfigDialog::toggleHeartbeat(bool enabled)
 {
   m_enableHeartbeat = enabled;
@@ -271,43 +251,12 @@ void ServerConfigDialog::setHeartbeat(int rate)
   m_heartbeatRate = rate;
   setButtonBoxEnabledButtons();
 }
-
-void ServerConfigDialog::toggleRelativeMouseMoves(bool enabled)
-{
-  if (m_relativeMouseMoves == enabled)
-    return;
-  m_relativeMouseMoves = enabled;
-  setButtonBoxEnabledButtons();
-}
-
-void ServerConfigDialog::toggleProtocol()
-{
-  m_protocol = ui->rbProtocolBarrier->isChecked() ? NetworkProtocol::Barrier : NetworkProtocol::Synergy;
-  setButtonBoxEnabledButtons();
-}
-
 void ServerConfigDialog::listActionsSelectionChanged(const QItemSelection &selected, const QItemSelection &)
 {
   bool enabled = !selected.isEmpty();
   ui->btnEditAction->setEnabled(enabled);
   ui->btnRemoveAction->setEnabled(enabled);
 }
-
-void ServerConfigDialog::toggleSwitchDoubleTap(bool enable)
-{
-  m_enableSwitchDoubleTap = enable;
-  ui->sbSwitchDoubleTap->setEnabled(enable);
-  setButtonBoxEnabledButtons();
-}
-
-void ServerConfigDialog::setSwitchDoubleTap(int within)
-{
-  if (m_switchDoubleTap == within)
-    return;
-  m_switchDoubleTap = within;
-  setButtonBoxEnabledButtons();
-}
-
 void ServerConfigDialog::toggleSwitchDelay(bool enable)
 {
   m_enableSwitchDelay = enable;
@@ -338,15 +287,6 @@ void ServerConfigDialog::toggleLockToComputer(bool disabled)
   m_disableLockToComputer = disabled;
   setButtonBoxEnabledButtons();
 }
-
-void ServerConfigDialog::toggleWin32Foreground(bool enabled)
-{
-  if (m_win32keepForeground == enabled)
-    return;
-  m_win32keepForeground = enabled;
-  setButtonBoxEnabledButtons();
-}
-
 void ServerConfigDialog::addClient()
 {
   addComputer("", false);
@@ -441,26 +381,17 @@ void ServerConfigDialog::resetFromSettings()
 
 void ServerConfigDialog::refreshControls()
 {
-  ui->rbProtocolSynergy->setChecked(m_protocol == NetworkProtocol::Synergy);
-  ui->rbProtocolBarrier->setChecked(m_protocol == NetworkProtocol::Barrier);
   ui->cbHeartbeat->setChecked(m_enableHeartbeat);
   ui->sbHeartbeat->setEnabled(ui->cbHeartbeat->isChecked());
   ui->sbHeartbeat->setValue(m_heartbeatRate);
-  ui->cbRelativeMouseMoves->setChecked(m_relativeMouseMoves);
-  ui->cbWin32KeepForeground->setChecked(m_win32keepForeground);
   ui->cbSwitchDelay->setChecked(m_enableSwitchDelay);
   ui->sbSwitchDelay->setEnabled(ui->cbSwitchDelay->isChecked());
   ui->sbSwitchDelay->setValue(m_switchDelay);
-  ui->cbSwitchDoubleTap->setChecked(m_enableSwitchDoubleTap);
-  ui->sbSwitchDoubleTap->setEnabled(ui->cbSwitchDoubleTap->isChecked());
-  ui->sbSwitchDoubleTap->setValue(m_switchDoubleTap);
   ui->widgetExternalConfigControls->setEnabled(ui->groupExternalConfig->isChecked());
   toggleExternalConfig(ui->groupExternalConfig->isChecked());
   ui->cbDefaultLockToComputerState->setChecked(m_defaultLockToComputerState);
   ui->cbDisableLockToComputer->setChecked(m_disableLockToComputer);
   ui->cbEnableClipboard->setChecked(m_enableClipboard);
-  ui->sbClipboardSizeLimit->setEnabled(m_enableClipboard);
-  ui->sbClipboardSizeLimit->setValue(m_clipboardSize);
 }
 
 void ServerConfigDialog::initConnections() const
@@ -489,27 +420,15 @@ void ServerConfigDialog::initConnections() const
       &ServerConfigDialog::listActionsSelectionChanged
   );
 
-  connect(ui->rbProtocolBarrier, &QRadioButton::toggled, this, &ServerConfigDialog::toggleProtocol);
   connect(ui->cbHeartbeat, &QCheckBox::toggled, this, &ServerConfigDialog::toggleHeartbeat);
   connect(ui->sbHeartbeat, QOverload<int>::of(&QSpinBox::valueChanged), this, &ServerConfigDialog::setHeartbeat);
-  connect(ui->cbWin32KeepForeground, &QCheckBox::toggled, this, &ServerConfigDialog::toggleWin32Foreground);
   connect(ui->cbSwitchDelay, &QCheckBox::toggled, this, &ServerConfigDialog::toggleSwitchDelay);
   connect(ui->sbSwitchDelay, QOverload<int>::of(&QSpinBox::valueChanged), this, &ServerConfigDialog::setSwitchDelay);
-  connect(ui->cbSwitchDoubleTap, &QCheckBox::toggled, this, &ServerConfigDialog::toggleSwitchDoubleTap);
-  connect(
-      ui->sbSwitchDoubleTap, QOverload<int>::of(&QSpinBox::valueChanged), this, &ServerConfigDialog::setSwitchDoubleTap
-  );
-
-  connect(ui->cbRelativeMouseMoves, &QCheckBox::toggled, this, &ServerConfigDialog::toggleRelativeMouseMoves);
   connect(ui->cbEnableClipboard, &QCheckBox::toggled, this, &ServerConfigDialog::toggleClipboard);
   connect(ui->btnBrowseConfigFile, &QPushButton::clicked, this, &ServerConfigDialog::browseConfigFile);
   connect(ui->groupExternalConfig, &QGroupBox::toggled, this, &ServerConfigDialog::toggleExternalConfig);
   connect(ui->lineConfigFile, &QLineEdit::textChanged, this, &ServerConfigDialog::setServerConfig);
 
-  connect(
-      ui->sbClipboardSizeLimit, QOverload<int>::of(&QSpinBox::valueChanged), this,
-      &ServerConfigDialog::setClipboardLimit
-  );
   connect(
       ui->cbDefaultLockToComputerState, &QCheckBox::toggled, this, &ServerConfigDialog::toggleDefaultLockToComputerState
   );
@@ -527,15 +446,8 @@ void ServerConfigDialog::updateControls() const
   ui->cbDefaultLockToComputerState->setEnabled(writable);
   ui->cbDisableLockToComputer->setEnabled(writable);
   ui->cbEnableClipboard->setEnabled(writable);
-  ui->sbClipboardSizeLimit->setEnabled(writable);
-  ui->rbProtocolBarrier->setEnabled(writable);
-  ui->rbProtocolSynergy->setEnabled(writable);
   ui->cbHeartbeat->setEnabled(writable);
-  ui->cbRelativeMouseMoves->setEnabled(writable);
   ui->cbSwitchDelay->setEnabled(writable);
-  ui->cbWin32KeepForeground->setEnabled(writable);
-  ui->cbSwitchDoubleTap->setEnabled(writable);
-  ui->sbSwitchDoubleTap->setEnabled(writable && ui->cbSwitchDoubleTap->isChecked());
   ui->sbSwitchDelay->setEnabled(writable && ui->cbSwitchDelay->isChecked());
   ui->groupExternalConfig->setEnabled(writable);
   setButtonBoxEnabledButtons();
@@ -546,16 +458,12 @@ void ServerConfigDialog::restoreFromDefaults()
   m_protocol = networkProtocolFromString(Settings::defaultValue(Settings::Server::Protocol).toString());
   m_enableHeartbeat = Settings::defaultValue(Settings::Server::EnableHeartbeat).toBool();
   m_heartbeatRate = Settings::defaultValue(Settings::Server::Heartbeat).toInt();
-  m_relativeMouseMoves = Settings::defaultValue(Settings::Server::RelativeMouseMoves).toBool();
-  m_win32keepForeground = Settings::defaultValue(Settings::Server::Win32KeepForeground).toBool();
   m_enableSwitchDelay = Settings::defaultValue(Settings::Server::EnableSwitchDelay).toBool();
   m_switchDelay = Settings::defaultValue(Settings::Server::SwitchDelay).toInt();
-  m_enableSwitchDoubleTap = Settings::defaultValue(Settings::Server::EnableSwitchDoubleTap).toBool();
-  m_switchDoubleTap = Settings::defaultValue(Settings::Server::SwitchDoubleTap).toInt();
   m_defaultLockToComputerState = Settings::defaultValue(Settings::Server::DefaultLockToComputerState).toBool();
   m_disableLockToComputer = Settings::defaultValue(Settings::Server::DisableLockToComputer).toBool();
   m_enableClipboard = Settings::defaultValue(Settings::Server::EnableClipboard).toBool();
-  m_clipboardSize = Settings::defaultValue(Settings::Server::ClipboardSize).toUInt();
+  m_clipboardSize = 3;
 
   ui->groupExternalConfig->setChecked(Settings::defaultValue(Settings::Server::ExternalConfig).toBool());
   ui->lineConfigFile->setText(Settings::defaultValue(Settings::Server::ExternalConfigFile).toString());
@@ -601,10 +509,6 @@ bool ServerConfigDialog::isGeneralConfigModified() const
          m_heartbeatRate != Settings::value(Settings::Server::Heartbeat).toInt() ||
          m_enableSwitchDelay != Settings::value(Settings::Server::EnableSwitchDelay).toBool() ||
          m_switchDelay != Settings::value(Settings::Server::SwitchDelay).toInt() ||
-         m_enableSwitchDoubleTap != Settings::value(Settings::Server::EnableSwitchDoubleTap).toBool() ||
-         m_switchDoubleTap != Settings::value(Settings::Server::SwitchDoubleTap).toInt() ||
-         m_relativeMouseMoves != Settings::value(Settings::Server::RelativeMouseMoves).toBool() ||
-         m_win32keepForeground != Settings::value(Settings::Server::Win32KeepForeground).toBool() ||
          m_disableLockToComputer != Settings::value(Settings::Server::DisableLockToComputer).toBool() ||
          m_defaultLockToComputerState != Settings::value(Settings::Server::DefaultLockToComputerState).toBool();
 }
@@ -620,10 +524,6 @@ bool ServerConfigDialog::isGeneralConfigDefault() const
          m_heartbeatRate == Settings::defaultValue(Settings::Server::Heartbeat).toInt() &&
          m_enableSwitchDelay == Settings::defaultValue(Settings::Server::EnableSwitchDelay).toBool() &&
          m_switchDelay == Settings::defaultValue(Settings::Server::SwitchDelay).toInt() &&
-         m_enableSwitchDoubleTap == Settings::defaultValue(Settings::Server::EnableSwitchDoubleTap).toBool() &&
-         m_switchDoubleTap == Settings::defaultValue(Settings::Server::SwitchDoubleTap).toInt() &&
-         m_relativeMouseMoves == Settings::defaultValue(Settings::Server::RelativeMouseMoves).toBool() &&
-         m_win32keepForeground == Settings::defaultValue(Settings::Server::Win32KeepForeground).toBool() &&
          m_disableLockToComputer == Settings::defaultValue(Settings::Server::DisableLockToComputer).toBool() &&
          m_defaultLockToComputerState == Settings::defaultValue(Settings::Server::DefaultLockToComputerState).toBool();
 }

@@ -49,24 +49,18 @@ protected:
   void removeAction();
   void listActionsSelectionChanged(const QItemSelection &selected, [[maybe_unused]] const QItemSelection &deselected);
 
-  void toggleSwitchDoubleTap(bool enable);
-  void setSwitchDoubleTap(int within);
 
   void toggleSwitchDelay(bool enable);
   void setSwitchDelay(int delay);
 
   void toggleDefaultLockToComputerState(bool state);
   void toggleLockToComputer(bool disabled);
-  void toggleWin32Foreground(bool enabled);
 
   void toggleClipboard(bool enabled);
-  void setClipboardLimit(int limit);
 
   void toggleHeartbeat(bool enabled);
   void setHeartbeat(int rate);
 
-  void toggleRelativeMouseMoves(bool enabled);
-  void toggleProtocol();
 
   void toggleExternalConfig(bool enable = false);
   bool browseConfigFile();

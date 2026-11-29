@@ -33,11 +33,6 @@ public Q_SLOTS:
   void accept() override;
 
 private Q_SLOTS:
-  void addAlias();
-  void removeAlias() const;
-  void checkNewAliasName(const QString &text);
-  void aliasSelected();
-
 private:
   std::unique_ptr<Ui::ComputerSettingsDialog> ui;
   Computer *m_computer;

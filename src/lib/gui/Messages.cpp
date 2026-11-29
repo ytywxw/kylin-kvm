@@ -128,62 +128,6 @@ void showCloseReminder(QWidget *parent)
 
   QMessageBox::information(parent, kAppDisplayName, message);
 }
-
-void showFirstServerStartMessage(QWidget *parent)
-{
-  QMessageBox::information(
-      parent, QObject::tr("%1 Server").arg(kAppDisplayName),
-      QObject::tr(
-          "<p>Great, the %1 server is now running.</p>"
-          "<p>Now you can connect your client computers to this server. "
-          "You should see a prompt here on the server when a new client tries to connect.</p>"
-      )
-          .arg(kAppDisplayName)
-  );
-}
-
-void showFirstConnectedMessage(QWidget *parent)
-{
-  auto message = QObject::tr("<p>%1 is now connected!</p>").arg(kAppDisplayName);
-
-  if (Settings::value(Settings::Core::CoreMode).value<Settings::CoreMode>() == Settings::Server) {
-    message.append(
-        QObject::tr(
-            "<p>Try moving your mouse to your other computer. Once there, go ahead "
-            "and type something.</p>"
-            "<p>Don't forget, you can copy and paste between computers too.</p>"
-        )
-    );
-  } else {
-    message.append(QObject::tr("<p>Try controlling this computer remotely.</p>"));
-  }
-
-  using ProcessMode = Settings::ProcessMode;
-
-  if (Settings::value(Settings::Core::ProcessMode).value<ProcessMode>() == ProcessMode::Desktop &&
-      !Settings::value(Settings::Gui::CloseToTray).toBool()) {
-    message.append(
-        QObject::tr(
-            "<p>As you do not have the setting enabled to keep %1 running in "
-            "the background, you'll need to keep this window open or minimized "
-            "to keep %1 running.</p>"
-        )
-            .arg(kAppDisplayName)
-    );
-  } else {
-    message.append(
-        QObject::tr(
-            "<p>You can now close this window and %1 will continue to run in "
-            "the background. This setting can be disabled.</p>"
-        )
-            .arg(kAppDisplayName)
-    );
-  }
-
-  const auto title = QObject::tr("%1 Connected").arg(kAppDisplayName);
-  QMessageBox::information(parent, title, message);
-}
-
 bool showNewClientPrompt(QWidget *parent, const QString &clientName)
 {
   if (Settings::value(Settings::Security::TlsEnabled).toBool() &&
@@ -205,24 +149,6 @@ bool showNewClientPrompt(QWidget *parent, const QString &clientName)
   message.setText(QObject::tr("A new client called '%1' wants to connect").arg(clientName));
   message.exec();
   return message.buttonRole(message.clickedButton()) == QMessageBox::AcceptRole;
-}
-
-bool showUpdateCheckOption(QWidget *parent)
-{
-  QMessageBox message(parent);
-  message.addButton(QObject::tr("No thanks"), QMessageBox::RejectRole);
-  const auto checkButton = message.addButton(QObject::tr("Check for updates"), QMessageBox::AcceptRole);
-  message.setText(
-      QObject::tr(
-          "<p>Would you like to check for updates when %1 starts?</p>"
-          "<p>Checking for updates requires an Internet connection.</p>"
-          "<p>URL: <pre>%2</pre></p>"
-      )
-          .arg(kAppDisplayName, Settings::value(Settings::Gui::UpdateCheckUrl).toString())
-  );
-
-  message.exec();
-  return message.clickedButton() == checkButton;
 }
 
 bool showDaemonOffline(QWidget *parent)

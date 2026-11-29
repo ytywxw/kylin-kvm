@@ -346,9 +346,6 @@ QVariant Settings::defaultValue(const QString &key)
   if (key == Daemon::Elevate)
     return !Settings::isPortableMode();
 
-  if (key == Gui::UpdateCheckUrl)
-    return kUrlUpdateCheck;
-
   if (key == Server::ExternalConfigFile)
     return QStringLiteral("%1/%2-server.conf").arg(Settings::settingsPath(), kAppId);
 
@@ -527,8 +524,11 @@ void Settings::removeUnknownComputers(const QStringList &knownComputers)
 
 QVariant Settings::computerDefaults(const QString &key)
 {
-  if (key.contains(QStringLiteral("halfDuplex")) || key.contains("xtestIsXineramaUnaware") || key.contains("X11") ||
-      key.contains("Left") || key.contains("Right"))
+  // X11 下锁键（CapsLock/NumLock/ScrollLock）状态不同步是常见故障，默认全部启用修复
+  if (key.contains(QStringLiteral("halfDuplex")))
+    return true;
+  if (key.contains("xtestIsXineramaUnaware") || key.contains("X11") || key.contains("Left") ||
+      key.contains("Right"))
     return false;
   if (key.endsWith("switchCornerSize"))
     return 0;

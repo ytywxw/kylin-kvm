@@ -358,26 +358,6 @@
            </widget>
           </item>
           <item>
-           <widget class="QCheckBox" name="cbRelativeMouseMoves">
-            <property name="enabled">
-             <bool>true</bool>
-            </property>
-            <property name="text">
-             <string>Use &amp;relative mouse movements</string>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <widget class="QCheckBox" name="cbWin32KeepForeground">
-            <property name="enabled">
-             <bool>true</bool>
-            </property>
-            <property name="text">
-             <string>Don't take &amp;foreground window (Windows only)</string>
-            </property>
-           </widget>
-          </item>
-          <item>
            <layout class="QHBoxLayout" name="layoutClipboard">
             <item>
              <widget class="QCheckBox" name="cbEnableClipboard">
@@ -407,35 +387,6 @@
                </size>
               </property>
              </spacer>
-            </item>
-            <item>
-             <widget class="QLabel" name="label_7">
-              <property name="text">
-               <string>Limit to:</string>
-              </property>
-             </widget>
-            </item>
-            <item>
-             <widget class="QSpinBox" name="sbClipboardSizeLimit">
-              <property name="enabled">
-               <bool>false</bool>
-              </property>
-              <property name="sizePolicy">
-               <sizepolicy hsizetype="Maximum" vsizetype="Fixed">
-                <horstretch>0</horstretch>
-                <verstretch>0</verstretch>
-               </sizepolicy>
-              </property>
-              <property name="suffix">
-               <string>MB</string>
-              </property>
-              <property name="maximum">
-               <number>10000</number>
-              </property>
-              <property name="value">
-               <number>3</number>
-              </property>
-             </widget>
             </item>
             <item>
              <spacer name="horizontalSpacer_3">
@@ -558,16 +509,6 @@
           <item>
            <layout class="QHBoxLayout" name="_6">
             <item>
-             <widget class="QCheckBox" name="cbSwitchDoubleTap">
-              <property name="enabled">
-               <bool>true</bool>
-              </property>
-              <property name="text">
-               <string>Switch on double &amp;tap within</string>
-              </property>
-             </widget>
-            </item>
-            <item>
              <spacer name="spacerDoubleTap">
               <property name="orientation">
                <enum>Qt::Orientation::Horizontal</enum>
@@ -579,34 +520,6 @@
                </size>
               </property>
              </spacer>
-            </item>
-            <item>
-             <widget class="QSpinBox" name="sbSwitchDoubleTap">
-              <property name="enabled">
-               <bool>false</bool>
-              </property>
-              <property name="sizePolicy">
-               <sizepolicy hsizetype="Maximum" vsizetype="Fixed">
-                <horstretch>0</horstretch>
-                <verstretch>0</verstretch>
-               </sizepolicy>
-              </property>
-              <property name="suffix">
-               <string>ms</string>
-              </property>
-              <property name="minimum">
-               <number>10</number>
-              </property>
-              <property name="maximum">
-               <number>10000</number>
-              </property>
-              <property name="singleStep">
-               <number>10</number>
-              </property>
-              <property name="value">
-               <number>250</number>
-              </property>
-             </widget>
             </item>
             <item>
              <spacer name="spacerDoubleTap_2">
@@ -731,33 +644,6 @@
           </item>
           <item>
            <layout class="QHBoxLayout" name="horizontalLayout_5">
-            <item>
-             <widget class="QLabel" name="labelProtocol">
-              <property name="whatsThis">
-               <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Enables compatibility with programs that use either the Synergy or Barrier protocols:&lt;/p&gt;&lt;ul style=&quot;margin-top: 0px; margin-bottom: 0px; margin-left: 0px; margin-right: 0px; -qt-list-indent: 1;&quot;&gt;&lt;li style=&quot; margin-top:12px; margin-bottom:0px; margin-left:0px; margin-right:0px; -qt-block-indent:0; text-indent:0px;&quot;&gt;Synergy 3 uses the Synergy protocol.&lt;/li&gt;&lt;li style=&quot; margin-top:0px; margin-bottom:12px; margin-left:0px; margin-right:0px; -qt-block-indent:0; text-indent:0px;&quot;&gt;Barrier, Input-Leap and Synergy 1 uses the Barrier protocol.&lt;/li&gt;&lt;/ul&gt;&lt;p&gt;A Deskflow client will automatically use either the Synergy or Barrier protocol depending on the server protocol.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
-              </property>
-              <property name="text">
-               <string>Network protocol</string>
-              </property>
-             </widget>
-            </item>
-            <item>
-             <widget class="QRadioButton" name="rbProtocolSynergy">
-              <property name="text">
-               <string notr="true">Synergy</string>
-              </property>
-              <property name="checked">
-               <bool>true</bool>
-              </property>
-             </widget>
-            </item>
-            <item>
-             <widget class="QRadioButton" name="rbProtocolBarrier">
-              <property name="text">
-               <string notr="true">Barrier</string>
-              </property>
-             </widget>
-            </item>
            </layout>
           </item>
          </layout>
@@ -913,13 +799,9 @@ Enabling this setting will disable the server config GUI.</string>
   <tabstop>btnRemoveAction</tabstop>
   <tabstop>cbSwitchDelay</tabstop>
   <tabstop>sbSwitchDelay</tabstop>
-  <tabstop>cbSwitchDoubleTap</tabstop>
-  <tabstop>sbSwitchDoubleTap</tabstop>
   <tabstop>cbEnableClipboard</tabstop>
-  <tabstop>sbClipboardSizeLimit</tabstop>
   <tabstop>cbHeartbeat</tabstop>
   <tabstop>sbHeartbeat</tabstop>
-  <tabstop>cbRelativeMouseMoves</tabstop>
   <tabstop>tabWidget</tabstop>
  </tabstops>
  <resources/>

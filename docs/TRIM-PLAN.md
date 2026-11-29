@@ -207,3 +207,62 @@
 3. 最后按你确认的 4 个前提做 B 档
 
 A 档完成后，设置页就能从 5 页压到 4 页，服务器高级页能少 3 组——界面会立刻清爽。
+
+---
+
+## 9. 执行记录（2026-11-30）
+
+三档全部实施，`git diff` 合计 **23 个文件，+56 / −1,567 行**。
+
+### 9.1 A 档：已删除（6 项）
+
+| 项 | 具体改动 |
+|---|---|
+| 自动更新检查 | 删除 `VersionChecker.{cpp,h}`（129 行）；移除 `MainWindow` 的成员、连接、启动时检查、`openGetNewVersionUrl`；移除 `StatusBar` 的更新按钮 `m_btnUpdate`、`updateFound`、`requestUpdateVersion`；删除 `messages::showUpdateCheckOption`；删除 `Gui::AutoUpdateCheck`、`Gui::UpdateCheckUrl` 与 `kUrlUpdateCheck` |
+| 帮助 | 删除 `dialogs/HelpDialog.{cpp,h}`（94 行）；移除菜单项“帮助”、快捷键、`setHelpFilePath`、`showHelpViewer`、`m_helpPath`；删除 `<QDesktopServices>` 依赖 |
+| 提权守护 | 删除整个 `groupService` 分组（含 `cbElevateDaemon`）及其 12 处读写逻辑；不再写 `ProcessMode`（固定 Desktop） |
+| Win32 前台保持 | 删除 `cbWin32KeepForeground` 及其加载/保存/启用/修改判定 |
+| 首次连接提示 | 删除 `showFirstServerStartMessage`、`showFirstConnectedMessage` 两个消息函数与两处调用 |
+| GUI 调试日志 | 删除 `cbGuiDebug` 及 6 处读写；`Log::GuiDebug` 键保留但无 UI |
+
+### 9.2 B 档：已隐藏并固定（7 项）
+
+| 项 | 处理方式 |
+|---|---|
+| 相对鼠标 | 删 UI 与读写；`server/relativeMouseMoves` 键保留，值不再变化 |
+| 四角 + 双击切屏 | 删除屏幕属性里的 `groupDeadCorners`（4 个复选 + 尺寸）、服务器高级页的 `cbSwitchDoubleTap` / `sbSwitchDoubleTap` |
+| 修饰键映射 | 删除屏幕属性的 `groupModifers`（6 个下拉）及全部读写；底层 `modifier*` 键仍被 `Config` 读取，旧配置继续生效 |
+| 屏幕别名 | 删除 `groupAliases` 与 4 个别名槽函数；`Config` 仍解析别名，老配置里的别名继续可用 |
+| 协议选择 | 删除 2 个单选；保存时固定 `barrier`（本项目与 Deskflow 1.27 的握手协议名） |
+| 语言下拉 | 删除语言标签与下拉；不再写 `Core::Language`，由系统 locale 决定（麒麟中文环境即 zh_CN） |
+| 托盘图标样式 | 删除 2 个单选；固定单色（`SymbolicTrayIcon` 默认 true） |
+
+### 9.3 C 档：已简化（5 项）
+
+| 项 | 处理方式 |
+|---|---|
+| 锁键修复 | `Settings::computerDefaults` 中 `halfDuplex*` 默认改为 **true**（X11 下 CapsLock/NumLock/ScrollLock 状态不同步是真实故障）；UI 仍可单独关闭 |
+| 动作编辑器 | 删除“触发时机”下拉（固定按下触发）；动作类型从 8 项收敛为 **6 项**（去掉“切到下一台电脑”“重启服务端”）。为避免删项导致索引错位，改为代码填充并写入 `userData` 存真实类型值 |
+| 滚动速度倍率 | 删除 X/Y 两个倍率输入；保存时固定 1.0；保留“反转”开关 |
+| 剪贴板上限 | 删除容量输入框；保存时固定 3 MB |
+| 日志路径 | 删除路径输入与浏览按钮；保存时固定默认路径（`~/<app>.log`） |
+
+### 9.4 刻意保留的东西
+
+- `Settings` 中 7 个“无 UI”的键（`SymbolicTrayIcon`、`GuiDebug`、`Daemon::Elevate`、`RelativeMouseMoves`、`EnableSwitchDoubleTap`、`SwitchDoubleTap`、`Win32KeepForeground`）**保留定义**，并加行内注释。
+  理由：旧配置文件里可能已有这些键，删定义会让升级时的配置迁移出错；保留后既可读也不影响行为。
+- 修饰键、死角、别名的**底层数据与解析逻辑**全部保留。它们不再出现在 UI，但 `Config` 仍能读懂旧配置，不会因为升级而改变既有布局行为。
+
+### 9.5 验证方式与结果
+
+本机无法完整构建（无系统 Qt），采用三层静态校验：
+
+1. **uic 生成**：用 Qt 6.7 的 `uic` 对全部 8 个 `.ui` 生成头文件，**8/8 通过**，说明删控件后 XML 结构完整
+2. **控件引用核对**：把 8 个界面的生成头与对应 `.cpp` 逐一比对，**代码引用的 129 个控件全部存在，缺失 0**
+3. **语法检查**：GCC 12 + Qt 6.7 头 + 生成的 ui 头，对 11 个改动文件执行 `-fsyntax-only -std=c++20`，**11/11 通过**
+
+### 9.6 尚未做的（等结构确定）
+
+- 设置页仍是 5 个分页（通用/窗口/日志/网络/高级），只是每页控件大幅减少；**合并为 2 页要等主界面结构定稿后一起做**
+- 服务器高级页仍保留“剪贴板/切换/心跳/外部配置”四组，外部配置文件按你的要求（不做企业下发）后续可再删
+- 翻译文件 `kylin-kvm_zh_CN.ts` 里仍留有已删控件的条目，重新 `lupdate` 时会自动清理，不影响编译

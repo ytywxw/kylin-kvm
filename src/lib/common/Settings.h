@@ -67,7 +67,7 @@ public:
   struct Daemon
   {
     inline static const auto ConfigFile = QStringLiteral("daemon/configFile");
-    inline static const auto Elevate = QStringLiteral("daemon/elevate");
+    inline static const auto Elevate = QStringLiteral("daemon/elevate");  // 已从界面移除（Linux 无守护进程）
     inline static const auto LogFile = QStringLiteral("daemon/logFile");
     inline static const auto LogLevel = QStringLiteral("daemon/logLevel");
   };
@@ -75,12 +75,10 @@ public:
   {
     inline static const auto Autohide = QStringLiteral("gui/autoHide");
     inline static const auto AutoStartCore = QStringLiteral("gui/startCoreWithGui");
-    inline static const auto AutoUpdateCheck = QStringLiteral("gui/enableUpdateCheck");
-    inline static const auto UpdateCheckUrl = QStringLiteral("gui/updateCheckUrl");
     inline static const auto CloseReminder = QStringLiteral("gui/closeReminder");
     inline static const auto CloseToTray = QStringLiteral("gui/closeToTray");
     inline static const auto LogExpanded = QStringLiteral("gui/logExpanded");
-    inline static const auto SymbolicTrayIcon = QStringLiteral("gui/symbolicTrayIcon");
+    inline static const auto SymbolicTrayIcon = QStringLiteral("gui/symbolicTrayIcon");  // 已固定为单色图标，仅保留兼容
     inline static const auto WindowGeometry = QStringLiteral("gui/windowGeometry");
     inline static const auto ShownFirstConnectedMessage = QStringLiteral("gui/shownFirstConnectedMessage");
     inline static const auto ShownServerFirstStartMessage = QStringLiteral("gui/shownServerFirstStartMessage");
@@ -92,7 +90,7 @@ public:
     inline static const auto File = QStringLiteral("log/file");
     inline static const auto Level = QStringLiteral("log/level");
     inline static const auto ToFile = QStringLiteral("log/toFile");
-    inline static const auto GuiDebug = QStringLiteral("log/guiDebug");
+    inline static const auto GuiDebug = QStringLiteral("log/guiDebug");  // 已从界面移除，仅保留以兼容旧配置
   };
   struct Security
   {
@@ -109,17 +107,17 @@ public:
     inline static const auto EnableClipboard = QStringLiteral("server/enableClipboard");
     inline static const auto EnableHeartbeat = QStringLiteral("server/enableHeartbeat");
     inline static const auto EnableSwitchDelay = QStringLiteral("server/enableSwitchDelay");
-    inline static const auto EnableSwitchDoubleTap = QStringLiteral("server/enableSwitchDoubleTap");
+    inline static const auto EnableSwitchDoubleTap = QStringLiteral("server/enableSwitchDoubleTap");  // 已从界面移除，仅保留兼容
     inline static const auto ExternalConfig = QStringLiteral("server/externalConfig");
     inline static const auto ExternalConfigFile = QStringLiteral("server/externalConfigFile");
     inline static const auto GridHeight = QStringLiteral("server/gridHeight");
     inline static const auto GridWidth = QStringLiteral("server/gridWidth");
     inline static const auto Heartbeat = QStringLiteral("server/heartbeat");
     inline static const auto Protocol = QStringLiteral("server/protocol");
-    inline static const auto RelativeMouseMoves = QStringLiteral("server/relativeMouseMoves");
+    inline static const auto RelativeMouseMoves = QStringLiteral("server/relativeMouseMoves");  // 已从界面移除，仅保留兼容
     inline static const auto SwitchDelay = QStringLiteral("server/switchDelay");
-    inline static const auto SwitchDoubleTap = QStringLiteral("server/switchDoubleTap");
-    inline static const auto Win32KeepForeground = QStringLiteral("server/win32KeepForeground");
+    inline static const auto SwitchDoubleTap = QStringLiteral("server/switchDoubleTap");  // 已从界面移除，仅保留兼容
+    inline static const auto Win32KeepForeground = QStringLiteral("server/win32KeepForeground");  // 已从界面移除（Windows 专用）
     inline static const auto XdpClipboardRetried = QStringLiteral("server/xdpClipboardRetried");
     inline static const auto XdpRestoreToken = QStringLiteral("server/xdpRestoreToken");
   };
@@ -306,8 +304,6 @@ private:
     , Log::GuiDebug
     , Gui::Autohide
     , Gui::AutoStartCore
-    , Gui::AutoUpdateCheck
-    , Gui::UpdateCheckUrl
     , Gui::CloseReminder
     , Gui::CloseToTray
     , Gui::LogExpanded

@@ -44,9 +44,7 @@ void ClientConfigDialog::updateControls() const
   ui->cbDynamicConnectTime->setEnabled(writable);
   ui->cbLanguageSync->setEnabled(writable);
   ui->cbXScrollInvert->setEnabled(writable);
-  ui->sbXScrollScale->setEnabled(writable);
   ui->cbYScrollInvert->setEnabled(writable);
-  ui->sbYScrollScale->setEnabled(writable);
   ui->btnClearServerHistory->setEnabled(
       writable && !Settings::value(Settings::Client::RecentRemoteHosts).toStringList().isEmpty()
   );
@@ -65,9 +63,7 @@ void ClientConfigDialog::initConnections() const
   connect(ui->btnClearServerHistory, &QPushButton::clicked, this, &ClientConfigDialog::clearServerHistory);
   connect(ui->cbLanguageSync, &QCheckBox::checkStateChanged, this, &ClientConfigDialog::setButtonBoxEnabledButtons);
   connect(ui->cbYScrollInvert, &QCheckBox::checkStateChanged, this, &ClientConfigDialog::setButtonBoxEnabledButtons);
-  connect(ui->sbYScrollScale, &QDoubleSpinBox::valueChanged, this, &ClientConfigDialog::setButtonBoxEnabledButtons);
   connect(ui->cbXScrollInvert, &QCheckBox::checkStateChanged, this, &ClientConfigDialog::setButtonBoxEnabledButtons);
-  connect(ui->sbXScrollScale, &QDoubleSpinBox::valueChanged, this, &ClientConfigDialog::setButtonBoxEnabledButtons);
   connect(Settings::instance(), &Settings::settingsWritableChanged, this, &ClientConfigDialog::updateControls);
 }
 
@@ -77,9 +73,7 @@ bool ClientConfigDialog::isModified() const
          ) ||
          (ui->cbLanguageSync->isChecked() != Settings::value(Settings::Client::LanguageSync).toBool()) ||
          (ui->cbYScrollInvert->isChecked() != Settings::value(Settings::Client::InvertYScroll).toBool()) ||
-         (ui->sbYScrollScale->value() != Settings::value(Settings::Client::YScrollScale).toDouble()) ||
-         (ui->cbXScrollInvert->isChecked() != Settings::value(Settings::Client::InvertXScroll).toBool()) ||
-         (ui->sbXScrollScale->value() != Settings::value(Settings::Client::XScrollScale).toDouble());
+         (ui->cbXScrollInvert->isChecked() != Settings::value(Settings::Client::InvertXScroll).toBool());
 }
 
 bool ClientConfigDialog::isDefault() const
@@ -88,9 +82,7 @@ bool ClientConfigDialog::isDefault() const
           Settings::defaultValue(Settings::Client::DynamicConnectionRetry).toBool()) &&
          (ui->cbLanguageSync->isChecked() == Settings::defaultValue(Settings::Client::LanguageSync).toBool()) &&
          (ui->cbYScrollInvert->isChecked() == Settings::defaultValue(Settings::Client::InvertYScroll).toBool()) &&
-         (ui->sbYScrollScale->value() == Settings::defaultValue(Settings::Client::YScrollScale).toDouble()) &&
-         (ui->cbXScrollInvert->isChecked() == Settings::defaultValue(Settings::Client::InvertXScroll).toBool()) &&
-         (ui->sbXScrollScale->value() == Settings::defaultValue(Settings::Client::XScrollScale).toDouble());
+         (ui->cbXScrollInvert->isChecked() == Settings::defaultValue(Settings::Client::InvertXScroll).toBool());
 }
 
 void ClientConfigDialog::setButtonBoxEnabledButtons() const
@@ -106,9 +98,7 @@ void ClientConfigDialog::load()
   ui->cbDynamicConnectTime->setChecked(Settings::value(Settings::Client::DynamicConnectionRetry).toBool());
   ui->cbLanguageSync->setChecked(Settings::value(Settings::Client::LanguageSync).toBool());
   ui->cbYScrollInvert->setChecked(Settings::value(Settings::Client::InvertYScroll).toBool());
-  ui->sbYScrollScale->setValue(Settings::value(Settings::Client::YScrollScale).toDouble());
   ui->cbXScrollInvert->setChecked(Settings::value(Settings::Client::InvertXScroll).toBool());
-  ui->sbXScrollScale->setValue(Settings::value(Settings::Client::XScrollScale).toDouble());
   setButtonBoxEnabledButtons();
 }
 
@@ -117,9 +107,7 @@ void ClientConfigDialog::resetToDefault()
   ui->cbDynamicConnectTime->setChecked(Settings::defaultValue(Settings::Client::DynamicConnectionRetry).toBool());
   ui->cbLanguageSync->setChecked(Settings::defaultValue(Settings::Client::LanguageSync).toBool());
   ui->cbYScrollInvert->setChecked(Settings::defaultValue(Settings::Client::InvertYScroll).toBool());
-  ui->sbYScrollScale->setValue(Settings::defaultValue(Settings::Client::YScrollScale).toDouble());
   ui->cbXScrollInvert->setChecked(Settings::defaultValue(Settings::Client::InvertXScroll).toBool());
-  ui->sbXScrollScale->setValue(Settings::defaultValue(Settings::Client::XScrollScale).toDouble());
 }
 
 void ClientConfigDialog::save()
@@ -127,9 +115,9 @@ void ClientConfigDialog::save()
   Settings::setValue(Settings::Client::DynamicConnectionRetry, ui->cbDynamicConnectTime->isChecked());
   Settings::setValue(Settings::Client::LanguageSync, ui->cbLanguageSync->isChecked());
   Settings::setValue(Settings::Client::InvertYScroll, ui->cbYScrollInvert->isChecked());
-  Settings::setValue(Settings::Client::YScrollScale, ui->sbYScrollScale->value());
+  Settings::setValue(Settings::Client::YScrollScale, 1.0);
   Settings::setValue(Settings::Client::InvertXScroll, ui->cbXScrollInvert->isChecked());
-  Settings::setValue(Settings::Client::XScrollScale, ui->sbXScrollScale->value());
+  Settings::setValue(Settings::Client::XScrollScale, 1.0);
   QDialog::accept();
 }
 

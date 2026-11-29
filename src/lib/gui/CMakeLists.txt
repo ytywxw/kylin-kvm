@@ -27,8 +27,6 @@ add_library(${target} STATIC
   theme.qrc
   TlsUtility.cpp
   TlsUtility.h
-  VersionChecker.cpp
-  VersionChecker.h
   config/ComputerConfig.h
   config/Computer.cpp
   config/Computer.h
@@ -54,8 +52,6 @@ add_library(${target} STATIC
   dialogs/ComputerSettingsDialog.ui
   dialogs/FingerprintDialog.cpp
   dialogs/FingerprintDialog.h
-  dialogs/HelpDialog.cpp
-  dialogs/HelpDialog.h
   dialogs/HotkeyDialog.cpp
   dialogs/HotkeyDialog.h
   dialogs/HotkeyDialog.ui

@@ -36,8 +36,6 @@ private:
   void initConnections() const;
   void regenCertificates();
   void browseCertificatePath();
-  void browseLogPath();
-  void setLogToFile(bool logToFile);
   void accept() override;
   bool isClientMode() const;
   void updateTlsControls();
