@@ -99,45 +99,6 @@
          </property>
          <layout class="QVBoxLayout" name="verticalLayout_3">
           <item>
-           <widget class="QCheckBox" name="chkFixScrollLock">
-            <property name="sizePolicy">
-             <sizepolicy hsizetype="Minimum" vsizetype="Preferred">
-              <horstretch>0</horstretch>
-              <verstretch>0</verstretch>
-             </sizepolicy>
-            </property>
-            <property name="text">
-             <string>SCROLL LOCK key</string>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <widget class="QCheckBox" name="chkFixCapsLock">
-            <property name="sizePolicy">
-             <sizepolicy hsizetype="Minimum" vsizetype="Preferred">
-              <horstretch>0</horstretch>
-              <verstretch>0</verstretch>
-             </sizepolicy>
-            </property>
-            <property name="text">
-             <string>CAPS LOCK key</string>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <widget class="QCheckBox" name="chkFixNumLock">
-            <property name="sizePolicy">
-             <sizepolicy hsizetype="Minimum" vsizetype="Preferred">
-              <horstretch>0</horstretch>
-              <verstretch>0</verstretch>
-             </sizepolicy>
-            </property>
-            <property name="text">
-             <string>NUM LOCK key</string>
-            </property>
-           </widget>
-          </item>
-          <item>
            <widget class="QCheckBox" name="chkFixXTest">
             <property name="sizePolicy">
              <sizepolicy hsizetype="Minimum" vsizetype="Preferred">
@@ -190,9 +151,6 @@
  </widget>
  <tabstops>
   <tabstop>lineNameEdit</tabstop>
-  <tabstop>chkFixScrollLock</tabstop>
-  <tabstop>chkFixCapsLock</tabstop>
-  <tabstop>chkFixNumLock</tabstop>
   <tabstop>chkFixXTest</tabstop>
  </tabstops>
  <resources/>

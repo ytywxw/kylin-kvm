@@ -62,8 +62,6 @@ protected:
   void setHeartbeat(int rate);
 
 
-  void toggleExternalConfig(bool enable = false);
-  bool browseConfigFile();
 
   ServerConfig &serverConfig()
   {
@@ -87,7 +85,6 @@ private:
   void initConnections() const;
   void updateControls() const;
   void restoreFromDefaults();
-  void setServerConfig();
   bool isGeneralConfigModified() const;
   bool isGeneralConfigDefault() const;
   void setButtonBoxEnabledButtons() const;
@@ -106,11 +103,9 @@ private:
   bool m_relativeMouseMoves;
   bool m_enableSwitchDelay;
   bool m_enableSwitchDoubleTap;
-  bool m_originalServerConfigIsExternal;
   bool m_win32keepForeground;
   bool m_disableLockToComputer;
   bool m_defaultLockToComputerState;
-  QString m_originalServerConfigUsesExternalFile;
   ServerConfig m_serverConfig;
   ComputerSetupModel m_computerSetupModel;
   SettingsDialogButtonBox *m_buttonBox = nullptr;

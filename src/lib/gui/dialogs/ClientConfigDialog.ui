@@ -31,13 +31,6 @@
     </widget>
    </item>
    <item>
-    <widget class="QCheckBox" name="cbLanguageSync">
-     <property name="text">
-      <string>Use server's keyboard language on this computer</string>
-     </property>
-    </widget>
-   </item>
-   <item>
     <widget class="QGroupBox" name="groupBox">
      <property name="title">
       <string>Scroll Modifiers</string>

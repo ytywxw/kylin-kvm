@@ -46,27 +46,6 @@ const static auto kHeader = QStringLiteral("%1: %2\n").arg(kAppName, kDisplayVer
 
 // 更名后配置目录从 ~/.config/Deskflow 变为 ~/.config/kylin-kvm，
 // 首次启动时做一次迁移，避免用户丢失服务端布局与设置。
-static void migrateLegacyConfig()
-{
-  const QDir newDir(QStringLiteral("%1/.config/%2").arg(QDir::homePath(), kAppName));
-  const QDir oldDir(QStringLiteral("%1/.config/Deskflow").arg(QDir::homePath()));
-  if (newDir.exists() || !oldDir.exists()) {
-    return;
-  }
-  QDir().mkpath(newDir.absolutePath());
-  for (const auto &entry : oldDir.entryList(QDir::Files | QDir::Hidden)) {
-    QFile::copy(oldDir.absoluteFilePath(entry), newDir.absoluteFilePath(entry));
-  }
-  for (const auto &entry : oldDir.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
-    QDir().mkpath(newDir.absoluteFilePath(entry));
-    const QDir sub(oldDir.absoluteFilePath(entry));
-    for (const auto &f : sub.entryList(QDir::Files | QDir::Hidden)) {
-      QFile::copy(sub.absoluteFilePath(f), newDir.absoluteFilePath(entry + QLatin1Char('/') + f));
-    }
-  }
-  qInfo("迁移旧配置：%s -> %s", qPrintable(oldDir.absolutePath()), qPrintable(newDir.absolutePath()));
-}
-
 int main(int argc, char *argv[])
 {
   // Do not show ICC messages
@@ -89,8 +68,6 @@ int main(int argc, char *argv[])
   QGuiApplication::setDesktopFileName(kRevFqdnName);
 
   QApplication app(argc, argv);
-
-  migrateLegacyConfig();
 
   // Ensure the I18N object is made before strings
   QTextStream(stdout) << "initial language: " << I18N::currentLanguage() << '\n';

@@ -57,7 +57,6 @@ public:
     inline static const auto ProcessMode = QStringLiteral("core/processMode");
     inline static const auto ComputerName = QStringLiteral("core/computerName");
     inline static const auto Display = QStringLiteral("core/display");
-    inline static const auto UseHooks = QStringLiteral("core/useHooks");
     inline static const auto Language = QStringLiteral("core/language");
     inline static const auto EnableEnterCommand = QStringLiteral("core/enableEnterCommand");
     inline static const auto ComputerEnterCommand = QStringLiteral("core/enterCommand");
@@ -145,25 +144,6 @@ public:
   };
 
   // Track Removed keys to make upgrading config easier
-  // REMOVE FOR 2.0
-  struct InternalConfig
-  {
-    inline static const auto NumRows = QStringLiteral("internalConfig/numRows");
-    inline static const auto NumColumns = QStringLiteral("internalConfig/numColumns");
-    inline static const auto ClipboardSharing = QStringLiteral("internalConfig/clipboardSharing");
-    inline static const auto Heartbeat = QStringLiteral("internalConfig/heartbeat");
-    inline static const auto SwitchDelay = QStringLiteral("internalConfig/switchDelay");
-    inline static const auto HasHeartbeat = QStringLiteral("internalConfig/hasHeartbeat");
-    inline static const auto HasSwitchDelay = QStringLiteral("internalConfig/hasSwitchDelay");
-    inline static const auto HasSwitchDoubleTap = QStringLiteral("internalConfig/hasSwitchDoubleTap");
-    inline static const auto DefaultLockToScreenState = QStringLiteral("internalConfig/defaultLockToScreenState");
-    inline static const auto DisableLockToScreen = QStringLiteral("internalConfig/disableLockToScreen");
-    inline static const auto SwitchDoubleTapDelay = QStringLiteral("internalConfig/switchDoubleTap");
-    inline static const auto Win32KeepForeground = QStringLiteral("internalConfig/win32KeepForeground");
-    inline static const auto RelativeMouseMoves = QStringLiteral("internalConfig/relativeMouseMoves");
-    inline static const auto Protocol = QStringLiteral("internalConfig/protocol");
-    inline static const auto ClipboardSharingSize = QStringLiteral("internalConfig/clipboardSharingSize");
-  };
 
   // Enums types used in settings
   // The use of enum classes is not use for these
@@ -193,7 +173,6 @@ public:
   static void clearState();
   static void setValue(const QString &key = QString(), const QVariant &value = QVariant());
   static QVariant value(const QString &key = QString());
-  static void restoreDefaultSettings();
   static QVariant defaultValue(const QString &key);
   static bool isServerConfigFileReadable();
   static bool isWritable();
@@ -208,7 +187,6 @@ public:
   static QSettingsProxy &proxy();
   static NetworkProtocol networkProtocol();
   static void save(bool emitSaving = true);
-  static QStringList validKeys();
   static QStringList validGroups();
   static QString portableSettingsFile();
   static void removeUnknownComputers(const QStringList &knownComputers);
@@ -231,9 +209,6 @@ private:
    * This method is run when settings is created before cleaning the settings and when you change settings files
    * It does not remove any keys, only copies the old value to the new setings key
    */
-  void upgradeSettings();
-  void cleanSettings();
-  void cleanStateSettings();
 
   /**
    * @brief write an initial computer name
@@ -260,80 +235,7 @@ private:
   std::shared_ptr<QSettingsProxy> m_settingsProxy;
 
   // clang-format off
-  inline static const QStringList m_validGroup = {
-      QStringLiteral("client")
-    , QStringLiteral("core")
-    , QStringLiteral("daemon")
-    , QStringLiteral("gui")
-    , QStringLiteral("log")
-    , QStringLiteral("security")
-    , QStringLiteral("server")
-    , QStringLiteral("internalConfig")
-  };
 
-  inline static const QStringList m_validKeys = {
-      Client::DynamicConnectionRetry
-    , Client::InvertYScroll
-    , Client::InvertXScroll
-    , Client::LanguageSync
-    , Client::RemoteHost
-    , Client::RecentRemoteHosts
-    , Client::YScrollScale
-    , Client::XScrollScale
-    , Core::CoreMode
-    , Core::Interface
-    , Core::LastVersion
-    , Core::Port
-    , Core::PreventSleep
-    , Core::ProcessMode
-    , Core::EnableEnterCommand
-    , Core::EnableExitCommand
-    , Core::ComputerEnterCommand
-    , Core::ComputerExitCommand
-    , Core::ComputerName
-    , Core::Display
-    , Core::UseHooks
-    , Core::Language
-    , Daemon::ConfigFile
-    , Daemon::Elevate
-    , Daemon::LogFile
-    , Daemon::LogLevel
-    , Log::File
-    , Log::Level
-    , Log::ToFile
-    , Log::GuiDebug
-    , Gui::Autohide
-    , Gui::AutoStartCore
-    , Gui::CloseReminder
-    , Gui::CloseToTray
-    , Gui::LogExpanded
-    , Gui::SymbolicTrayIcon
-    , Gui::ShownFirstConnectedMessage
-    , Gui::ShownServerFirstStartMessage
-    , Gui::ShowVersionInTitle
-    , Gui::IgnoreMissingKeyboardLayouts
-    , Security::Certificate
-    , Security::CheckPeers
-    , Security::KeySize
-    , Security::TlsEnabled
-    , Server::ClipboardSize
-    , Server::DefaultLockToComputerState
-    , Server::DisableLockToComputer
-    , Server::EnableClipboard
-    , Server::EnableHeartbeat
-    , Server::EnableSwitchDelay
-    , Server::EnableSwitchDoubleTap
-    , Server::ExternalConfig
-    , Server::ExternalConfigFile
-    , Server::GridHeight
-    , Server::GridWidth
-    , Server::Heartbeat
-    , Server::Protocol
-    , Server::RelativeMouseMoves
-    , Server::SwitchDelay
-    , Server::SwitchDoubleTap
-    , Server::Win32KeepForeground
-  };
 
   // When checking the default values this list contains the ones that default to false.
   inline static const QStringList m_defaultFalseValues = {
@@ -365,8 +267,7 @@ private:
 
   // When checking the default values this list contains the ones that default to true.
   inline static const QStringList m_defaultTrueValues = {
-      Core::UseHooks
-    , Gui::CloseToTray
+      Gui::CloseToTray
     , Gui::CloseReminder
     , Gui::LogExpanded
     , Gui::SymbolicTrayIcon
@@ -386,44 +287,6 @@ private:
    };
 
   // Contains settings keys to be upgraded.
-  inline static const QMap<QString, QString> m_upgradedMap = {
-    /*             OLD KEY                        NEW KEY          */
-      {QStringLiteral("core/screenName"), Core::ComputerName}
-    , {InternalConfig::NumColumns, Server::GridWidth}
-    , {InternalConfig::NumRows, Server::GridHeight}
-    , {InternalConfig::Heartbeat, Server::Heartbeat}
-    , {InternalConfig::SwitchDelay, Server::SwitchDelay}
-    , {InternalConfig::HasHeartbeat, Server::EnableHeartbeat}
-    , {InternalConfig::HasSwitchDelay, Server::EnableSwitchDelay}
-    , {InternalConfig::HasSwitchDoubleTap, Server::EnableSwitchDoubleTap}
-    , {InternalConfig::ClipboardSharing, Server::EnableClipboard}
-    , {InternalConfig::DisableLockToScreen, Server::DisableLockToComputer}
-    , {InternalConfig::DefaultLockToScreenState, Server::DefaultLockToComputerState}
-    , {InternalConfig::SwitchDoubleTapDelay, Server::SwitchDoubleTap}
-    , {InternalConfig::Win32KeepForeground, Server::Win32KeepForeground}
-    , {InternalConfig::RelativeMouseMoves, Server::RelativeMouseMoves}
-    , {InternalConfig::Protocol, Server::Protocol}
-    , {InternalConfig::ClipboardSharingSize, Server::ClipboardSize}
-  };
 
-// Contains settings removed from server-configuration file
-  inline static const QStringList m_oldServerConfigKeys = {
-      InternalConfig::DefaultLockToScreenState
-    , InternalConfig::DisableLockToScreen
-    , InternalConfig::ClipboardSharing
-    , InternalConfig::ClipboardSharingSize
-    , InternalConfig::HasHeartbeat
-    , InternalConfig::HasSwitchDelay
-    , InternalConfig::HasSwitchDoubleTap
-    , InternalConfig::Heartbeat
-    , InternalConfig::NumColumns
-    , InternalConfig::NumRows
-    , InternalConfig::RelativeMouseMoves
-    , InternalConfig::SwitchDelay
-    , InternalConfig::SwitchDoubleTapDelay
-    , InternalConfig::Win32KeepForeground
-    , InternalConfig::Protocol
-    , QStringLiteral("internalConfig/switchCorner")
-  };
   // clang-format on
 };

@@ -29,8 +29,6 @@ ServerConfigDialog::ServerConfigDialog(QWidget *parent, ServerConfig &config)
       m_columns{Settings::value(Settings::Server::GridWidth).toInt()},
       m_rows{Settings::value(Settings::Server::GridHeight).toInt()},
       m_originalServerConfig(config),
-      m_originalServerConfigIsExternal(config.useExternalConfig()),
-      m_originalServerConfigUsesExternalFile(config.configFile()),
       m_serverConfig(config),
       m_computerSetupModel(m_serverConfig.computers(), m_columns, m_rows),
       m_buttonBox{new SettingsDialogButtonBox(this)}
@@ -44,7 +42,6 @@ ServerConfigDialog::ServerConfigDialog(QWidget *parent, ServerConfig &config)
   ui->lblRemoveComputer->setPixmap(QIcon::fromTheme("user-trash").pixmap(QSize(64, 64)));
   ui->lblNewComputer->setEnabled(!model().isFull());
   ui->lblNewComputer->setPixmap(QIcon::fromTheme("video-display").pixmap(QSize(64, 64)));
-  ui->btnBrowseConfigFile->setIcon(QIcon::fromTheme(QIcon::ThemeIcon::DocumentOpen));
 
   initConnections();
 }
@@ -58,16 +55,6 @@ bool ServerConfigDialog::addClient(const QString &clientName)
 
 void ServerConfigDialog::save()
 {
-  if (ui->groupExternalConfig->isChecked() && !QFile::exists(ui->lineConfigFile->text())) {
-
-    auto selectedButton = QMessageBox::warning(
-        this, "Filename invalid", "Please select a valid configuration file.", QMessageBox::Ok | QMessageBox::Ignore
-    );
-
-    if (selectedButton != QMessageBox::Ok || !browseConfigFile()) {
-      return;
-    }
-  }
   // now that the dialog has been accepted, copy the new server config to the
   // original one, which is a reference to the one in MainWindow.
   setOriginalServerConfig(serverConfig());
@@ -85,8 +72,6 @@ void ServerConfigDialog::save()
   Settings::setValue(Settings::Server::SwitchDelay, m_switchDelay);
   Settings::setValue(Settings::Server::DefaultLockToComputerState, m_defaultLockToComputerState);
   Settings::setValue(Settings::Server::DisableLockToComputer, m_disableLockToComputer);
-  Settings::setValue(Settings::Server::ExternalConfig, ui->groupExternalConfig->isChecked());
-  Settings::setValue(Settings::Server::ExternalConfigFile, ui->lineConfigFile->text());
 
   QStringList computerNames;
   const auto computerList = m_computerSetupModel.m_computers;
@@ -106,8 +91,6 @@ void ServerConfigDialog::save()
 
 void ServerConfigDialog::cancel()
 {
-  serverConfig().setUseExternalConfig(m_originalServerConfigIsExternal);
-  serverConfig().setConfigFile(m_originalServerConfigUsesExternalFile);
   QDialog::reject();
 }
 
@@ -297,34 +280,6 @@ void ServerConfigDialog::onComputerRemoved()
   ui->lblNewComputer->setEnabled(true);
   setButtonBoxEnabledButtons();
 }
-
-void ServerConfigDialog::toggleExternalConfig(bool checked)
-{
-  ui->widgetExternalConfigControls->setEnabled(checked);
-  ui->tabWidget->setTabEnabled(0, !checked);
-  ui->tabWidget->setTabEnabled(1, !checked);
-  serverConfig().setUseExternalConfig(checked);
-  setButtonBoxEnabledButtons();
-}
-
-bool ServerConfigDialog::browseConfigFile()
-{
-  //: %1 is replaced with the application names
-  //: (*.conf) and (*.*) should not be translated
-  const auto deskflowConfigFilter = tr("%1 Configurations (*.conf);;All files (*.*)");
-
-  QString fileName =
-      QFileDialog::getOpenFileName(this, tr("Browse for a config file"), "", deskflowConfigFilter.arg(kAppName));
-
-  if (!fileName.isEmpty()) {
-    ui->lineConfigFile->setText(fileName);
-    setServerConfig();
-    return true;
-  }
-
-  return false;
-}
-
 void ServerConfigDialog::loadFromConfig()
 {
   m_protocol = Settings::networkProtocol();
@@ -341,8 +296,6 @@ void ServerConfigDialog::loadFromConfig()
   m_enableClipboard = Settings::value(Settings::Server::EnableClipboard).toBool();
   m_clipboardSize = Settings::value(Settings::Server::ClipboardSize).toUInt();
 
-  ui->lineConfigFile->setText(serverConfig().configFile());
-  ui->groupExternalConfig->setChecked(serverConfig().useExternalConfig());
 
   refreshControls();
 
@@ -370,8 +323,6 @@ void ServerConfigDialog::loadFromConfig()
 void ServerConfigDialog::resetFromSettings()
 {
   m_serverConfig = m_originalServerConfig;
-  m_serverConfig.setConfigFile(m_originalServerConfigUsesExternalFile);
-  m_serverConfig.setUseExternalConfig(m_originalServerConfigIsExternal);
   loadFromConfig();
   if (ui->tabWidget->currentWidget() == ui->tabComputers) {
     ui->computerSetupView->reset();
@@ -387,8 +338,6 @@ void ServerConfigDialog::refreshControls()
   ui->cbSwitchDelay->setChecked(m_enableSwitchDelay);
   ui->sbSwitchDelay->setEnabled(ui->cbSwitchDelay->isChecked());
   ui->sbSwitchDelay->setValue(m_switchDelay);
-  ui->widgetExternalConfigControls->setEnabled(ui->groupExternalConfig->isChecked());
-  toggleExternalConfig(ui->groupExternalConfig->isChecked());
   ui->cbDefaultLockToComputerState->setChecked(m_defaultLockToComputerState);
   ui->cbDisableLockToComputer->setChecked(m_disableLockToComputer);
   ui->cbEnableClipboard->setChecked(m_enableClipboard);
@@ -425,9 +374,6 @@ void ServerConfigDialog::initConnections() const
   connect(ui->cbSwitchDelay, &QCheckBox::toggled, this, &ServerConfigDialog::toggleSwitchDelay);
   connect(ui->sbSwitchDelay, QOverload<int>::of(&QSpinBox::valueChanged), this, &ServerConfigDialog::setSwitchDelay);
   connect(ui->cbEnableClipboard, &QCheckBox::toggled, this, &ServerConfigDialog::toggleClipboard);
-  connect(ui->btnBrowseConfigFile, &QPushButton::clicked, this, &ServerConfigDialog::browseConfigFile);
-  connect(ui->groupExternalConfig, &QGroupBox::toggled, this, &ServerConfigDialog::toggleExternalConfig);
-  connect(ui->lineConfigFile, &QLineEdit::textChanged, this, &ServerConfigDialog::setServerConfig);
 
   connect(
       ui->cbDefaultLockToComputerState, &QCheckBox::toggled, this, &ServerConfigDialog::toggleDefaultLockToComputerState
@@ -449,7 +395,6 @@ void ServerConfigDialog::updateControls() const
   ui->cbHeartbeat->setEnabled(writable);
   ui->cbSwitchDelay->setEnabled(writable);
   ui->sbSwitchDelay->setEnabled(writable && ui->cbSwitchDelay->isChecked());
-  ui->groupExternalConfig->setEnabled(writable);
   setButtonBoxEnabledButtons();
 }
 
@@ -465,24 +410,9 @@ void ServerConfigDialog::restoreFromDefaults()
   m_enableClipboard = Settings::defaultValue(Settings::Server::EnableClipboard).toBool();
   m_clipboardSize = 3;
 
-  ui->groupExternalConfig->setChecked(Settings::defaultValue(Settings::Server::ExternalConfig).toBool());
-  ui->lineConfigFile->setText(Settings::defaultValue(Settings::Server::ExternalConfigFile).toString());
-
   refreshControls();
   updateControls();
 }
-
-void ServerConfigDialog::setServerConfig()
-{
-  const auto configFile = ui->lineConfigFile->text();
-  if (!QFile::exists(configFile)) {
-    m_buttonBox->enableSave(false);
-    return;
-  }
-  serverConfig().setConfigFile(configFile);
-  setButtonBoxEnabledButtons();
-}
-
 bool ServerConfigDialog::addComputer(const QString &clientName, bool doSilent)
 {
   bool isAccepted = false;
@@ -500,9 +430,7 @@ bool ServerConfigDialog::addComputer(const QString &clientName, bool doSilent)
 
 bool ServerConfigDialog::isGeneralConfigModified() const
 {
-  return m_originalServerConfigIsExternal != Settings::value(Settings::Server::ExternalConfig).toBool() ||
-         m_originalServerConfigUsesExternalFile != Settings::value(Settings::Server::ExternalConfigFile).toString() ||
-         m_protocol != Settings::networkProtocol() ||
+  return m_protocol != Settings::networkProtocol() ||
          m_enableClipboard != Settings::value(Settings::Server::EnableClipboard).toBool() ||
          m_clipboardSize != Settings::value(Settings::Server::ClipboardSize).toUInt() ||
          m_enableHeartbeat != Settings::value(Settings::Server::EnableHeartbeat).toBool() ||
@@ -515,9 +443,7 @@ bool ServerConfigDialog::isGeneralConfigModified() const
 
 bool ServerConfigDialog::isGeneralConfigDefault() const
 {
-  return ui->groupExternalConfig->isChecked() == Settings::defaultValue(Settings::Server::ExternalConfig).toBool() &&
-         ui->lineConfigFile->text() == Settings::defaultValue(Settings::Server::ExternalConfigFile).toString() &&
-         m_protocol == networkProtocolFromString(Settings::defaultValue(Settings::Server::Protocol).toString()) &&
+  return m_protocol == networkProtocolFromString(Settings::defaultValue(Settings::Server::Protocol).toString()) &&
          m_enableClipboard == Settings::defaultValue(Settings::Server::EnableClipboard).toBool() &&
          m_clipboardSize == Settings::defaultValue(Settings::Server::ClipboardSize).toUInt() &&
          m_enableHeartbeat == Settings::defaultValue(Settings::Server::EnableHeartbeat).toBool() &&

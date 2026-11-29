@@ -38,9 +38,6 @@ ComputerSettingsDialog::ComputerSettingsDialog(QWidget *parent, Computer *comput
 
   ui->chkWeakX11Focus->setChecked(Settings::value(Settings::Computer::WeakX11Focus.arg(m_computer->name())).toBool());
 
-  ui->chkFixCapsLock->setChecked(m_computer->fix(CapsLock));
-  ui->chkFixNumLock->setChecked(m_computer->fix(NumLock));
-  ui->chkFixScrollLock->setChecked(m_computer->fix(ScrollLock));
   ui->chkFixXTest->setChecked(m_computer->fix(XTest));
 
   connect(ui->buttonBox, &QDialogButtonBox::accepted, this, &ComputerSettingsDialog::accept);
@@ -63,9 +60,6 @@ void ComputerSettingsDialog::accept()
 
   m_computer->setName(ui->lineNameEdit->text());
 
-  m_computer->setFix(CapsLock, ui->chkFixCapsLock->isChecked());
-  m_computer->setFix(NumLock, ui->chkFixNumLock->isChecked());
-  m_computer->setFix(ScrollLock, ui->chkFixScrollLock->isChecked());
   m_computer->setFix(XTest, ui->chkFixXTest->isChecked());
 
   Settings::setValue(Settings::Computer::WeakX11Focus.arg(m_computer->name()), ui->chkWeakX11Focus->isChecked());

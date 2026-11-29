@@ -34,7 +34,6 @@
 #include <QCheckBox>
 #include <QCloseEvent>
 #include <QComboBox>
-#include <QFileDialog>
 #include <QLocalServer>
 #include <QLocalSocket>
 #include <QMenu>
@@ -218,9 +217,6 @@ void MainWindow::setupControls()
   if (deskflow::platform::isMac()) {
     ui->rbModeServer->setAttribute(Qt::WA_MacShowFocusRect, false);
     ui->rbModeClient->setAttribute(Qt::WA_MacShowFocusRect, false);
-    ui->btnSaveServerConfig->setFixedWidth(ui->btnSaveServerConfig->height());
-  } else {
-    ui->btnSaveServerConfig->setIconSize(QSize(22, 22));
   }
   setStatusBar(m_statusBar);
 }
@@ -279,7 +275,6 @@ void MainWindow::connectSlots()
   connect(ui->cbHostname->lineEdit(), &QLineEdit::returnPressed, ui->btnToggleCore, &QPushButton::click);
   connect(ui->cbHostname, &QComboBox::editTextChanged, this, &MainWindow::remoteHostChanged);
 
-  connect(ui->btnSaveServerConfig, &QPushButton::clicked, this, &MainWindow::saveServerConfig);
   connect(ui->btnConfigureServer, &QPushButton::clicked, this, [this] { showConfigureServer(""); });
   connect(ui->btnConfigureClient, &QPushButton::clicked, this, [this] { showConfigureClient(); });
   connect(ui->lblComputerName, &QLabel::linkActivated, this, &MainWindow::openSettings);
@@ -440,19 +435,6 @@ void MainWindow::clearSettings()
   m_saveOnExit = false;
   diagnostic::clearSettings(true);
 }
-
-bool MainWindow::saveServerConfig()
-{
-  QString fileName = QFileDialog::getSaveFileName(this, tr("Save server configuration as..."));
-
-  if (!fileName.isEmpty() && !m_serverConfig.save(fileName)) {
-    QMessageBox::warning(this, tr("Save failed"), tr("Could not save server configuration to file."));
-    return true;
-  }
-
-  return false;
-}
-
 void MainWindow::openAboutDialog()
 {
   AboutDialog about(this);
@@ -640,10 +622,7 @@ void MainWindow::open()
 
 void MainWindow::createMenuBar()
 {
-  m_menuFile->addAction(m_actionStartCore);
-  m_menuFile->addAction(m_actionRestartCore);
-  m_menuFile->addAction(m_actionStopCore);
-  m_menuFile->addSeparator();
+  // 启动/重启/停止在主界面与托盘菜单已有入口，这里不再重复
   m_menuFile->addAction(m_actionQuit);
 
   m_menuEdit->addAction(m_actionSettings);

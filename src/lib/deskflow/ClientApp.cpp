@@ -97,19 +97,6 @@ const char *ClientApp::daemonName() const
 
 deskflow::Computer *ClientApp::createComputer()
 {
-#if defined(Q_OS_WIN) || defined(Q_OS_MACOS)
-  const auto languageSync = Settings::value(Settings::Client::LanguageSync).toBool();
-  LOG_INFO("keyboard language sync is %s", languageSync ? "enabled" : "disabled");
-#endif
-
-#if defined(Q_OS_WIN)
-  return new deskflow::Computer(
-      new MSWindowsComputer(false, Settings::value(Settings::Core::UseHooks).toBool(), getEvents(), languageSync),
-      getEvents()
-  );
-#elif defined(Q_OS_MACOS)
-  return new deskflow::Computer(new OSXComputer(getEvents(), false, languageSync), getEvents());
-#else
   if (deskflow::platform::isWayland()) {
 #if WINAPI_WLR
     // 麒麟 V11（kylin-wlcom）等开放了 wlroots 虚拟输入协议的合成器：
@@ -140,7 +127,6 @@ deskflow::Computer *ClientApp::createComputer()
       getEvents()
   );
 #endif
-#endif // end os check
 }
 
 deskflow::Computer *ClientApp::openClientComputer()

@@ -266,3 +266,77 @@ A 档完成后，设置页就能从 5 页压到 4 页，服务器高级页能少
 - 设置页仍是 5 个分页（通用/窗口/日志/网络/高级），只是每页控件大幅减少；**合并为 2 页要等主界面结构定稿后一起做**
 - 服务器高级页仍保留“剪贴板/切换/心跳/外部配置”四组，外部配置文件按你的要求（不做企业下发）后续可再删
 - 翻译文件 `kylin-kvm_zh_CN.ts` 里仍留有已删控件的条目，重新 `lupdate` 时会自动清理，不影响编译
+
+---
+
+## 10. 第二轮精简（前提改为「首次安装」，2026-11-30）
+
+前提变化：**不考虑旧配置迁移**，所有升级兼容代码视同废码。
+
+### 10.1 删除的设置兼容层（约 180 行）
+
+| 项 | 说明 |
+|---|---|
+| `Settings::upgradeSettings()` | 把 `screen_*` 改名成 `computer_*`、把 `internalConfig/*` 搬到 `server/*`、把旧 screens 数组拆成 computer 组——全是升级路径 |
+| `m_upgradedMap` | 16 条旧键 → 新键映射 |
+| `InternalConfig` 命名空间 | 15 个旧键（`internalConfig/numRows`、`protocol`、`clipboardSharing` 等） |
+| `cleanSettings()` / `cleanStateSettings()` | 清理“不属于当前版本”的键；首次安装没有这类键 |
+| `m_validKeys` / `m_validGroup` / `m_oldServerConfigKeys` | 上述清理函数的数据表，共约 100 行 |
+| `Settings::validKeys()` / `restoreDefaultSettings()` | 无任何调用者 |
+| `migrateLegacyConfig()` | 上一轮我们自己加的 `~/.config/Deskflow` → `~/.config/kylin-kvm` 迁移 |
+| `Core::UseHooks` | Windows 低级钩子，Linux 无实现 |
+
+`removeUnknownComputers()` 因依赖 `m_validGroup` 被重写为「只删 `computer_*` 组中不属于当前布局的项」，语义更准确。
+
+### 10.2 删除的平台死分支（约 40 行）
+
+`ServerApp::createComputer()` 与 `ClientApp::createComputer()` 里仍有
+`#if defined(Q_OS_WIN) → MSWindowsComputer` / `#elif Q_OS_MACOS → OSXComputer` 分支。
+这两个类已在上一轮删除，分支因 `#if` 不参与编译而残留。现已整块移除，两个函数只保留
+Wayland / X11 两条路径。
+
+### 10.3 界面第二轮（约 810 行 .ui）
+
+| 项 | 处理 |
+|---|---|
+| **外部配置文件** | 整块删除（分组、路径输入、浏览按钮、`toggleExternalConfig`、`browseConfigFile`、`setServerConfig`）。同时移除主界面的「导出服务器配置」按钮与 `saveServerConfig()` |
+| **锁键修复三项** | 复选框删除，固定为开启（默认值上一轮已改 true） |
+| **语言同步** | 客户端配置里的复选框删除（单一中文环境无意义） |
+| **标题显示版本** | 删除复选框 |
+| **开发者名单** | 关于对话框里的 “Important Developers” 分组与 30 行名单常量删除 |
+| **菜单重复项** | 文件菜单里的启动/重启/停止删除（主界面与托盘已有入口），只留退出 |
+| **设置分页 5 → 2** | 窗口/日志/高级并入「常规」，只留 **常规** 与 **网络与安全** |
+
+设置页最终结构：
+
+```
+常规：防休眠 · 启动显示/自动隐藏 · 关闭到托盘 · 日志级别与写文件 · 进出命令 · 清除设置
+网络与安全：网卡 · 端口 · TLS 证书（路径/长度/重新生成/要求客户端证书）
+```
+
+服务器配置仍是 3 页（屏幕 / 热键 / 高级），高级页由 6 组减为 3 组（剪贴板、切换延时、心跳）。
+
+### 10.4 明确「能做但不做」的四项
+
+| 项 | 规模 | 不做的原因 |
+|---|---|---|
+| 协议版本兼容 `ClientProxy1_0..1_8` | 991 行 | 是**继承链**（1_8→1_7→…→1_0），不是并列文件。只留最新版必须把它们拍平成一个类，协议逻辑一旦改错，两端握手直接失败，风险远超收益 |
+| `Config` 文本解析器 | 约 1,000 行 | `ServerApp.cpp:118` 显示 core 是 `configStream >> *m_config` 读取布局的，解析器是**运行必需路径**，不是“外部配置专用” |
+| `ProcessMode`（桌面/服务）+ `DaemonIpcClient` | 约 300 行 | Linux 恒为 Desktop，但分支贯穿 `CoreProcess` 的启动/停止/重启（22 处）。删它要重写启停路径，属于核心功能，改错会导致 GUI 无法启动 core |
+| `XdpClipboardRetried` / `XdpRestoreToken` | 22 处 | Wayland portal 剪贴板恢复用；V11 现在走 wlr 后端用不到，但保留给未来 portal 可用时 |
+
+### 10.5 验证
+
+- `uic` 生成 8 个界面头：**8/8 通过**
+- 控件引用核对：**缺失 0**
+- 语法检查（GCC 12 + Qt 6.7）：8 个改动文件 **8/8 通过**
+
+### 10.6 累计效果
+
+| | 第一轮 | 第二轮 | 合计 |
+|---|---:|---:|---:|
+| 文件 | 23 | 20 | — |
+| 删除行 | −1,567 | −1,030 | **−2,597** |
+| 新增行 | +56 | +91 | +147 |
+| 设置分页 | 5 → 5 | 5 → **2** | — |
+| `Settings.{h,cpp}` | — | 664 → **约 560** | — |

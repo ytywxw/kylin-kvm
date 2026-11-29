@@ -383,13 +383,6 @@ bool ServerApp::startServer()
 
 deskflow::Computer *ServerApp::createComputer()
 {
-#if defined(Q_OS_WIN)
-  return new deskflow::Computer(
-      new MSWindowsComputer(true, Settings::value(Settings::Core::UseHooks).toBool(), getEvents()), getEvents()
-  );
-#elif defined(Q_OS_MACOS)
-  return new deskflow::Computer(new OSXComputer(getEvents(), true), getEvents());
-#else
   if (deskflow::platform::isWayland()) {
 #if WINAPI_LIBEI
     LOG_INFO("detected wayland platform");
@@ -405,7 +398,6 @@ deskflow::Computer *ServerApp::createComputer()
       getEvents()
   );
 #endif
-#endif // end os check
 }
 
 PrimaryClient *ServerApp::openPrimaryClient(const std::string &name, deskflow::Computer *computer)

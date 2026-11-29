@@ -40,9 +40,6 @@ void Settings::setSettingsFile(const QString &settingsFile)
   instance()->m_settingsProxy->load(settingsFile);
   qInfo().noquote() << "settings file changed:" << instance()->m_settings->fileName();
 
-  instance()->upgradeSettings();
-  instance()->cleanSettings();
-  instance()->cleanStateSettings();
   instance()->setupComputerName();
   instance()->checkIfSettingsWritableChange();
 }
@@ -102,181 +99,8 @@ Settings::Settings(QObject *parent) : QObject(parent), m_settingsWatcher{new QFi
 
   m_stateSettings = new QSettings(stateFile, QSettings::IniFormat, this);
 
-  upgradeSettings();
-  cleanSettings();
-  cleanStateSettings();
   setupComputerName();
 }
-
-void Settings::upgradeSettings()
-{
-  if (const auto logValue = m_settings->value(Settings::Log::Level).toString();
-      !LogLevel::logLevelOptions().contains(logValue, Qt::CaseInsensitive))
-    m_settings->setValue(Settings::Log::Level, defaultValue(Settings::Log::Level));
-  const auto screenKeys = m_settings->allKeys().filter("screen_");
-  for (const auto &key : screenKeys) {
-    auto newKey = key;
-    newKey.replace("screen_", "computer_");
-    m_settings->setValue(newKey, m_settings->value(key));
-  }
-  for (const auto [oldKey, newKey] : m_upgradedMap.asKeyValueRange()) {
-    if (m_settings->contains(newKey) || !m_settings->contains(oldKey))
-      continue;
-    if (oldKey == InternalConfig::Protocol) {
-      m_settings->setValue(newKey, networkProtocolToOption(NetworkProtocol(m_settings->value(oldKey).toInt())));
-    } else if (oldKey == InternalConfig::ClipboardSharingSize) {
-      m_settings->setValue(newKey, m_settings->value(oldKey).toUInt() / 1024);
-    } else {
-      m_settings->setValue(newKey, m_settings->value(oldKey));
-    }
-  }
-
-  // move to computers
-
-  m_settings->beginGroup("internalConfig");
-  const int screenArraySize = m_settings->beginReadArray("screens");
-  m_settings->endArray();
-  m_settings->endGroup();
-
-  for (int i = 1; i <= screenArraySize; i++) {
-    m_settings->beginGroup("internalConfig");
-    m_settings->beginReadArray("screens");
-    m_settings->setArrayIndex(i);
-    const auto name = m_settings->value("name", {}).toString();
-
-    if (name.isEmpty()) {
-      m_settings->endArray();
-      m_settings->endGroup();
-      continue;
-    }
-
-    int switchCornerSize = 0;
-    if (m_settings->contains("switchCornerSize"))
-      switchCornerSize = m_settings->value("switchCornerSize", 0).toInt();
-
-    QList<bool> fixTemp;
-    if (m_settings->contains("fixArray/size")) {
-      int fixArraySize = m_settings->beginReadArray("fixArray");
-      for (int j = 0; j < fixArraySize; j++) {
-        m_settings->setArrayIndex(j);
-        fixTemp.append(m_settings->value("fix").toBool());
-      }
-      m_settings->endArray();
-    }
-
-    QList<bool> cornerTemp;
-    if (m_settings->contains("switchCornerArray/size")) {
-      int cornerArraySize = m_settings->beginReadArray("switchCornerArray");
-      for (int j = 0; j < cornerArraySize; j++) {
-        m_settings->setArrayIndex(j);
-        cornerTemp.append(m_settings->value("switchCorner").toBool());
-      }
-      m_settings->endArray();
-    }
-
-    QList<QString> modifierTemp;
-    if (m_settings->contains("modifierArray/size")) {
-      int modifierArraySize = m_settings->beginReadArray("modifierArray");
-      for (int j = 0; j < modifierArraySize; j++) {
-        m_settings->setArrayIndex(j);
-        auto modifier = m_settings->value("modifier").toInt();
-        modifierTemp.append(
-            modifier == -1 ? valueToKeyboardModifierOption(j) : valueToKeyboardModifierOption(modifier)
-        );
-      }
-      m_settings->endArray();
-    }
-
-    QStringList aliases;
-    if (m_settings->contains("aliasArray/size")) {
-      int aliasList = m_settings->beginReadArray("aliasArray");
-      for (int j = 0; j < aliasList; j++) {
-        m_settings->setArrayIndex(j);
-        aliases.append(m_settings->value("alias").toString());
-      }
-      m_settings->endArray();
-      aliases.removeDuplicates();
-    }
-    m_settings->endArray();
-    m_settings->endGroup();
-
-    // Write Settings
-    if (!m_settings->contains(Settings::Computer::Name.arg(name)))
-      m_settings->setValue(Settings::Computer::Name.arg(name), name);
-    if (!m_settings->contains(Settings::Computer::SwitchCornerSize.arg(name)))
-      m_settings->setValue(Settings::Computer::SwitchCornerSize.arg(name), switchCornerSize);
-    if (!m_settings->contains(Settings::Computer::HalfDuplexCapsLock.arg(name)))
-      m_settings->setValue(Settings::Computer::HalfDuplexCapsLock.arg(name), fixTemp.value(0));
-    if (!m_settings->contains(Settings::Computer::HalfDuplexNumLock.arg(name)))
-      m_settings->setValue(Settings::Computer::HalfDuplexNumLock.arg(name), fixTemp.value(1));
-    if (!m_settings->contains(Settings::Computer::HalfDuplexScrollLock.arg(name)))
-      m_settings->setValue(Settings::Computer::HalfDuplexScrollLock.arg(name), fixTemp.value(2));
-    if (!m_settings->contains(Settings::Computer::XtestIsXineramaUnaware.arg(name)))
-      m_settings->setValue(Settings::Computer::XtestIsXineramaUnaware.arg(name), fixTemp.value(3));
-    if (!m_settings->contains(Settings::Computer::SwitchCornerTopLeft.arg(name)))
-      m_settings->setValue(Settings::Computer::SwitchCornerTopLeft.arg(name), cornerTemp.value(0));
-    if (!m_settings->contains(Settings::Computer::SwitchCornerTopRight.arg(name)))
-      m_settings->setValue(Settings::Computer::SwitchCornerTopRight.arg(name), cornerTemp.value(1));
-    if (!m_settings->contains(Settings::Computer::SwitchCornerBottomLeft.arg(name)))
-      m_settings->setValue(Settings::Computer::SwitchCornerBottomLeft.arg(name), cornerTemp.value(2));
-    if (!m_settings->contains(Settings::Computer::SwitchCornerBottomRight.arg(name)))
-      m_settings->setValue(Settings::Computer::SwitchCornerBottomRight.arg(name), cornerTemp.value(3));
-    if (!m_settings->contains(Settings::Computer::ModifierShift.arg(name)))
-      m_settings->setValue(
-          Settings::Computer::ModifierShift.arg(name), modifierTemp.value(0, valueToKeyboardModifierOption(0))
-      );
-    if (!m_settings->contains(Settings::Computer::ModifierCtrl.arg(name)))
-      m_settings->setValue(
-          Settings::Computer::ModifierCtrl.arg(name), modifierTemp.value(1, valueToKeyboardModifierOption(1))
-      );
-    if (!m_settings->contains(Settings::Computer::ModifierAlt.arg(name)))
-      m_settings->setValue(
-          Settings::Computer::ModifierAlt.arg(name), modifierTemp.value(2, valueToKeyboardModifierOption(2))
-      );
-    if (!m_settings->contains(Settings::Computer::ModifierMeta.arg(name)))
-      m_settings->setValue(
-          Settings::Computer::ModifierMeta.arg(name), modifierTemp.value(3, valueToKeyboardModifierOption(3))
-      );
-    if (!m_settings->contains(Settings::Computer::ModifierSuper.arg(name)))
-      m_settings->setValue(
-          Settings::Computer::ModifierSuper.arg(name), modifierTemp.value(4, valueToKeyboardModifierOption(4))
-      );
-    if (!m_settings->contains(Settings::Computer::ModifierAltGr.arg(name)))
-      m_settings->setValue(
-          Settings::Computer::ModifierAltGr.arg(name), modifierTemp.value(5, valueToKeyboardModifierOption(5))
-      );
-    if (!m_settings->contains(Settings::Computer::Aliases.arg(name))) {
-      m_settings->setValue(Settings::Computer::Aliases.arg(name), aliases);
-    }
-  }
-}
-
-void Settings::cleanSettings()
-{
-  const QStringList keys = m_settings->allKeys();
-  for (const QString &key : keys) {
-    if (m_oldServerConfigKeys.contains(key) || key.startsWith("screen_"))
-      m_settings->remove(key);
-    if (key.startsWith(QStringLiteral("internalConfig")))
-      continue;
-    if (const auto group = key.mid(0, key.indexOf('/')); !m_validKeys.contains(key) && m_validGroup.contains(group))
-      m_settings->remove(key);
-    if (!m_settings->value(key).isValid())
-      m_settings->remove(key);
-  }
-}
-
-void Settings::cleanStateSettings()
-{
-  const QStringList keys = m_stateKeys;
-  for (const QString &key : keys) {
-    if (!m_stateKeys.contains(key))
-      m_stateSettings->remove(key);
-    if (m_stateSettings->value(key).toString().isEmpty() && !m_stateSettings->value(key).toRect().isValid())
-      m_stateSettings->remove(key);
-  }
-}
-
 void Settings::setupComputerName()
 {
   if (m_settings->value(Settings::Core::ComputerName).toString().isEmpty())
@@ -406,12 +230,6 @@ void Settings::save(bool emitSaving)
   instance()->m_settings->sync();
   instance()->m_stateSettings->sync();
 }
-
-QStringList Settings::validKeys()
-{
-  return Settings::m_validKeys;
-}
-
 QString Settings::serverConfigFile()
 {
   bool useExt = value(Server::ExternalConfig).toBool();
@@ -497,14 +315,6 @@ QVariant Settings::value(const QString &key)
   auto settings = useState ? instance()->m_stateSettings : instance()->m_settings;
   return settings->value(key, defaultValue(key));
 }
-
-void Settings::restoreDefaultSettings()
-{
-  for (const auto &key : m_validKeys) {
-    instance()->setValue(key, defaultValue(key));
-  }
-}
-
 QString Settings::portableSettingsFile()
 {
   static const auto filename =
@@ -514,9 +324,11 @@ QString Settings::portableSettingsFile()
 
 void Settings::removeUnknownComputers(const QStringList &knownComputers)
 {
-  const QStringList knownGroups = instance()->m_settings->childGroups();
-  for (const auto &group : knownGroups) {
-    if (m_validGroup.contains(group) || knownComputers.contains(group))
+  const QStringList groups = instance()->m_settings->childGroups();
+  for (const auto &group : groups) {
+    if (!group.startsWith(QStringLiteral("computer_")))
+      continue;
+    if (knownComputers.contains(instance()->m_settings->value(group + QStringLiteral("/name")).toString()))
       continue;
     instance()->m_settings->remove(group);
   }
