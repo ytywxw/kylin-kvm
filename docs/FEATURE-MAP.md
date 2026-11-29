@@ -521,3 +521,67 @@ if (isWayland()) {
 2. 出 arm64 包（V11 是 aarch64），在 V11 上以「客户端」模式连 V10
 3. 观察日志：成功时打印 `detected wayland platform, using wlroots virtual input`；
    失败会打印 `wlroots virtual input unavailable: ...` 并回退
+
+---
+
+## 13. 界面改造：技术选型与命名（2026-11-30）
+
+### 13.1 参考对象的技术栈（实测）
+
+| 对象 | 技术栈 | 依据 |
+|---|---|---|
+| `~/脚本/test-assistant` | **Web**：HTML + CSS 变量 + JS，Python 后端提供服务 | `index.html` 引入 `shared/ui/tokens.css` 等 |
+| 麒麟「传书」`kylin-ipmsg` | **Qt5 Widgets** + 系统样式插件 | `ldd` 只有 Qt5Core/Gui/Widgets；系统装有 `libqt5-style-ukui.so` |
+| 麒麟「设置」`ukui-control-center` | **Qt5 Quick/QML** | `ldd` 含 Qt5Qml/Qt5Quick |
+| 本项目 | **Qt 6.7 Widgets（自编译）** | 既有代码，10,070 行 GUI |
+
+### 13.2 结论：不换语言，做"主题层 + 布局重构"
+
+三条硬约束决定了不能照搬：
+
+1. **Qt5 的 ukui 样式插件在 Qt6 下不可用**。`libqt5-style-ukui.so` 是 Qt5 ABI，
+   而本项目自带 Qt 6.7.3（V10 系统根本没有 Qt6）。所以"直接继承系统原生组件样式"做不到。
+2. **设置应用是 QML**，其组件是 Qt5 QML 模块，Qt6 无法 import。
+3. **传书是 Widgets**——与本项目同类，但它的外观来自系统样式插件，我们也加载不了。
+
+因此可行方案是：**保持 C++ / Qt Widgets，写一套 QSS 主题复刻麒麟观感**，
+设计变量直接取参考项目 `tokens.css`（浅灰底 + 白卡片 + 蓝灰主色 + 细描边 + 圆角）。
+好处：V10/V11、x86/arm 表现完全一致，不依赖目标机装了什么主题包。
+
+> 如果将来要"100% 原生"，唯一路径是在麒麟上拿到 Qt6 版的 ukui 样式插件并保证 ABI 匹配，
+> 目前不现实。
+
+### 13.3 命名变更（已完成）
+
+| 项 | 旧 | 新 |
+|---|---|---|
+| 中文名 | Deskflow | **麒麟跨屏键鼠** |
+| 英文名 | Deskflow | **Kylin KVM** |
+| 项目名 | deskflow | **kylin-kvm** |
+| 可执行文件 | deskflow / deskflow-core | **kylin-kvm / kylin-kvm-core** |
+| deb 包名 | deskflow-local | **kylin-kvm** |
+| 安装前缀 | /opt/deskflow | **/opt/kylin-kvm** |
+| 配置目录 | ~/.config/Deskflow | **~/.config/kylin-kvm**（首次启动自动迁移） |
+| 桌面文件 | org.deskflow.deskflow.desktop | **kylin-kvm.desktop**（Name=Kylin KVM / 麒麟跨屏键鼠） |
+| 图标 | org.deskflow.deskflow | **kylin-kvm** |
+
+实现要点：新增 `kAppDisplayName` 常量专供界面显示；`kAppName` 保留为路径安全的标识
+（`kylin-kvm`）。两者分离，避免"显示名带空格/中文"污染配置文件路径。
+
+### 13.4 主题层（已完成基础版）
+
+- `src/lib/gui/Theme.{h,cpp}`：统一 Fusion 风格 + 调色板 + 中文字体回退
+  （Noto Sans CJK SC → Source Han Sans CN → 文泉驿）
+- `src/lib/gui/theme/kylin.qss`：按钮/输入框/选项卡/表格/菜单/滚动条/日志区等 20+ 控件
+- 通过 qrc 内嵌，随程序分发，不依赖系统主题
+
+### 13.5 下一步（界面重构的主体工作）
+
+当前只是"换肤"，布局仍是上游结构。真正重构需要确认：
+
+1. 主界面是否改为「左导航 + 右内容」？还是保持单页 + 分区卡片？
+2. 是否拆成三个页面：**连接**（角色/地址/状态）、**屏幕布局**、**设置**？
+3. 日志面板保留为底部可折叠，还是移到独立「诊断」页？
+4. 是否需要深浅两套主题跟随系统？
+
+确认后按 test-assistant 的视觉规范重排 MainWindow 与各对话框。
