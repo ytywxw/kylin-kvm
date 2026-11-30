@@ -363,3 +363,56 @@ QListWidget#navList::item:selected {
 QStackedWidget > QWidget {
     background-color: #F7F9FC;
 }
+
+/* ---- 连接页：页头 ---- */
+QLabel[class="pageTitle"] {
+    font-size: 20px;
+    font-weight: 600;
+    color: #1F2A36;
+}
+
+QLabel[class="pageSub"] {
+    font-size: 12px;
+    color: #6B7A89;
+}
+
+/* ---- 连接页：卡片 ---- */
+QGroupBox[class="card"] {
+    background-color: #FFFFFF;
+    border: 1px solid #E9EEF4;
+    border-radius: 10px;
+    margin-top: 0px;
+    padding: 16px 18px;
+}
+
+QLabel[class="cardTitle"] {
+    font-size: 14px;
+    font-weight: 600;
+    color: #1F2A36;
+}
+
+QLabel[class="cardSub"] {
+    font-size: 12px;
+    color: #7A8896;
+}
+
+QLabel[class="fieldLabel"] {
+    min-width: 96px;
+    color: #4B5B6A;
+}
+
+/* 卡片内的图标按钮：去掉按钮底色，只留图标 */
+QPushButton#btnEditName {
+    background: transparent;
+    border: none;
+    padding: 3px;
+}
+
+QPushButton#btnEditName:hover {
+    background-color: #EDF3F9;
+    border: none;
+}
+
+QPushButton#btnRestartCore {
+    padding: 0;
+}

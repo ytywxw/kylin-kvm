@@ -545,6 +545,8 @@ void MainWindow::updateModeControls()
   ui->lblIpAddresses->setVisible(
       (isClient && !Settings::value(Settings::Core::Interface).toString().isEmpty()) || isServer
   );
+  // 卡片式排版下，值为空时把字段名一起隐藏，避免留下「IP 地址」空行
+  ui->labelIpAddresses->setVisible(ui->lblIpAddresses->isVisible());
 
   if (ui->lblIpAddresses->isVisible())
     updateNetworkInfo();
