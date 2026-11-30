@@ -333,3 +333,33 @@ QProgressBar::chunk {
     background-color: #3C6485;
     border-radius: 4px;
 }
+
+/* 左导航 */
+QListWidget#navList {
+    background-color: #FFFFFF;
+    border: none;
+    border-right: 1px solid #D8E0E8;
+    padding: 8px 0;
+    outline: none;
+}
+
+QListWidget#navList::item {
+    padding: 0 18px;
+    color: #33414F;
+    border-left: 3px solid transparent;
+}
+
+QListWidget#navList::item:hover {
+    background-color: #F4F6F9;
+}
+
+QListWidget#navList::item:selected {
+    background-color: #EDF3F9;
+    color: #1B5A8A;
+    border-left: 3px solid #3C6485;
+}
+
+/* 页面容器：让嵌入的配置页与内容区同色 */
+QStackedWidget > QWidget {
+    background-color: #F7F9FC;
+}

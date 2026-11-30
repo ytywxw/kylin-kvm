@@ -180,6 +180,12 @@ void SettingsDialog::updateText()
 
 void SettingsDialog::accept()
 {
+  saveSettings();
+  QDialog::accept();
+}
+
+void SettingsDialog::saveSettings()
+{
   Settings::setValue(Settings::Core::Port, ui->sbPort->value());
   Settings::setValue(Settings::Core::Interface, ui->comboInterface->currentData());
   Settings::setValue(Settings::Log::Level, ui->comboLogLevel->currentData());
@@ -198,7 +204,23 @@ void SettingsDialog::accept()
   Settings::setValue(Settings::Core::ComputerEnterCommand, ui->lineCommandEnter->text());
   Settings::setValue(Settings::Core::ComputerExitCommand, ui->lineCommandExit->text());
 
-  QDialog::accept();
+  if (m_embedded) {
+    Q_EMIT settingsSaved();
+  }
+}
+
+void SettingsDialog::setEmbedded(bool embedded)
+{
+  m_embedded = embedded;
+  if (!embedded) {
+    return;
+  }
+  setWindowFlags(Qt::Widget);
+  disconnect(m_buttonBox, nullptr, this, nullptr);
+  connect(m_buttonBox, &SettingsDialogButtonBox::accepted, this, &SettingsDialog::saveSettings);
+  connect(m_buttonBox, &SettingsDialogButtonBox::rejected, this, &SettingsDialog::loadFromConfig);
+  connect(m_buttonBox, &SettingsDialogButtonBox::reset, this, &SettingsDialog::loadFromConfig);
+  connect(m_buttonBox, &SettingsDialogButtonBox::restoreDefault, this, &SettingsDialog::resetToDefault);
 }
 
 void SettingsDialog::loadFromConfig()

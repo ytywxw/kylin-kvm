@@ -22,6 +22,8 @@ add_library(${target} STATIC
   Messages.cpp
   Messages.h
   StyleUtils.h
+  pages/LogPage.cpp
+  pages/LogPage.h
   Theme.cpp
   Theme.h
   theme.qrc
@@ -93,8 +95,6 @@ add_library(${target} STATIC
   widgets/FingerprintPreview.h
   widgets/KeySequenceWidget.cpp
   widgets/KeySequenceWidget.h
-  widgets/LogDock.cpp
-  widgets/LogDock.h
   widgets/LogWidget.h
   widgets/LogWidget.cpp
   widgets/NewComputerWidget.cpp

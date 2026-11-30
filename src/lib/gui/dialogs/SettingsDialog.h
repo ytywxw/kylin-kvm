@@ -26,8 +26,12 @@ public:
   SettingsDialog(QWidget *parent, const ServerConfig &serverConfig);
   ~SettingsDialog() override;
 
+  /// @brief 以“页面”方式嵌入主窗口：按钮语义改为保存/重载，不再关闭窗口。
+  void setEmbedded(bool embedded);
+
 Q_SIGNALS:
   void requestRemoveAllSettings();
+  void settingsSaved();
 
 protected:
   void changeEvent(QEvent *e) override;
@@ -37,6 +41,7 @@ private:
   void regenCertificates();
   void browseCertificatePath();
   void accept() override;
+  void saveSettings();
   bool isClientMode() const;
   void updateTlsControls();
   void updateTlsControlsEnabled();
@@ -81,6 +86,7 @@ private:
    */
   void setButtonBoxEnabledButtons() const;
 
+  bool m_embedded = false;
   bool m_interfaceSetOnLoad = false;
   std::unique_ptr<Ui::SettingsDialog> ui;
   const ServerConfig &m_serverConfig;

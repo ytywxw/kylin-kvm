@@ -9,6 +9,8 @@
 #include "ServerConfigDialog.h"
 #include "ui_ServerConfigDialog.h"
 
+#include <QTabBar>
+
 #include "common/Constants.h"
 #include "common/NetworkProtocol.h"
 #include "common/PlatformInfo.h"
@@ -55,6 +57,12 @@ bool ServerConfigDialog::addClient(const QString &clientName)
 
 void ServerConfigDialog::save()
 {
+  saveSettings();
+  QDialog::accept();
+}
+
+void ServerConfigDialog::saveSettings()
+{
   // now that the dialog has been accepted, copy the new server config to the
   // original one, which is a reference to the one in MainWindow.
   setOriginalServerConfig(serverConfig());
@@ -86,12 +94,39 @@ void ServerConfigDialog::save()
   // Write the computer list now too, or it keeps computers whose settings were just removed until the app quits.
   m_serverConfig.commit();
   Settings::removeUnknownComputers(computerNames);
-  QDialog::accept();
+
+  if (m_embedded) {
+    Q_EMIT configSaved();
+  }
 }
 
 void ServerConfigDialog::cancel()
 {
+  if (m_embedded) {
+    resetFromSettings();
+    return;
+  }
   QDialog::reject();
+}
+
+void ServerConfigDialog::setCurrentTab(int index)
+{
+  ui->tabWidget->setCurrentIndex(index);
+}
+
+void ServerConfigDialog::setEmbedded(bool embedded)
+{
+  m_embedded = embedded;
+  if (!embedded) {
+    return;
+  }
+  setWindowFlags(Qt::Widget);
+  ui->tabWidget->tabBar()->hide();
+  disconnect(m_buttonBox, nullptr, this, nullptr);
+  connect(m_buttonBox, &SettingsDialogButtonBox::accepted, this, &ServerConfigDialog::saveSettings);
+  connect(m_buttonBox, &SettingsDialogButtonBox::rejected, this, &ServerConfigDialog::cancel);
+  connect(m_buttonBox, &SettingsDialogButtonBox::reset, this, &ServerConfigDialog::resetFromSettings);
+  connect(m_buttonBox, &SettingsDialogButtonBox::restoreDefault, this, &ServerConfigDialog::restoreFromDefaults);
 }
 
 void ServerConfigDialog::addHotkey()

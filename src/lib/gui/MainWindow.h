@@ -24,7 +24,9 @@ class QMenu;
 class QLocalServer;
 
 class DeskflowApplication;
-class LogDock;
+class LogPage;
+class SettingsDialog;
+class ServerConfigDialog;
 class StatusBar;
 
 namespace Ui {
@@ -77,7 +79,7 @@ private:
    * @brief updateText Update all text not in the UI
    */
   void updateText();
-  void toggleLogVisible(bool visible);
+  void showLogPage();
 
   void settingsChanged(const QString &key = QString());
   void serverConfigSaving();
@@ -106,6 +108,8 @@ private:
 
   void createMenuBar();
   void setupTrayIcon();
+  void setupNavigation();
+  void onNavigationChanged(int row);
   void applyConfig();
   void setTrayIcon();
   void handleUnrecognisedClient(const QString &clientName);
@@ -163,14 +167,15 @@ private:
   QSet<QString> m_ignoredClients;
   bool m_newClientPromptShowing = false;
   bool m_serverConfigDialogVisible = false;
-  QSize m_expandedSize = QSize();
   QStringList m_checkedClients;
   QStringList m_checkedServers;
   QSystemTrayIcon *m_trayIcon = nullptr;
   QLocalServer *m_guiDupeChecker = nullptr;
   deskflow::gui::ipc::DaemonIpcClient *m_daemonIpcClient = nullptr;
 
-  LogDock *m_logDock;
+  LogPage *m_logPage;
+  SettingsDialog *m_settingsPage = nullptr;
+  ServerConfigDialog *m_serverPage = nullptr;
   StatusBar *m_statusBar = nullptr;
 
   // Window Menu
@@ -189,7 +194,7 @@ private:
   QAction *m_actionStartCore = nullptr;
   QAction *m_actionRestartCore = nullptr;
   QAction *m_actionStopCore = nullptr;
-  QAction *m_actionShowHelp = nullptr;
+  QAction *m_actionShowLog = nullptr;
 
   // Network monitoring
   NetworkMonitor *m_networkMonitor = nullptr;

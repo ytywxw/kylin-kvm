@@ -27,7 +27,7 @@
 #include "gui/TlsUtility.h"
 #include "gui/core/CoreProcess.h"
 #include "gui/ipc/DaemonIpcClient.h"
-#include "gui/widgets/LogDock.h"
+#include "gui/pages/LogPage.h"
 #include "net/FingerprintDatabase.h"
 #include "widgets/StatusBar.h"
 
@@ -36,6 +36,7 @@
 #include <QComboBox>
 #include <QLocalServer>
 #include <QLocalSocket>
+#include <QListWidget>
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
@@ -62,7 +63,7 @@ MainWindow::MainWindow()
       m_trayIcon{new QSystemTrayIcon(this)},
       m_guiDupeChecker{new QLocalServer(this)},
       m_daemonIpcClient{new ipc::DaemonIpcClient(this)},
-      m_logDock{new LogDock(this)},
+      m_logPage{new LogPage(this)},
       m_statusBar{new StatusBar(this)},
       m_menuFile{new QMenu(this)},
       m_menuEdit{new QMenu(this)},
@@ -77,13 +78,12 @@ MainWindow::MainWindow()
       m_actionStartCore{new QAction(this)},
       m_actionRestartCore{new QAction(this)},
       m_actionStopCore{new QAction(this)},
+      m_actionShowLog{new QAction(this)},
       m_networkMonitor{new NetworkMonitor(this)}
 {
   ui->setupUi(this);
 
   setWindowIcon(QIcon::fromTheme(kRevFqdnName));
-
-  addDockWidget(Qt::BottomDockWidgetArea, m_logDock);
 
   // Setup Actions
   m_actionAbout->setMenuRole(QAction::AboutRole);
@@ -124,6 +124,7 @@ MainWindow::MainWindow()
 
   createMenuBar();
   setupControls();
+  setupNavigation();
   updateText();
   connectSlots();
   setupTrayIcon();
@@ -171,21 +172,19 @@ void MainWindow::restoreWindow()
 {
   auto windowGeometry = Settings::value(Settings::Gui::WindowGeometry).toRect();
   const auto totalGeometry = QGuiApplication::primaryScreen()->availableGeometry();
+  // 左导航布局需要固定一个合理的最小尺寸；无历史几何时用默认尺寸
+  setMinimumSize(880, 560);
   if (!windowGeometry.isValid()) {
-    adjustSize();
+    resize(960, 620);
     windowGeometry = geometry();
   } else {
     setGeometry(windowGeometry);
   }
-  m_expandedSize = geometry().size();
 
   if (!totalGeometry.contains(windowGeometry)) {
     QRect screenGeometry = QGuiApplication::primaryScreen()->geometry();
     move(screenGeometry.center() - rect().center());
   }
-
-  if (!Settings::value(Settings::Gui::LogExpanded).toBool())
-    setFixedSize(size());
 }
 
 void MainWindow::setupControls()
@@ -197,10 +196,6 @@ void MainWindow::setupControls()
 
   if (Settings::value(Settings::Core::LastVersion).toString() != kVersion) {
     Settings::setValue(Settings::Core::LastVersion, kVersion);
-  }
-
-  if (!Settings::value(Settings::Gui::LogExpanded).toBool()) {
-    m_logDock->hide();
   }
 
   ui->serverOptions->setVisible(false);
@@ -282,7 +277,6 @@ void MainWindow::connectSlots()
   connect(ui->rbModeServer, &QRadioButton::toggled, this, &MainWindow::coreModeToggled);
   connect(ui->rbModeClient, &QRadioButton::toggled, this, &MainWindow::coreModeToggled);
 
-  connect(m_logDock->toggleViewAction(), &QAction::toggled, this, &MainWindow::toggleLogVisible);
 
   connect(m_statusBar, &StatusBar::requestShowMyFingerprints, this, &MainWindow::showMyFingerprint);
 
@@ -294,36 +288,90 @@ void MainWindow::connectSlots()
 
   connect(m_networkMonitor, &NetworkMonitor::ipAddressesChanged, this, &MainWindow::updateIpLabel);
 }
-
-void MainWindow::toggleLogVisible(bool visible)
+void MainWindow::setupNavigation()
 {
-  // When the main window is hidden e.g. close to tray / minimized), this also triggers the log visibility toggle,
-  // but we don't want to hide the log in this case since we would need to un-hide it when the window is shown again.
-  if (!isVisible() || isMinimized()) {
-    qDebug() << "not toggling log, window not visible";
-    return;
+  m_serverPage = new ServerConfigDialog(this, m_serverConfig);
+  m_serverPage->setEmbedded(true);
+  m_settingsPage = new SettingsDialog(this, m_serverConfig);
+  m_settingsPage->setEmbedded(true);
+
+  ui->pageStack->addWidget(m_serverPage);
+  ui->pageStack->addWidget(m_settingsPage);
+  ui->pageStack->addWidget(m_logPage);
+
+  connect(m_serverPage, &ServerConfigDialog::configSaved, this, [this] {
+    if (m_coreProcess.isStarted()) {
+      m_coreProcess.restart();
+    }
+  });
+  connect(m_settingsPage, &SettingsDialog::settingsSaved, this, [this] {
+    Settings::save();
+    applyConfig();
+    if (m_coreProcess.isStarted()) {
+      m_coreProcess.restart();
+    }
+  });
+  connect(
+      m_settingsPage, &SettingsDialog::requestRemoveAllSettings, this, &MainWindow::clearSettings, Qt::UniqueConnection
+  );
+
+  struct NavItem
+  {
+    const char *icon;
+    QString text;
+  };
+  // 产品只发中文包，导航文字直接使用中文，避免依赖翻译文件
+  const NavItem items[] = {
+      {"network-transmit-receive", QStringLiteral("连接")},
+      {"video-display", QStringLiteral("屏幕布局")},
+      {"preferences-desktop-keyboard", QStringLiteral("热键与动作")},
+      {"preferences-other", QStringLiteral("高级")},
+      {"preferences-system", QStringLiteral("设置")},
+      {"text-x-generic", QStringLiteral("日志")},
+  };
+  for (const auto &item : items) {
+    auto *navItem = new QListWidgetItem(QIcon::fromTheme(QString::fromLatin1(item.icon)), item.text);
+    navItem->setSizeHint(QSize(0, 44));
+    ui->navList->addItem(navItem);
   }
 
-  setFixedSize(16777215, 16777215);
-  Settings::setValue(Settings::Gui::LogExpanded, visible);
-  if (visible) {
-    if (m_logDock->isFloating()) {
-      adjustSize();
-      setFixedSize(size());
-    } else {
-      QTimer::singleShot(15, this, [&] { resize(m_expandedSize); });
-    }
-  } else {
-    if (!m_logDock->isFloating()) {
-      m_expandedSize = geometry().size();
-    }
-    m_logDock->hide();
-    if (!m_logDock->isFloating()) {
-      adjustSize();
-    }
-    setFixedSize(size());
+  connect(ui->navList, &QListWidget::currentRowChanged, this, &MainWindow::onNavigationChanged);
+  connect(m_actionShowLog, &QAction::triggered, this, &MainWindow::showLogPage);
+  ui->navList->setCurrentRow(0);
+}
+
+void MainWindow::onNavigationChanged(int row)
+{
+  switch (row) {
+  case 0:
+    ui->pageStack->setCurrentWidget(ui->pageConnection);
+    break;
+  case 1:
+    ui->pageStack->setCurrentWidget(m_serverPage);
+    m_serverPage->setCurrentTab(0);
+    break;
+  case 2:
+    ui->pageStack->setCurrentWidget(m_serverPage);
+    m_serverPage->setCurrentTab(1);
+    break;
+  case 3:
+    ui->pageStack->setCurrentWidget(m_serverPage);
+    m_serverPage->setCurrentTab(2);
+    break;
+  case 4:
+    ui->pageStack->setCurrentWidget(m_settingsPage);
+    break;
+  case 5:
+    ui->pageStack->setCurrentWidget(m_logPage);
+    break;
+  default:
+    break;
   }
-  Settings::setValue(Settings::Gui::WindowGeometry, geometry());
+}
+
+void MainWindow::showLogPage()
+{
+  ui->navList->setCurrentRow(5);
 }
 
 void MainWindow::settingsChanged(const QString &key)
@@ -427,7 +475,6 @@ void MainWindow::clearSettings()
   disconnect(&m_coreProcess, nullptr, this, nullptr);
   disconnect(m_guiDupeChecker, nullptr, this, nullptr);
   disconnect(m_trayIcon, nullptr, this, nullptr);
-  disconnect(m_logDock->toggleViewAction(), nullptr, this, nullptr);
 
   m_coreProcess.stop();
   m_coreProcess.clearSettings();
@@ -443,19 +490,7 @@ void MainWindow::openAboutDialog()
 
 void MainWindow::openSettings()
 {
-  auto dialog = SettingsDialog(this, m_serverConfig);
-
-  connect(&dialog, &SettingsDialog::requestRemoveAllSettings, this, &MainWindow::clearSettings, Qt::UniqueConnection);
-  if (dialog.exec() == QDialog::Accepted) {
-    Settings::save();
-    disconnect(&dialog, &SettingsDialog::requestRemoveAllSettings, nullptr, nullptr);
-
-    applyConfig();
-
-    if (m_coreProcess.isStarted()) {
-      m_coreProcess.restart();
-    }
-  }
+  ui->navList->setCurrentRow(4);
 }
 
 void MainWindow::resetCore()
@@ -627,7 +662,7 @@ void MainWindow::createMenuBar()
 
   m_menuEdit->addAction(m_actionSettings);
 
-  m_menuView->addAction(m_logDock->toggleViewAction());
+  m_menuView->addAction(m_actionShowLog);
 
   m_menuHelp->addAction(m_actionAbout);
 
@@ -726,7 +761,7 @@ void MainWindow::setTrayIcon()
 
 void MainWindow::handleLogLine(const QString &line)
 {
-  m_logDock->appendLine(line);
+  m_logPage->appendLine(line);
 }
 
 void MainWindow::handleUnrecognisedClient(const QString &clientName)
@@ -881,7 +916,6 @@ void MainWindow::closeEvent(QCloseEvent *event)
 
   // any connected dock view acitons will be triggered
   // disconnect them before accepting the event
-  disconnect(m_logDock->toggleViewAction(), &QAction::toggled, nullptr, nullptr);
 
   event->accept();
   QApplication::quit();
@@ -1025,6 +1059,7 @@ void MainWindow::updateText()
   //: %1 will be the replaced with the appname
   m_actionRestore->setText(tr("&Open %1").arg(kAppDisplayName));
   m_actionSettings->setText(tr("&Preferences"));
+  m_actionShowLog->setText(QStringLiteral("日志(&L)"));
   m_actionStartCore->setText(tr("&Start"));
   m_actionRestartCore->setText(tr("Rest&art"));
   m_actionStopCore->setText(tr("S&top"));
@@ -1047,11 +1082,8 @@ void MainWindow::updateText()
 
 void MainWindow::showConfigureServer(const QString &message)
 {
-  ServerConfigDialog dialog(this, serverConfig());
-  dialog.message(message);
-  if ((dialog.exec() == QDialog::Accepted) && m_coreProcess.isStarted()) {
-    m_coreProcess.restart();
-  }
+  Q_UNUSED(message);
+  ui->navList->setCurrentRow(1);
 }
 
 void MainWindow::showConfigureClient()

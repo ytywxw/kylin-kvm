@@ -28,6 +28,13 @@ class ServerConfigDialog : public QDialog
 public:
   ServerConfigDialog(QWidget *parent, ServerConfig &config);
   ~ServerConfigDialog() override;
+
+  /// @brief 以“页面”方式嵌入主窗口：保存后不关闭，改发 configSaved()。
+  void setEmbedded(bool embedded);
+  void setCurrentTab(int index);
+
+Q_SIGNALS:
+  void configSaved();
   bool addClient(const QString &clientName);
   void message(const QString &message)
   {
@@ -78,6 +85,7 @@ protected:
 
 private:
   void save();
+  void saveSettings();
   void cancel();
   void loadFromConfig();
   void resetFromSettings();
@@ -107,6 +115,7 @@ private:
   bool m_disableLockToComputer;
   bool m_defaultLockToComputerState;
   ServerConfig m_serverConfig;
+  bool m_embedded = false;
   ComputerSetupModel m_computerSetupModel;
   SettingsDialogButtonBox *m_buttonBox = nullptr;
 };
