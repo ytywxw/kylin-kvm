@@ -48,6 +48,7 @@
 #include <QScreen>
 #include <QScrollBar>
 #include <QSignalBlocker>
+#include <QStyle>
 
 #include <memory>
 
@@ -65,66 +66,27 @@ MainWindow::MainWindow()
       m_daemonIpcClient{new ipc::DaemonIpcClient(this)},
       m_logPage{new LogPage(this)},
       m_statusBar{new StatusBar(this)},
-      m_menuFile{new QMenu(this)},
-      m_menuEdit{new QMenu(this)},
-      m_menuView{new QMenu(this)},
-      m_menuHelp{new QMenu(this)},
-      m_actionAbout{new QAction(this)},
-      m_actionMinimize{new QAction(this)},
-      m_actionQuit{new QAction(this)},
-      m_actionTrayQuit{new QAction(this)},
-      m_actionRestore{new QAction(this)},
-      m_actionSettings{new QAction(this)},
       m_actionStartCore{new QAction(this)},
-      m_actionRestartCore{new QAction(this)},
       m_actionStopCore{new QAction(this)},
-      m_actionShowLog{new QAction(this)},
+      m_actionTrayQuit{new QAction(this)},
       m_networkMonitor{new NetworkMonitor(this)}
 {
   ui->setupUi(this);
 
   setWindowIcon(QIcon::fromTheme(kRevFqdnName));
 
-  // Setup Actions
-  m_actionAbout->setMenuRole(QAction::AboutRole);
-  m_actionAbout->setIcon(QIcon::fromTheme(QIcon::ThemeIcon::HelpAbout));
-
-  m_actionMinimize->setIcon(QIcon::fromTheme(QStringLiteral("window-minimize-pip")));
-  m_actionRestore->setIcon(QIcon::fromTheme(QStringLiteral("window-restore-pip")));
-
-  if (!deskflow::platform::isWindows()) {
-    m_actionQuit->setShortcut(QKeySequence::Quit);
-    m_actionTrayQuit->setShortcut(QKeySequence::Quit);
-  }
-
-  m_actionQuit->setIcon(QIcon::fromTheme("application-exit"));
-  m_actionQuit->setMenuRole(QAction::QuitRole);
-
-  m_actionTrayQuit->setIcon(QIcon::fromTheme("application-exit"));
-  m_actionTrayQuit->setMenuRole(QAction::NoRole);
-
-  m_actionSettings->setIcon(QIcon::fromTheme(QStringLiteral("configure")));
-  m_actionSettings->setMenuRole(QAction::PreferencesRole);
-  m_actionSettings->setShortcut(QKeySequence::Preferences);
-
-  m_actionStartCore->setIcon(QIcon::fromTheme(QStringLiteral("system-run")));
+  // 托盘菜单只保留「启动/停止」和「退出」，不带图标、不带快捷键
   m_actionStartCore->setMenuRole(QAction::NoRole);
-
-  m_actionRestartCore->setVisible(false);
-  m_actionRestartCore->setIcon(QIcon::fromTheme(QStringLiteral("view-refresh")));
-  m_actionRestartCore->setMenuRole(QAction::NoRole);
-
-  m_actionStopCore->setIcon(QIcon::fromTheme(QIcon::ThemeIcon::ProcessStop));
   m_actionStopCore->setMenuRole(QAction::NoRole);
+  m_actionTrayQuit->setMenuRole(QAction::NoRole);
 
   // Setup the Instance Checking
   // In case of a previous crash remove first
   QLocalServer::removeServer(m_guiSocketName);
   m_guiDupeChecker->listen(m_guiSocketName);
 
-  createMenuBar();
   setupControls();
-  setupNavigation();
+  setupUiWiring();
   updateText();
   connectSlots();
   setupTrayIcon();
@@ -198,22 +160,22 @@ void MainWindow::setupControls()
     Settings::setValue(Settings::Core::LastVersion, kVersion);
   }
 
-  ui->serverOptions->setVisible(false);
-  ui->clientOptions->setVisible(false);
-
+  // 只区分客户端/服务端两态，首次安装默认选中服务端
   const auto coreMode = Settings::value(Settings::Core::CoreMode).value<Settings::CoreMode>();
-  ui->rbModeClient->setChecked(coreMode == Settings::CoreMode::Client);
-  ui->rbModeServer->setChecked(coreMode == Settings::CoreMode::Server);
+  if (coreMode == Settings::CoreMode::Client) {
+    ui->rbModeClient->setChecked(true);
+  } else {
+    ui->rbModeServer->setChecked(true);
+  }
 
   ui->lineEditName->setValidator(new QRegularExpressionValidator(m_nameRegEx, this));
   ui->lineEditName->setVisible(false);
   ui->lineEditName->installEventFilter(this);
 
-  if (deskflow::platform::isMac()) {
-    ui->rbModeServer->setAttribute(Qt::WA_MacShowFocusRect, false);
-    ui->rbModeClient->setAttribute(Qt::WA_MacShowFocusRect, false);
-  }
-  setStatusBar(m_statusBar);
+  ui->cbHostname->setVisible(false);
+  // 指纹按钮放在顶部，状态栏里那个不再使用
+  ui->btnFingerprint->setIcon(QIcon::fromTheme(QStringLiteral("fingerprint")));
+  m_statusBar->setBtnFingerprintVisible(false);
 }
 
 //////////////////////////////////////////////////////////////////////////////
@@ -241,15 +203,8 @@ void MainWindow::connectSlots()
   );
   connect(&m_coreProcess, &CoreProcess::securityLevelChanged, m_statusBar, &StatusBar::setSecurityLevel);
 
-  connect(m_actionAbout, &QAction::triggered, this, &MainWindow::openAboutDialog);
-  connect(m_actionMinimize, &QAction::triggered, this, &MainWindow::hide);
-
-  connect(m_actionQuit, &QAction::triggered, this, &MainWindow::close);
   connect(m_actionTrayQuit, &QAction::triggered, this, &MainWindow::close);
-  connect(m_actionRestore, &QAction::triggered, this, &MainWindow::showAndActivate);
-  connect(m_actionSettings, &QAction::triggered, this, &MainWindow::openSettings);
   connect(m_actionStartCore, &QAction::triggered, this, &MainWindow::startCore);
-  connect(m_actionRestartCore, &QAction::triggered, this, &MainWindow::resetCore);
   connect(m_actionStopCore, &QAction::triggered, this, &MainWindow::stopCore);
 
   // Mac os tray will only show a menu
@@ -264,8 +219,6 @@ void MainWindow::connectSlots()
   connect(&m_coreProcess, &CoreProcess::missingKeyboardLayouts, this, &MainWindow::handleMissingKeyboardLayouts);
 
   connect(ui->btnToggleCore, &QPushButton::clicked, m_actionStartCore, &QAction::trigger, Qt::UniqueConnection);
-
-  connect(ui->btnRestartCore, &QPushButton::clicked, this, &MainWindow::resetCore);
 
   connect(ui->cbHostname->lineEdit(), &QLineEdit::returnPressed, ui->btnToggleCore, &QPushButton::click);
   connect(ui->cbHostname, &QComboBox::editTextChanged, this, &MainWindow::remoteHostChanged);
@@ -288,90 +241,76 @@ void MainWindow::connectSlots()
 
   connect(m_networkMonitor, &NetworkMonitor::ipAddressesChanged, this, &MainWindow::updateIpLabel);
 }
-void MainWindow::setupNavigation()
+void MainWindow::setupUiWiring()
 {
-  m_serverPage = new ServerConfigDialog(this, m_serverConfig);
-  m_serverPage->setEmbedded(true);
-  m_settingsPage = new SettingsDialog(this, m_serverConfig);
-  m_settingsPage->setEmbedded(true);
+  // 日志区与运行状态行直接嵌在主页面的日志卡片里
+  ui->logLayout->addWidget(m_logPage);
+  m_statusBar->setSizeGripEnabled(false);
+  ui->statusLayout->addWidget(m_statusBar);
 
-  ui->pageStack->addWidget(m_serverPage);
-  ui->pageStack->addWidget(m_settingsPage);
-  ui->pageStack->addWidget(m_logPage);
-
-  connect(m_serverPage, &ServerConfigDialog::configSaved, this, [this] {
-    if (m_coreProcess.isStarted()) {
-      m_coreProcess.restart();
-    }
-  });
-  connect(m_settingsPage, &SettingsDialog::settingsSaved, this, [this] {
-    Settings::save();
-    applyConfig();
-    if (m_coreProcess.isStarted()) {
-      m_coreProcess.restart();
-    }
-  });
-  connect(
-      m_settingsPage, &SettingsDialog::requestRemoveAllSettings, this, &MainWindow::clearSettings, Qt::UniqueConnection
-  );
-
-  struct NavItem
-  {
-    const char *icon;
-    QString text;
-  };
-  // 产品只发中文包，导航文字直接使用中文，避免依赖翻译文件
-  const NavItem items[] = {
-      {"network-transmit-receive", QStringLiteral("连接")},
-      {"video-display", QStringLiteral("屏幕布局")},
-      {"preferences-desktop-keyboard", QStringLiteral("热键与动作")},
-      {"preferences-other", QStringLiteral("高级")},
-      {"preferences-system", QStringLiteral("设置")},
-      {"text-x-generic", QStringLiteral("日志")},
-  };
-  for (const auto &item : items) {
-    auto *navItem = new QListWidgetItem(QIcon::fromTheme(QString::fromLatin1(item.icon)), item.text);
-    navItem->setSizeHint(QSize(0, 44));
-    ui->navList->addItem(navItem);
+  // 顶部：指纹 / 改名 / 启停
+  // 图标主题里没有 fingerprint 时退化为文字按钮，避免出现空框
+  if (!QIcon::hasThemeIcon(QStringLiteral("fingerprint"))) {
+    ui->btnFingerprint->setIcon(QIcon());
+    ui->btnFingerprint->setText(QStringLiteral("指纹"));
+    ui->btnFingerprint->setMinimumWidth(56);
+    ui->btnFingerprint->setMaximumWidth(QWIDGETSIZE_MAX);
   }
+  connect(ui->btnEditName, &QPushButton::clicked, this, &MainWindow::showHostNameEditor);
 
-  connect(ui->navList, &QListWidget::currentRowChanged, this, &MainWindow::onNavigationChanged);
-  connect(m_actionShowLog, &QAction::triggered, this, &MainWindow::showLogPage);
-  ui->navList->setCurrentRow(0);
+  // 两张模式卡片：整块可点，选中态由 QSS 的 selected 属性渲染
+  ui->cardServer->installEventFilter(this);
+  ui->cardClient->installEventFilter(this);
+  connect(ui->btnConfigureServer, &QPushButton::clicked, this, [this] {
+    selectMode(true);
+    openServerConfig(0);
+  });
+  connect(ui->btnConfigureClient, &QPushButton::clicked, this, [this] {
+    selectMode(false);
+    showConfigureClient();
+  });
+
+  // 底部三个入口，都是弹窗
+  connect(ui->btnHotkeys, &QPushButton::clicked, this, [this] { openServerConfig(1); });
+  connect(ui->btnAdvanced, &QPushButton::clicked, this, [this] { openServerConfig(2); });
+  connect(ui->btnSettings, &QPushButton::clicked, this, &MainWindow::openSettings);
+
+  updateModeCards();
 }
 
-void MainWindow::onNavigationChanged(int row)
+void MainWindow::selectMode(bool server)
 {
-  switch (row) {
-  case 0:
-    ui->pageStack->setCurrentWidget(ui->pageConnection);
-    break;
-  case 1:
-    ui->pageStack->setCurrentWidget(m_serverPage);
-    m_serverPage->setCurrentTab(0);
-    break;
-  case 2:
-    ui->pageStack->setCurrentWidget(m_serverPage);
-    m_serverPage->setCurrentTab(1);
-    break;
-  case 3:
-    ui->pageStack->setCurrentWidget(m_serverPage);
-    m_serverPage->setCurrentTab(2);
-    break;
-  case 4:
-    ui->pageStack->setCurrentWidget(m_settingsPage);
-    break;
-  case 5:
-    ui->pageStack->setCurrentWidget(m_logPage);
-    break;
-  default:
-    break;
-  }
+  if (server)
+    ui->rbModeServer->setChecked(true);
+  else
+    ui->rbModeClient->setChecked(true);
+  updateModeCards();
 }
 
-void MainWindow::showLogPage()
+void MainWindow::updateModeCards()
 {
-  ui->navList->setCurrentRow(5);
+  auto apply = [](QWidget *card, bool selected) {
+    if (card->property("selected").toBool() == selected)
+      return;
+    card->setProperty("selected", selected);
+    card->style()->unpolish(card);
+    card->style()->polish(card);
+  };
+  apply(ui->cardServer, ui->rbModeServer->isChecked());
+  apply(ui->cardClient, ui->rbModeClient->isChecked());
+}
+
+void MainWindow::openServerConfig(int tab)
+{
+  ServerConfigDialog dialog(this, m_serverConfig);
+  dialog.setCurrentTab(tab);
+  if (dialog.exec() != QDialog::Accepted)
+    return;
+
+  // 布局 / 热键 / 高级改完立刻生效：保存并重启 core，不需要手动刷新
+  applyConfig();
+  if (m_coreProcess.isStarted())
+    m_coreProcess.restart();
 }
 
 void MainWindow::settingsChanged(const QString &key)
@@ -406,9 +345,9 @@ void MainWindow::serverConfigSaving()
 
 void MainWindow::trayIconActivated(QSystemTrayIcon::ActivationReason reason)
 {
-  if (reason != QSystemTrayIcon::Trigger)
-    return;
-  isVisible() ? hide() : showAndActivate();
+  // 左键只负责把窗口叫出来；已经打开就置顶，不做开关式隐藏
+  if (reason == QSystemTrayIcon::Trigger)
+    showAndActivate();
 }
 
 void MainWindow::coreProcessError(CoreProcess::Error error)
@@ -454,7 +393,7 @@ void MainWindow::startCore()
   }
 
   m_actionStartCore->setVisible(false);
-  m_actionRestartCore->setVisible(true);
+  m_actionStopCore->setVisible(true);
   m_coreProcess.start();
 }
 
@@ -463,7 +402,7 @@ void MainWindow::stopCore()
   qDebug() << "stopping core process";
   m_coreProcess.stop();
   m_actionStartCore->setVisible(true);
-  m_actionRestartCore->setVisible(false);
+  m_actionStopCore->setVisible(false);
 }
 
 void MainWindow::clearSettings()
@@ -482,20 +421,16 @@ void MainWindow::clearSettings()
   m_saveOnExit = false;
   diagnostic::clearSettings(true);
 }
-void MainWindow::openAboutDialog()
-{
-  AboutDialog about(this);
-  about.exec();
-}
-
 void MainWindow::openSettings()
 {
-  ui->navList->setCurrentRow(4);
-}
+  SettingsDialog dialog(this, m_serverConfig);
+  if (dialog.exec() != QDialog::Accepted)
+    return;
 
-void MainWindow::resetCore()
-{
-  m_coreProcess.restart();
+  Settings::save();
+  applyConfig();
+  if (m_coreProcess.isStarted())
+    m_coreProcess.restart();
 }
 
 void MainWindow::showMyFingerprint()
@@ -537,16 +472,12 @@ void MainWindow::updateModeControls()
   const bool isServer = mode == Settings::CoreMode::Server;
   const bool isClient = mode == Settings::CoreMode::Client;
 
-  ui->serverOptions->setVisible(isServer);
-  ui->clientOptions->setVisible(isClient);
-  ui->lblNoMode->setVisible(!isServer && !isClient);
-  toggleCanRunCore(canRunCore());
+  // 服务端：顶部显示本机 IP；客户端：顶部换成「服务端 IP」输入框
+  ui->lblIpAddresses->setVisible(isServer);
+  ui->cbHostname->setVisible(isClient);
 
-  ui->lblIpAddresses->setVisible(
-      (isClient && !Settings::value(Settings::Core::Interface).toString().isEmpty()) || isServer
-  );
-  // 卡片式排版下，值为空时把字段名一起隐藏，避免留下「IP 地址」空行
-  ui->labelIpAddresses->setVisible(ui->lblIpAddresses->isVisible());
+  updateModeCards();
+  toggleCanRunCore(canRunCore());
 
   if (ui->lblIpAddresses->isVisible())
     updateNetworkInfo();
@@ -583,10 +514,9 @@ void MainWindow::updateModeControlLabels()
     stopIcon = QIcon::fromTheme(QStringLiteral("network-disconnect"));
   }
 
+  // 托盘菜单只要文字，图标只给主界面按钮
   m_actionStartCore->setText(startText);
-  m_actionStartCore->setIcon(startIcon);
   m_actionStopCore->setText(stopText);
-  m_actionStopCore->setIcon(stopIcon);
 
   if (isStarted) {
     ui->btnToggleCore->setText(stopText);
@@ -657,47 +587,24 @@ void MainWindow::open()
   }
 }
 
-void MainWindow::createMenuBar()
-{
-  // 启动/重启/停止在主界面与托盘菜单已有入口，这里不再重复
-  m_menuFile->addAction(m_actionQuit);
-
-  m_menuEdit->addAction(m_actionSettings);
-
-  m_menuView->addAction(m_actionShowLog);
-
-  m_menuHelp->addAction(m_actionAbout);
-
-  auto menuBar = new QMenuBar(this);
-  menuBar->addMenu(m_menuFile);
-  menuBar->addMenu(m_menuEdit);
-  menuBar->addMenu(m_menuView);
-  menuBar->addMenu(m_menuHelp);
-
-  setMenuBar(menuBar);
-}
-
 void MainWindow::setupTrayIcon()
 {
   auto trayMenu = new QMenu(this);
-  trayMenu->addActions(
-      {m_actionStartCore, m_actionRestartCore, m_actionStopCore, m_actionMinimize, m_actionRestore, m_actionTrayQuit}
-  );
-  trayMenu->insertSeparator(m_actionMinimize);
-  trayMenu->insertSeparator(m_actionTrayQuit);
+  // 只保留两项，且不要图标、不要快捷键
+  trayMenu->addAction(m_actionStartCore);
+  trayMenu->addAction(m_actionStopCore);
+  trayMenu->addAction(m_actionTrayQuit);
   m_trayIcon->setContextMenu(trayMenu);
 
+  m_trayIcon->setToolTip(kAppDisplayName);
   setTrayIcon();
   m_trayIcon->show();
 }
 
 void MainWindow::applyConfig()
 {
-  if (Settings::value(Settings::Gui::ShowVersionInTitle).toBool()) {
-    setWindowTitle(QStringLiteral("%1 - %2").arg(kAppDisplayName, kDisplayVersion));
-  } else {
-    setWindowTitle(kAppDisplayName);
-  }
+  // 显示名统一用 CMake 里的项目显示名（麒麟跨屏键鼠），标题栏与任务栏一致
+  setWindowTitle(kAppDisplayName);
 
   const auto host = Settings::value(Settings::Client::RemoteHost).toString();
   QSignalBlocker hostnameBlocker(ui->cbHostname);
@@ -948,9 +855,8 @@ void MainWindow::coreProcessStateChanged(ProcessState state)
     disconnect(ui->btnToggleCore, &QPushButton::clicked, m_actionStartCore, &QAction::trigger);
     connect(ui->btnToggleCore, &QPushButton::clicked, m_actionStopCore, &QAction::trigger, Qt::UniqueConnection);
 
-    ui->btnRestartCore->setEnabled(true);
     m_actionStartCore->setVisible(false);
-    m_actionRestartCore->setVisible(true);
+    m_actionStopCore->setVisible(true);
     m_actionStopCore->setEnabled(true);
 
     if (state == Starting) {
@@ -961,9 +867,8 @@ void MainWindow::coreProcessStateChanged(ProcessState state)
     disconnect(ui->btnToggleCore, &QPushButton::clicked, m_actionStopCore, &QAction::trigger);
     connect(ui->btnToggleCore, &QPushButton::clicked, m_actionStartCore, &QAction::trigger, Qt::UniqueConnection);
 
-    ui->btnRestartCore->setEnabled(false);
     m_actionStartCore->setVisible(true);
-    m_actionRestartCore->setVisible(false);
+    m_actionStopCore->setVisible(false);
     m_actionStopCore->setEnabled(false);
   }
   updateModeControlLabels();
@@ -1003,7 +908,8 @@ void MainWindow::coreConnectionStateChanged(ConnectionState state)
 
 void MainWindow::updateFingerprintButton()
 {
-  m_statusBar->setBtnFingerprintVisible(TlsUtility::isEnabled() && !m_fingerprint.data.isEmpty());
+  // 指纹入口在顶部；TLS 关闭或没有指纹时隐藏
+  ui->btnFingerprint->setVisible(TlsUtility::isEnabled() && !m_fingerprint.data.isEmpty());
 }
 
 void MainWindow::hide()
@@ -1013,8 +919,6 @@ void MainWindow::hide()
 #else
   QMainWindow::hide();
 #endif
-  m_actionRestore->setVisible(true);
-  m_actionMinimize->setVisible(false);
 }
 
 void MainWindow::changeEvent(QEvent *e)
@@ -1036,6 +940,18 @@ void MainWindow::changeEvent(QEvent *e)
 
 bool MainWindow::eventFilter(QObject *obj, QEvent *event)
 {
+  // 模式卡片：点整块区域即切换服务端/客户端
+  if (event->type() == QEvent::MouseButtonPress) {
+    if (obj == ui->cardServer) {
+      selectMode(true);
+      return false;
+    }
+    if (obj == ui->cardClient) {
+      selectMode(false);
+      return false;
+    }
+  }
+
   if (obj != ui->lineEditName || event->type() != QEvent::KeyPress)
     return false;
   if (const auto keyEvent = static_cast<QKeyEvent *>(event); keyEvent->key() != Qt::Key_Escape)
@@ -1050,42 +966,20 @@ bool MainWindow::eventFilter(QObject *obj, QEvent *event)
 
 void MainWindow::updateText()
 {
-  m_menuFile->setTitle(tr("&File"));
-  m_menuEdit->setTitle(tr("&Edit"));
-  m_menuView->setTitle(tr("&View"));
-  m_menuHelp->setTitle(tr("&Help"));
-
-  m_actionMinimize->setText(tr("&Minimize to tray"));
-  m_actionQuit->setText(tr("&Quit"));
-  m_actionTrayQuit->setText(tr("&Quit"));
-  //: %1 will be the replaced with the appname
-  m_actionRestore->setText(tr("&Open %1").arg(kAppDisplayName));
-  m_actionSettings->setText(tr("&Preferences"));
-  m_actionShowLog->setText(QStringLiteral("日志(&L)"));
+  // 托盘菜单：纯文字，不带图标与快捷键
   m_actionStartCore->setText(tr("&Start"));
-  m_actionRestartCore->setText(tr("Rest&art"));
   m_actionStopCore->setText(tr("S&top"));
-  //: %1 will be the replaced with the appname
-  m_actionAbout->setText(tr("About %1...").arg(kAppDisplayName));
+  m_actionTrayQuit->setText(tr("&Quit"));
 
-  //: start / restart core shortcut
-  m_actionStartCore->setShortcut(QKeySequence(tr("Ctrl+S")));
-  m_actionRestartCore->setShortcut(QKeySequence(tr("Ctrl+S")));
-
-  //: stop core shortcut
-  m_actionStopCore->setShortcut(QKeySequence(tr("Ctrl+T")));
-
-  if (deskflow::platform::isWindows()) {
-    //: Quit shortcut
-    m_actionQuit->setShortcut(QKeySequence(tr("Ctrl+Q")));
-    m_actionTrayQuit->setShortcut(QKeySequence(tr("Ctrl+Q")));
-  }
+  m_actionStartCore->setShortcut(QKeySequence());
+  m_actionStopCore->setShortcut(QKeySequence());
+  m_actionTrayQuit->setShortcut(QKeySequence());
 }
 
 void MainWindow::showConfigureServer(const QString &message)
 {
   Q_UNUSED(message);
-  ui->navList->setCurrentRow(1);
+  openServerConfig(0);
 }
 
 void MainWindow::showConfigureClient()
@@ -1122,8 +1016,6 @@ void MainWindow::showAndActivate()
   showNormal();
   raise();
   activateWindow();
-  m_actionRestore->setVisible(false);
-  m_actionMinimize->setVisible(true);
   if (!wasVisible)
     restoreWindow();
 }
@@ -1219,7 +1111,6 @@ void MainWindow::toggleCanRunCore(bool enableButtons)
 {
   const bool isStarted = m_coreProcess.isStarted();
   ui->btnToggleCore->setEnabled(enableButtons);
-  ui->btnRestartCore->setEnabled(enableButtons && isStarted);
   m_actionStartCore->setEnabled(enableButtons);
   m_actionStopCore->setEnabled(enableButtons && isStarted);
 }

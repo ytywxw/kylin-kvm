@@ -416,3 +416,37 @@ QPushButton#btnEditName:hover {
 QPushButton#btnRestartCore {
     padding: 0;
 }
+
+/* ---- 主界面：顶部本机名 ---- */
+QLabel[class="appName"] {
+    font-size: 16px;
+    font-weight: 600;
+    color: #1F2A36;
+}
+
+/* ---- 主界面：服务端 / 客户端模式卡片 ---- */
+QFrame[class="modeCard"] {
+    background-color: #FFFFFF;
+    border: 2px solid #E9EEF4;
+    border-radius: 10px;
+}
+
+QFrame[class="modeCard"]:hover {
+    border-color: #C5D1DA;
+}
+
+QFrame[class="modeCard"][selected="true"] {
+    background-color: #EDF3F9;
+    border-color: #3C6485;
+}
+
+/* 日志卡片用 QFrame，套用与 QGroupBox 卡片一致的外观 */
+QFrame[class="card"] {
+    background-color: #FFFFFF;
+    border: 1px solid #E9EEF4;
+    border-radius: 10px;
+}
+
+QFrame[class="card"] QStatusBar {
+    background: transparent;
+}

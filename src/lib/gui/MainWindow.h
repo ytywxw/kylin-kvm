@@ -79,7 +79,6 @@ private:
    * @brief updateText Update all text not in the UI
    */
   void updateText();
-  void showLogPage();
 
   void settingsChanged(const QString &key = QString());
   void serverConfigSaving();
@@ -91,11 +90,9 @@ private:
   void serverConnectionConfigureClient(const QString &clientName);
 
   void clearSettings();
-  void openAboutDialog();
   void openSettings();
   void startCore();
   void stopCore();
-  void resetCore();
 
   void showMyFingerprint();
   void updateSecurityIcon(bool visible);
@@ -106,10 +103,11 @@ private:
   void updateModeControlLabels();
   std::unique_ptr<Ui::MainWindow> ui;
 
-  void createMenuBar();
   void setupTrayIcon();
-  void setupNavigation();
-  void onNavigationChanged(int row);
+  void setupUiWiring();
+  void selectMode(bool server);
+  void updateModeCards();
+  void openServerConfig(int tab);
   void applyConfig();
   void setTrayIcon();
   void handleUnrecognisedClient(const QString &clientName);
@@ -174,27 +172,12 @@ private:
   deskflow::gui::ipc::DaemonIpcClient *m_daemonIpcClient = nullptr;
 
   LogPage *m_logPage;
-  SettingsDialog *m_settingsPage = nullptr;
-  ServerConfigDialog *m_serverPage = nullptr;
   StatusBar *m_statusBar = nullptr;
 
-  // Window Menu
-  QMenu *m_menuFile = nullptr;
-  QMenu *m_menuEdit = nullptr;
-  QMenu *m_menuView = nullptr;
-  QMenu *m_menuHelp = nullptr;
-
-  // Window Actions
-  QAction *m_actionAbout = nullptr;
-  QAction *m_actionMinimize = nullptr;
-  QAction *m_actionQuit = nullptr;
-  QAction *m_actionTrayQuit = nullptr;
-  QAction *m_actionRestore = nullptr;
-  QAction *m_actionSettings = nullptr;
+  // Actions：主界面无菜单栏，只剩托盘菜单用得到的三项
   QAction *m_actionStartCore = nullptr;
-  QAction *m_actionRestartCore = nullptr;
   QAction *m_actionStopCore = nullptr;
-  QAction *m_actionShowLog = nullptr;
+  QAction *m_actionTrayQuit = nullptr;
 
   // Network monitoring
   NetworkMonitor *m_networkMonitor = nullptr;

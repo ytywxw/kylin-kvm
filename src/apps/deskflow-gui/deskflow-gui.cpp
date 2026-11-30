@@ -112,13 +112,11 @@ int main(int argc, char *argv[])
 
   // If we can create 1 byte of SHM we are the only instance
   if (!sharedMemory.create(1)) {
-    // Ping the running instance to have it show itself
+    // 已经有一份在跑：只通知它把窗口置顶，不弹任何提示
     QLocalSocket socket;
     socket.connectToServer(shmId, QLocalSocket::ReadOnly);
-    if (!socket.waitForConnected()) {
-      // If we can't connect to the other instance tell the user its running.
-      // This should never happen but just incase we should show something
-      QMessageBox::information(nullptr, kAppName, QObject::tr("%1 is already running").arg(kAppName));
+    if (socket.waitForConnected()) {
+      socket.waitForBytesWritten();
     }
     socket.disconnectFromServer();
     return s_exitDuplicate;

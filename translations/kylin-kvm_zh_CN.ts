@@ -336,16 +336,8 @@ Do you want to connect to the server?
         <translation>配置服务器(&amp;C)</translation>
     </message>
     <message>
-        <source>You must select a mode</source>
-        <translation>您必须选择一种模式</translation>
-    </message>
-    <message>
         <source>&amp;Start</source>
         <translation>启动(&amp;S)</translation>
-    </message>
-    <message>
-        <source>Restart</source>
-        <translation>重启</translation>
     </message>
     <message>
         <source>Your current TLS key is smaller than the minimum allowed size, A new key 2048-bit key will be generated.</source>
@@ -421,65 +413,12 @@ A bound IP is now invalid, you may need to restart the server.</source>
         <translation>已绑定的 IP 已失效，可能需要重启服务器。</translation>
     </message>
     <message>
-        <source>&amp;File</source>
-        <translation>文件(&amp;F)</translation>
-    </message>
-    <message>
-        <source>&amp;Edit</source>
-        <translation>编辑(&amp;E)</translation>
-    </message>
-    <message>
-        <source>&amp;View</source>
-        <translation>视图(&amp;V)</translation>
-    </message>
-    <message>
-        <source>&amp;Help</source>
-        <translation>帮助(&amp;H)</translation>
-    </message>
-    <message>
-        <source>&amp;Minimize to tray</source>
-        <translation>最小化到托盘(&amp;M)</translation>
-    </message>
-    <message>
         <source>&amp;Quit</source>
         <translation>退出(&amp;Q)</translation>
     </message>
     <message>
-        <source>&amp;Open %1</source>
-        <extracomment>%1 will be the replaced with the appname</extracomment>
-        <translation>打开 %1(&amp;O)</translation>
-    </message>
-    <message>
-        <source>&amp;Preferences</source>
-        <translation>首选项(&amp;P)</translation>
-    </message>
-    <message>
-        <source>Rest&amp;art</source>
-        <translation>重启(&amp;A)</translation>
-    </message>
-    <message>
         <source>S&amp;top</source>
         <translation>停止(&amp;T)</translation>
-    </message>
-    <message>
-        <source>About %1...</source>
-        <extracomment>%1 will be the replaced with the appname</extracomment>
-        <translation>关于 %1...</translation>
-    </message>
-    <message>
-        <source>Ctrl+S</source>
-        <extracomment>start / restart core shortcut</extracomment>
-        <translation>Ctrl+S</translation>
-    </message>
-    <message>
-        <source>Ctrl+T</source>
-        <extracomment>stop core shortcut</extracomment>
-        <translation>Ctrl+T</translation>
-    </message>
-    <message>
-        <source>Ctrl+Q</source>
-        <extracomment>Quit shortcut</extracomment>
-        <translation>Ctrl+Q</translation>
     </message>
     <message>
         <source>The name you have chosen is invalid.
@@ -542,68 +481,48 @@ Additionally, check you are able to %1 the server config file: %2</source>
         <translation>麒麟跨屏键鼠</translation>
     </message>
     <message>
-        <source>Connection</source>
-        <translation>连接</translation>
-    </message>
-    <message>
-        <source>Choose this computer&apos;s role, then start to share the keyboard and mouse.</source>
-        <translation>选择这台电脑的角色，启动后即可共享键盘和鼠标。</translation>
-    </message>
-    <message>
-        <source>This Computer</source>
-        <translation>本机信息</translation>
-    </message>
-    <message>
-        <source>Other computers reach this one by the name and IP address below.</source>
-        <translation>其他电脑通过下面的名称和 IP 地址连接本机。</translation>
-    </message>
-    <message>
-        <source>Computer name</source>
-        <translation>设备名称</translation>
-    </message>
-    <message>
         <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Name can&apos;t have spaces or special characters.&lt;/p&gt;&lt;p&gt;Press Enter to save.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
         <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;名称不能包含空格或特殊字符。&lt;/p&gt;&lt;p&gt;按回车键保存。&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
-    </message>
-    <message>
-        <source>IP address</source>
-        <translation>IP 地址</translation>
-    </message>
-    <message>
-        <source>Role</source>
-        <translation>运行模式</translation>
-    </message>
-    <message>
-        <source>Share this computer&apos;s keyboard and mouse, or use another computer&apos;s.</source>
-        <translation>共享本机的键盘鼠标，或使用其他电脑的键盘鼠标。</translation>
-    </message>
-    <message>
-        <source>Use this computer&apos;s keyboard and mouse (server)</source>
-        <translation>使用本机的键盘和鼠标（服务端）</translation>
-    </message>
-    <message>
-        <source>Use another computer&apos;s keyboard and mouse (client)</source>
-        <translation>使用其他电脑的键盘和鼠标（客户端）</translation>
-    </message>
-    <message>
-        <source>Screen layout, hotkeys, network and security</source>
-        <translation>屏幕布局、热键、网络与安全</translation>
-    </message>
-    <message>
-        <source>Server address</source>
-        <translation>服务端地址</translation>
     </message>
     <message>
         <source>&lt;html&gt;Hostname or IP address of the server computer.&lt;br/&gt;May contain a comma separated list.&lt;/html&gt;</source>
         <translation>&lt;html&gt;服务器电脑的主机名或 IP 地址。&lt;br/&gt;可填写以逗号分隔的多个地址。&lt;/html&gt;</translation>
     </message>
     <message>
-        <source>Start and Stop</source>
-        <translation>启停控制</translation>
+        <source>Local Fingerprints</source>
+        <translation>本机指纹</translation>
     </message>
     <message>
-        <source>Changes to the layout or settings take effect after a restart.</source>
-        <translation>修改屏幕布局或设置后，需重启才会生效。</translation>
+        <source>Server</source>
+        <translation>服务端</translation>
+    </message>
+    <message>
+        <source>Use this computer&apos;s keyboard and mouse to control the others.</source>
+        <translation>用本机的键盘鼠标，去控制其他电脑。</translation>
+    </message>
+    <message>
+        <source>Client</source>
+        <translation>客户端</translation>
+    </message>
+    <message>
+        <source>Use another computer&apos;s keyboard and mouse to control this one.</source>
+        <translation>用其他电脑的键盘鼠标，来控制本机。</translation>
+    </message>
+    <message>
+        <source>Hotkeys &amp; Actions</source>
+        <translation>热键与动作</translation>
+    </message>
+    <message>
+        <source>Advanced</source>
+        <translation>高级</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>设置</translation>
+    </message>
+    <message>
+        <source>Server IP address</source>
+        <translation>服务端 IP 地址</translation>
     </message>
 </context>
 <context>
@@ -708,10 +627,6 @@ Additionally, check you are able to %1 the server config file: %2</source>
         <source>failed to read RSA key from certificate file: %1</source>
         <extracomment>%1 will be replaced by the certificate path</extracomment>
         <translation>从证书文件读取 RSA 密钥失败：%1</translation>
-    </message>
-    <message>
-        <source>%1 is already running</source>
-        <translation>%1 已经在运行中</translation>
     </message>
     <message>
         <source>Alt</source>

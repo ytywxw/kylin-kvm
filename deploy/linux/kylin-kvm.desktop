@@ -4,7 +4,8 @@
 [Desktop Entry]
 Type=Application
 Version=1.0
-Name=Kylin KVM
+Name=麒麟跨屏键鼠
+GenericName=键鼠共享
 Name[zh_CN]=麒麟跨屏键鼠
 Name[zh_HK]=麒麟跨屏鍵鼠
 Comment=Share one keyboard and mouse across computers
