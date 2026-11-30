@@ -33,13 +33,14 @@ public:
   void setEmbedded(bool embedded);
   void setCurrentTab(int index);
 
-Q_SIGNALS:
-  void configSaved();
   bool addClient(const QString &clientName);
   void message(const QString &message)
   {
     m_message = message;
   }
+
+Q_SIGNALS:
+  void configSaved();
 
 protected:
   void onComputerRemoved();

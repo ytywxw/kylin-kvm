@@ -16,7 +16,7 @@ install(FILES ${MY_DIR}/${CMAKE_PROJECT_REV_FQDN}.png DESTINATION ${CMAKE_INSTAL
 
 # Install our symbolic icon
 install(
-  FILES ${CMAKE_SOURCE_DIR}/src/apps/res/icons/deskflow-light/apps/64/${CMAKE_PROJECT_REV_FQDN}-symbolic.svg
+  FILES ${CMAKE_SOURCE_DIR}/src/apps/res/icons/kylin-kvm-light/apps/64/${CMAKE_PROJECT_REV_FQDN}-symbolic.svg
   DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/symbolic/apps/
 )
 

@@ -61,3 +61,10 @@ CMakeFiles/*
 
 # 本地验证用的解包/截图目录
 /.verify/
+
+# 沙箱内复用缓存的原生构建目录与临时工具目录
+/.native-build
+/tmp-tools
+
+# 沙箱内原生打包产物（dist/ 属主为 nobody，不可写）
+/dist-native

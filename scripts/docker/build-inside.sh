@@ -405,6 +405,20 @@ exit 0
 EOF
   chmod 755 "$ROOT/DEBIAN/postinst"
 
+  # 归一化权限：容器内以 root 构建，prefix 里的库/插件常是 600/700。
+  # 原样打进 deb 后普通用户读不到库，启动即报 cannot open shared object file。
+  say "归一化文件权限"
+  find "$ROOT" -type d -exec chmod 755 {} +
+  find "$ROOT" -type f -perm -u+x -exec chmod 755 {} +
+  find "$ROOT" -type f ! -perm -u+x -exec chmod 644 {} +
+  local unreadable
+  unreadable="$(find "$ROOT" \( -type d ! -perm -o+rx -o -type f ! -perm -o+r \) -print 2>/dev/null || true)"
+  if [ -n "$unreadable" ]; then
+    printf '%s\n' "$unreadable"
+    die "以上路径普通用户不可读，装完必然启动失败"
+  fi
+  ok "权限已归一化（目录 755 / 可执行 755 / 其余 644）"
+
   say "生成 deb"
   local deb="$DIST/kylin-kvm_${DESKFLOW_VERSION}_amd64.deb"
   dpkg-deb --root-owner-group -Zxz --build "$ROOT" "$deb" >/dev/null || die "dpkg-deb 打包失败"

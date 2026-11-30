@@ -6,14 +6,21 @@
 
 #include "gui/Theme.h"
 
-#include "base/Log.h"
-
 #include <QApplication>
+#include <QDebug>
 #include <QFile>
 #include <QFont>
 #include <QFontDatabase>
 #include <QPalette>
 #include <QStyleFactory>
+
+// gui 是 STATIC 库：.qrc 生成的注册代码若无人引用，链接器会把整个目标文件丢掉，
+// 于是运行期找不到 :/theme/kylin.qss。必须在全局作用域显式初始化一次。
+// 注意 Q_INIT_RESOURCE 只能在全局作用域调用（宏里声明的 extern 函数不能落在命名空间内）。
+void kylinKvmInitThemeResource()
+{
+  Q_INIT_RESOURCE(theme);
+}
 
 namespace deskflow::gui {
 
@@ -70,11 +77,14 @@ void Theme::apply(QApplication *app)
     }
   }
 
+  ::kylinKvmInitThemeResource();
+
   QFile qss(QStringLiteral(":/theme/kylin.qss"));
   if (qss.open(QIODevice::ReadOnly | QIODevice::Text)) {
     app->setStyleSheet(QString::fromUtf8(qss.readAll()));
   } else {
-    LOG_WARN("主题样式表未找到，使用默认外观");
+    // Theme 在 main 里执行得很早，此时 Log 单例尚未初始化，不能用 LOG_* 宏
+    qWarning("主题样式表未找到，使用默认外观");
   }
 }
 
