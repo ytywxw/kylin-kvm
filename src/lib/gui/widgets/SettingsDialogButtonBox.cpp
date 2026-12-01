@@ -71,13 +71,13 @@ void SettingsDialogButtonBox::changeEvent(QEvent *e)
 
 void SettingsDialogButtonBox::updateText()
 {
-  m_lblText->setText(tr("Settings are read only"));
-  m_lblText->setToolTip(tr("%1 is not writable").arg(Settings::settingsFile()));
+  m_lblText->setText(tr("设置为只读"));
+  m_lblText->setToolTip(tr("%1 不可写").arg(Settings::settingsFile()));
 
-  m_buttonBox->button(QDialogButtonBox::Save)->setToolTip(tr("Close and save changes"));
-  m_buttonBox->button(QDialogButtonBox::Cancel)->setToolTip(tr("Close and forget changes"));
-  m_buttonBox->button(QDialogButtonBox::Reset)->setToolTip(tr("Reset to stored values"));
-  m_buttonBox->button(QDialogButtonBox::RestoreDefaults)->setToolTip(tr("Reset to default values"));
+  m_buttonBox->button(QDialogButtonBox::Save)->setToolTip(tr("关闭并保存更改"));
+  m_buttonBox->button(QDialogButtonBox::Cancel)->setToolTip(tr("关闭并放弃更改"));
+  m_buttonBox->button(QDialogButtonBox::Reset)->setToolTip(tr("恢复为已保存的值"));
+  m_buttonBox->button(QDialogButtonBox::RestoreDefaults)->setToolTip(tr("恢复为默认值"));
 }
 
 void SettingsDialogButtonBox::settingsWritableChanged(bool writable)

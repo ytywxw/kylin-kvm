@@ -7,11 +7,9 @@
  */
 
 #include "SettingsDialog.h"
-#include "common/LogLevel.h"
 #include "common/PlatformInfo.h"
 #include "ui_SettingsDialog.h"
 
-#include "common/I18N.h"
 #include "common/Settings.h"
 #include "gui/TlsUtility.h"
 #include "gui/core/NetworkMonitor.h"
@@ -21,6 +19,7 @@
 #include <QDir>
 #include <QFileDialog>
 #include <QMessageBox>
+#include <QTabBar>
 
 using namespace deskflow::gui;
 
@@ -30,26 +29,16 @@ SettingsDialog::SettingsDialog(QWidget *parent, const ServerConfig &serverConfig
       m_serverConfig(serverConfig),
       m_buttonBox{new SettingsDialogButtonBox(this)}
 {
-
   ui->setupUi(this);
   layout()->addWidget(m_buttonBox);
+
+  // 常规页已删除，只剩网络与安全；页签条常藏
+  ui->tabWidget->tabBar()->hide();
   ui->tabWidget->setCurrentIndex(0);
-
-  // these are enabled by the control next to them
-  ui->lineCommandEnter->setEnabled(false);
-  ui->lineCommandExit->setEnabled(false);
-
-  updateText();
-
-  ui->btnClearAllSettings->setIcon(QIcon::fromTheme(QStringLiteral("edit-clear-all")));
 
   ui->comboTlsKeyLength->setItemIcon(0, QIcon::fromTheme(QStringLiteral("security-medium")));
   ui->comboTlsKeyLength->setItemIcon(1, QIcon::fromTheme(QIcon::ThemeIcon::SecurityHigh));
   ui->lblTlsCertInfo->setFixedSize(28, 28);
-
-  // force the first tab, since qt creator sets the active tab as the last one
-  // the developer was looking at, and it's easy to accidentally save that.
-  ui->tabWidget->setCurrentIndex(0);
 
   // Populate the list of IP addresses
   const auto validAddresses = NetworkMonitor::validAddresses();
@@ -66,12 +55,10 @@ SettingsDialog::SettingsDialog(QWidget *parent, const ServerConfig &serverConfig
   }
 
   loadFromConfig();
-  logLevelChanged();
 
   adjustSize();
   QApplication::processEvents();
   setFixedHeight(height());
-  setWindowFlags((windowFlags() | Qt::CustomizeWindowHint) & ~Qt::WindowMinMaxButtonsHint);
 
   setButtonBoxEnabledButtons();
   initConnections();
@@ -80,10 +67,6 @@ SettingsDialog::SettingsDialog(QWidget *parent, const ServerConfig &serverConfig
 void SettingsDialog::changeEvent(QEvent *e)
 {
   QDialog::changeEvent(e);
-  if (e->type() == QEvent::LanguageChange) {
-    ui->retranslateUi(this);
-    updateText();
-  }
 }
 
 void SettingsDialog::initConnections() const
@@ -93,38 +76,24 @@ void SettingsDialog::initConnections() const
   connect(m_buttonBox, &SettingsDialogButtonBox::reset, this, &SettingsDialog::loadFromConfig);
   connect(m_buttonBox, &SettingsDialogButtonBox::restoreDefault, this, &SettingsDialog::resetToDefault);
 
-  connect(ui->cbRunEnterCommand, &QCheckBox::toggled, ui->lineCommandEnter, &QLineEdit::setEnabled);
-  connect(ui->cbRunExitCommand, &QCheckBox::toggled, ui->lineCommandExit, &QLineEdit::setEnabled);
-
   connect(ui->groupSecurity, &QGroupBox::toggled, this, &SettingsDialog::updateTlsControlsEnabled);
-  connect(ui->btnClearAllSettings, &QPushButton::clicked, this, &SettingsDialog::resetAllSettings);
   connect(ui->btnTlsRegenCert, &QPushButton::clicked, this, &SettingsDialog::regenCertificates);
   connect(ui->comboTlsKeyLength, &QComboBox::currentIndexChanged, this, &SettingsDialog::updateRequestedKeySize);
   connect(ui->btnTlsCertPath, &QPushButton::clicked, this, &SettingsDialog::browseCertificatePath);
-  connect(ui->comboLogLevel, &QComboBox::currentIndexChanged, this, &SettingsDialog::logLevelChanged);
-  // Connect modifiable controls
+
   connect(ui->sbPort, &QSpinBox::valueChanged, this, &SettingsDialog::setButtonBoxEnabledButtons);
-  connect(ui->comboLogLevel, &QComboBox::currentIndexChanged, this, &SettingsDialog::setButtonBoxEnabledButtons);
   connect(ui->comboInterface, &QComboBox::currentIndexChanged, this, &SettingsDialog::setButtonBoxEnabledButtons);
   connect(ui->comboTlsKeyLength, &QComboBox::currentIndexChanged, this, &SettingsDialog::setButtonBoxEnabledButtons);
-  connect(ui->rbAutoHide, &QRadioButton::toggled, this, &SettingsDialog::setButtonBoxEnabledButtons);
-  connect(ui->cbPreventSleep, &QCheckBox::toggled, this, &SettingsDialog::setButtonBoxEnabledButtons);
-  connect(ui->rbCloseToTray, &QRadioButton::toggled, this, &SettingsDialog::setButtonBoxEnabledButtons);
   connect(ui->cbRequireClientCert, &QCheckBox::toggled, this, &SettingsDialog::setButtonBoxEnabledButtons);
-  connect(ui->groupLogToFile, &QGroupBox::toggled, this, &SettingsDialog::setButtonBoxEnabledButtons);
   connect(ui->groupSecurity, &QGroupBox::toggled, this, &SettingsDialog::setButtonBoxEnabledButtons);
   connect(ui->lineTlsCertPath, &QLineEdit::textChanged, this, &SettingsDialog::setButtonBoxEnabledButtons);
-  connect(ui->cbRunEnterCommand, &QCheckBox::toggled, this, &SettingsDialog::setButtonBoxEnabledButtons);
-  connect(ui->cbRunExitCommand, &QCheckBox::toggled, this, &SettingsDialog::setButtonBoxEnabledButtons);
-  connect(ui->lineCommandEnter, &QLineEdit::textChanged, this, &SettingsDialog::setButtonBoxEnabledButtons);
-  connect(ui->lineCommandExit, &QLineEdit::textChanged, this, &SettingsDialog::setButtonBoxEnabledButtons);
   connect(Settings::instance(), &Settings::settingsWritableChanged, this, &SettingsDialog::updateControls);
 }
 
 void SettingsDialog::regenCertificates()
 {
   if (TlsUtility::generateCertificate()) {
-    QMessageBox::information(this, tr("TLS Certificate Regenerated"), tr("TLS certificate regenerated successfully."));
+    QMessageBox::information(this, tr("TLS 证书已重新生成"), tr("TLS 证书重新生成成功。"));
     const auto certificate = Settings::value(Settings::Security::Certificate).toString();
     updateKeyLengthOnFile(certificate);
   }
@@ -133,7 +102,7 @@ void SettingsDialog::regenCertificates()
 void SettingsDialog::browseCertificatePath()
 {
   QString fileName = QFileDialog::getSaveFileName(
-      this, tr("Select a TLS certificate to use..."), ui->lineTlsCertPath->text(), "Cert (*.pem)", nullptr,
+      this, tr("选择要使用的 TLS 证书..."), ui->lineTlsCertPath->text(), "Cert (*.pem)", nullptr,
       QFileDialog::DontConfirmOverwrite
   );
 
@@ -144,36 +113,6 @@ void SettingsDialog::browseCertificatePath()
       updateKeyLengthOnFile(fileName);
     } else {
       qDebug("no tls certificate file at: %s", qUtf8Printable(fileName));
-    }
-  }
-}
-void SettingsDialog::resetAllSettings()
-{
-  auto result = QMessageBox::question(
-      this, tr("%1 Clear Settings").arg(kAppName),
-      tr("<p>Are you sure you want to clear all settings and restart %1?</p> <p>This action cannot be undone.</p>")
-          .arg(kAppName)
-  );
-  if (result == QMessageBox::Yes)
-    Q_EMIT requestRemoveAllSettings();
-}
-
-void SettingsDialog::updateText()
-{
-  const auto logLevels = LogLevel::logLevelNames().count();
-  const QStringList toolTips = {tr("Required messages"),        tr("Non-fatal errors"), tr("General warnings"),
-                                tr("General events [Default]"), tr("Debug entries"),    tr("Verbose debug output")};
-  if (ui->comboLogLevel->count() == 0) {
-    const auto logLevelOptions = LogLevel::logLevelOptions();
-    for (int i = 0; i < logLevels; i++) {
-      ui->comboLogLevel->addItem(LogLevel::toString(i));
-      ui->comboLogLevel->setItemData(i, logLevelOptions.at(i), Qt::UserRole);
-      ui->comboLogLevel->setItemData(i, toolTips.at(i), Qt::ToolTipRole);
-    }
-  } else {
-    for (int i = 0; i < logLevels; i++) {
-      ui->comboLogLevel->setItemData(i, LogLevel::toString(i), Qt::DisplayRole);
-      ui->comboLogLevel->setItemData(i, toolTips.at(i), Qt::ToolTipRole);
     }
   }
 }
@@ -188,21 +127,10 @@ void SettingsDialog::saveSettings()
 {
   Settings::setValue(Settings::Core::Port, ui->sbPort->value());
   Settings::setValue(Settings::Core::Interface, ui->comboInterface->currentData());
-  Settings::setValue(Settings::Log::Level, ui->comboLogLevel->currentData());
-  Settings::setValue(Settings::Log::ToFile, ui->groupLogToFile->isChecked());
-  // 日志路径固定为默认位置，不再允许手填
-  Settings::setValue(Settings::Log::File, Settings::defaultValue(Settings::Log::File).toString());
-  Settings::setValue(Settings::Gui::Autohide, ui->rbAutoHide->isChecked());
-  Settings::setValue(Settings::Core::PreventSleep, ui->cbPreventSleep->isChecked());
   Settings::setValue(Settings::Security::Certificate, ui->lineTlsCertPath->text());
   Settings::setValue(Settings::Security::KeySize, ui->comboTlsKeyLength->currentText().toInt());
   Settings::setValue(Settings::Security::TlsEnabled, ui->groupSecurity->isChecked());
-  Settings::setValue(Settings::Gui::CloseToTray, ui->rbCloseToTray->isChecked());
   Settings::setValue(Settings::Security::CheckPeers, ui->cbRequireClientCert->isChecked());
-  Settings::setValue(Settings::Core::EnableEnterCommand, ui->cbRunEnterCommand->isChecked());
-  Settings::setValue(Settings::Core::EnableExitCommand, ui->cbRunExitCommand->isChecked());
-  Settings::setValue(Settings::Core::ComputerEnterCommand, ui->lineCommandEnter->text());
-  Settings::setValue(Settings::Core::ComputerExitCommand, ui->lineCommandExit->text());
 
   if (m_embedded) {
     Q_EMIT settingsSaved();
@@ -226,27 +154,6 @@ void SettingsDialog::setEmbedded(bool embedded)
 void SettingsDialog::loadFromConfig()
 {
   ui->sbPort->setValue(Settings::value(Settings::Core::Port).toInt());
-  ui->comboLogLevel->setCurrentIndex(
-      ui->comboLogLevel->findData(Settings::logLevelText(), Qt::UserRole, Qt::MatchFixedString)
-  );
-  ui->groupLogToFile->setChecked(Settings::value(Settings::Log::ToFile).toBool());
-  ui->cbPreventSleep->setChecked(Settings::value(Settings::Core::PreventSleep).toBool());
-  ui->cbRunEnterCommand->setChecked(Settings::value(Settings::Core::EnableEnterCommand).toBool());
-  ui->cbRunExitCommand->setChecked(Settings::value(Settings::Core::EnableExitCommand).toBool());
-  ui->lineCommandEnter->setText(Settings::value(Settings::Core::ComputerEnterCommand).toString());
-  ui->lineCommandExit->setText(Settings::value(Settings::Core::ComputerExitCommand).toString());
-
-  const auto autoHide = Settings::value(Settings::Gui::Autohide).toBool();
-  ui->rbAutoHide->setChecked(autoHide);
-  ui->rbShowOnStart->setChecked(!autoHide);
-
-  const auto closeToTray = Settings::value(Settings::Gui::CloseToTray).toBool();
-  ui->rbCloseToTray->setChecked(closeToTray);
-  ui->rbExitOnClose->setChecked(!closeToTray);
-
-  ui->lblDebugWarning->setVisible(
-      Settings::value(Settings::Log::Level).toInt() > static_cast<int>(LogLevel::Level::Info)
-  );
 
   ui->comboInterface->setCurrentText(Settings::value(Settings::Core::Interface).toString());
   if (ui->comboInterface->currentIndex() <= 0) {
@@ -255,8 +162,6 @@ void SettingsDialog::loadFromConfig()
   } else {
     m_interfaceSetOnLoad = true;
   }
-
-  qDebug() << "load from config done";
 
   updateControls();
 }
@@ -313,7 +218,7 @@ void SettingsDialog::updateKeyLengthOnFile(const QString &path)
     labelIcon = QPixmap(QIcon::fromTheme(QIcon::ThemeIcon::SecurityHigh).pixmap(24, 24));
 
   ui->lblTlsCertInfo->setPixmap(labelIcon);
-  ui->lblTlsCertInfo->setToolTip(QStringLiteral("Key length: %1 bits").arg(QString::number(length)));
+  ui->lblTlsCertInfo->setToolTip(QStringLiteral("密钥长度：%1 位").arg(QString::number(length)));
 }
 
 void SettingsDialog::updateControls()
@@ -322,21 +227,8 @@ void SettingsDialog::updateControls()
 
   ui->sbPort->setEnabled(writable);
   ui->comboInterface->setEnabled(writable);
-  ui->comboLogLevel->setEnabled(writable);
-  ui->groupLogToFile->setEnabled(writable);
-  ui->rbAutoHide->setEnabled(writable);
-  ui->rbShowOnStart->setEnabled(writable);
-  ui->btnClearAllSettings->setEnabled(writable);
-  ui->cbPreventSleep->setEnabled(writable);
   ui->lineTlsCertPath->setEnabled(writable);
   ui->comboTlsKeyLength->setEnabled(writable);
-  ui->rbCloseToTray->setEnabled(writable);
-  ui->rbExitOnClose->setEnabled(writable);
-  ui->cbRunEnterCommand->setEnabled(writable);
-  ui->cbRunExitCommand->setEnabled(writable);
-  ui->lineCommandEnter->setEnabled(writable && ui->cbRunEnterCommand->isChecked());
-  ui->lineCommandExit->setEnabled(writable && ui->cbRunExitCommand->isChecked());
-
 
   updateTlsControls();
 }
@@ -348,30 +240,15 @@ void SettingsDialog::updateRequestedKeySize() const
   Settings::setValue(Settings::Security::KeySize, ui->comboTlsKeyLength->currentText());
 }
 
-void SettingsDialog::logLevelChanged()
-{
-  ui->lblDebugWarning->setVisible(ui->comboLogLevel->currentIndex() > static_cast<int>(LogLevel::Level::Info));
-}
-
 bool SettingsDialog::isModified() const
 {
   const bool ignoreInterface = !m_interfaceSetOnLoad && (ui->comboInterface->currentIndex() == 0);
 
-  bool modified =
-      (ui->sbPort->value() != Settings::value(Settings::Core::Port).toInt()) ||
-      (ui->comboLogLevel->currentData() != Settings::logLevelText()) ||
-      (ui->groupLogToFile->isChecked() != Settings::value(Settings::Log::ToFile).toBool()) ||
-      (ui->rbAutoHide->isChecked() != Settings::value(Settings::Gui::Autohide).toBool()) ||
-      (ui->cbPreventSleep->isChecked() != Settings::value(Settings::Core::PreventSleep).toBool()) ||
-      (ui->rbCloseToTray->isChecked() != Settings::value(Settings::Gui::CloseToTray).toBool()) ||
-      (ui->lineTlsCertPath->text() != Settings::value(Settings::Security::Certificate).toString()) ||
-      (ui->comboTlsKeyLength->currentText() != Settings::value(Settings::Security::KeySize).toString()) ||
-      (ui->groupSecurity->isChecked() != Settings::value(Settings::Security::TlsEnabled).toBool()) ||
-      (ui->cbRequireClientCert->isChecked() != Settings::value(Settings::Security::CheckPeers).toBool()) ||
-      (ui->cbRunEnterCommand->isChecked() != Settings::value(Settings::Core::EnableEnterCommand).toBool()) ||
-      (ui->cbRunExitCommand->isChecked() != Settings::value(Settings::Core::EnableExitCommand).toBool()) ||
-      (ui->lineCommandEnter->text() != Settings::value(Settings::Core::ComputerEnterCommand).toString()) ||
-      (ui->lineCommandExit->text() != Settings::value(Settings::Core::ComputerExitCommand).toString());
+  bool modified = (ui->sbPort->value() != Settings::value(Settings::Core::Port).toInt()) ||
+                  (ui->lineTlsCertPath->text() != Settings::value(Settings::Security::Certificate).toString()) ||
+                  (ui->comboTlsKeyLength->currentText() != Settings::value(Settings::Security::KeySize).toString()) ||
+                  (ui->groupSecurity->isChecked() != Settings::value(Settings::Security::TlsEnabled).toBool()) ||
+                  (ui->cbRequireClientCert->isChecked() != Settings::value(Settings::Security::CheckPeers).toBool());
 
   if (!ignoreInterface)
     modified = modified || ui->comboInterface->currentText() != Settings::value(Settings::Core::Interface).toString();
@@ -380,52 +257,19 @@ bool SettingsDialog::isModified() const
 
 bool SettingsDialog::isDefault() const
 {
-  const auto logLevelIndex =
-      static_cast<int>(LogLevel::fromOption(Settings::defaultValue(Settings::Log::Level).toString()));
-
   return (
       (ui->sbPort->value() == Settings::defaultValue(Settings::Core::Port).toInt()) &&
-      (ui->comboLogLevel->currentIndex() == logLevelIndex) &&
-      (ui->groupLogToFile->isChecked() == Settings::defaultValue(Settings::Log::ToFile).toBool()) &&
-      (ui->rbAutoHide->isChecked() == Settings::defaultValue(Settings::Gui::Autohide).toBool()) &&
-      (ui->cbPreventSleep->isChecked() == Settings::defaultValue(Settings::Core::PreventSleep).toBool()) &&
-      (ui->rbCloseToTray->isChecked() == Settings::defaultValue(Settings::Gui::CloseToTray).toBool()) &&
       (ui->comboInterface->currentIndex() == 0) &&
       (ui->lineTlsCertPath->text() == Settings::defaultValue(Settings::Security::Certificate).toString()) &&
       (ui->comboTlsKeyLength->currentText() == Settings::defaultValue(Settings::Security::KeySize).toString()) &&
       (ui->groupSecurity->isChecked() == Settings::defaultValue(Settings::Security::TlsEnabled).toBool()) &&
-      (ui->cbRequireClientCert->isChecked() == Settings::defaultValue(Settings::Security::CheckPeers).toBool()) &&
-      (ui->lineCommandEnter->text() == Settings::defaultValue(Settings::Core::ComputerEnterCommand).toString()) &&
-      (ui->lineCommandExit->text() == Settings::defaultValue(Settings::Core::ComputerExitCommand).toString()) &&
-      (ui->cbRunEnterCommand->isChecked() == Settings::defaultValue(Settings::Core::EnableEnterCommand).toBool()) &&
-      (ui->cbRunExitCommand->isChecked() == Settings::defaultValue(Settings::Core::EnableExitCommand).toBool())
+      (ui->cbRequireClientCert->isChecked() == Settings::defaultValue(Settings::Security::CheckPeers).toBool())
   );
 }
 
 void SettingsDialog::resetToDefault()
 {
   ui->sbPort->setValue(Settings::defaultValue(Settings::Core::Port).toInt());
-  ui->comboLogLevel->setCurrentIndex(
-      static_cast<int>(LogLevel::fromOption(Settings::defaultValue(Settings::Log::Level).toString()))
-  );
-  ui->groupLogToFile->setChecked(Settings::defaultValue(Settings::Log::ToFile).toBool());
-  ui->cbPreventSleep->setChecked(Settings::defaultValue(Settings::Core::PreventSleep).toBool());
-  ui->cbRunEnterCommand->setChecked(Settings::defaultValue(Settings::Core::EnableEnterCommand).toBool());
-  ui->cbRunExitCommand->setChecked(Settings::defaultValue(Settings::Core::EnableExitCommand).toBool());
-  ui->lineCommandEnter->setText(Settings::defaultValue(Settings::Core::ComputerEnterCommand).toString());
-  ui->lineCommandExit->setText(Settings::defaultValue(Settings::Core::ComputerExitCommand).toString());
-
-  const auto autoHide = Settings::defaultValue(Settings::Gui::Autohide).toBool();
-  ui->rbCloseToTray->setChecked(autoHide);
-  ui->rbExitOnClose->setChecked(!autoHide);
-
-  const auto closeToTray = Settings::defaultValue(Settings::Gui::CloseToTray).toBool();
-  ui->rbCloseToTray->setChecked(closeToTray);
-  ui->rbExitOnClose->setChecked(!closeToTray);
-
-
-  ui->lblDebugWarning->setVisible(false);
-
   ui->comboInterface->setCurrentIndex(0);
 
   qDebug() << "reset to default values";

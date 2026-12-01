@@ -55,7 +55,7 @@ void FingerprintPreview::toggleMode(bool hashMode)
 
 QLayout *FingerprintPreview::emptyLayout()
 {
-  auto *label = new QLabel(tr("Invalid hash format"));
+  auto *label = new QLabel(tr("无效的哈希格式"));
   auto *layout = new QHBoxLayout();
   layout->addWidget(label);
   return layout;

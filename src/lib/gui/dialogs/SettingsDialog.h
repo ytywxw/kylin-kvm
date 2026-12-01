@@ -17,20 +17,19 @@ namespace Ui {
 class SettingsDialog;
 }
 
+/// @brief 设置：只剩「网络与安全」一页（常规页已整体下线）。
 class SettingsDialog : public QDialog
 {
   Q_OBJECT
 
 public:
-  void extracted();
   SettingsDialog(QWidget *parent, const ServerConfig &serverConfig);
   ~SettingsDialog() override;
 
-  /// @brief 以“页面”方式嵌入主窗口：按钮语义改为保存/重载，不再关闭窗口。
+  /// @brief 以“页面”方式嵌入：按钮语义改为保存/重载，不再关闭窗口。
   void setEmbedded(bool embedded);
 
 Q_SIGNALS:
-  void requestRemoveAllSettings();
   void settingsSaved();
 
 protected:
@@ -45,8 +44,6 @@ private:
   bool isClientMode() const;
   void updateTlsControls();
   void updateTlsControlsEnabled();
-  void resetAllSettings();
-  void updateText();
 
   /// @brief Load all settings.
   void loadFromConfig();
@@ -60,9 +57,6 @@ private:
   /// @brief updates the setting vaule for key size.
   void updateRequestedKeySize() const;
 
-  /// @brief update if the log level warning is shown
-  void logLevelChanged();
-
   /**
    * @brief isModified
    * @return true when any client settings in the gui do not match the stored settings values.
@@ -75,15 +69,9 @@ private:
    */
   bool isDefault() const;
 
-  /**
-   * @brief Set the gui values to the defalut values for all client settings
-   */
+  /// @brief Set the gui values to the defalut values for all client settings
   void resetToDefault();
 
-  /**
-   * @brief setButtonBoxEnabledButtons
-   * Enable / Disable the button box buttons based on the state of the gui
-   */
   void setButtonBoxEnabledButtons() const;
 
   bool m_embedded = false;

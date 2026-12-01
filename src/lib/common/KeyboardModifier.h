@@ -82,7 +82,7 @@ static KeyboardModifier keyboardModifierFromString(const QString &modifier)
       modifier.localeAwareCompare(QObject::tr("AltGr")) == 0)
     return AltGr;
   if (modifier.compare(kModifierNameNone, Qt::CaseInsensitive) == 0 ||
-      modifier.localeAwareCompare(QObject::tr("None")) == 0)
+      modifier.localeAwareCompare(QObject::tr("无")) == 0)
     return None;
   return DefaultMod;
 }

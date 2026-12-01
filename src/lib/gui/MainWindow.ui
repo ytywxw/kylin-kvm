@@ -11,7 +11,7 @@
    </rect>
   </property>
   <property name="windowTitle">
-   <string>Kylin KVM</string>
+   <string>麒麟跨屏键鼠</string>
   </property>
   <widget class="QWidget" name="centralwidget">
    <layout class="QVBoxLayout" name="rootLayout">
@@ -64,18 +64,18 @@
          </property>
          <property name="minimumSize">
           <size>
-           <width>34</width>
-           <height>34</height>
+           <width>46</width>
+           <height>46</height>
           </size>
          </property>
          <property name="maximumSize">
           <size>
-           <width>34</width>
-           <height>34</height>
+           <width>46</width>
+           <height>46</height>
           </size>
          </property>
          <property name="toolTip">
-          <string>Local Fingerprints</string>
+          <string>本机指纹</string>
          </property>
          <property name="icon">
           <iconset theme="fingerprint"/>
@@ -158,7 +158,7 @@
           </size>
          </property>
          <property name="text">
-          <string>&amp;Start</string>
+          <string>启动(&amp;S)</string>
          </property>
          <property name="default">
           <bool>true</bool>
@@ -234,7 +234,7 @@
              <string notr="true">cardTitle</string>
             </property>
             <property name="text">
-             <string>Server</string>
+             <string>服务端</string>
             </property>
            </widget>
           </item>
@@ -244,7 +244,7 @@
              <string notr="true">cardSub</string>
             </property>
             <property name="text">
-             <string>Use this computer's keyboard and mouse to control the others.</string>
+             <string>用本机的键盘鼠标，去控制其他电脑。</string>
             </property>
             <property name="wordWrap">
              <bool>true</bool>
@@ -281,7 +281,7 @@
                </size>
               </property>
               <property name="text">
-               <string>&amp;Configure Server</string>
+               <string>配置服务端</string>
               </property>
              </widget>
             </item>
@@ -303,7 +303,7 @@
           <item>
            <widget class="QRadioButton" name="rbModeServer">
             <property name="text">
-             <string>Server</string>
+             <string>服务端</string>
             </property>
             <property name="visible">
              <bool>false</bool>
@@ -355,7 +355,7 @@
              <string notr="true">cardTitle</string>
             </property>
             <property name="text">
-             <string>Client</string>
+             <string>客户端</string>
             </property>
            </widget>
           </item>
@@ -365,7 +365,7 @@
              <string notr="true">cardSub</string>
             </property>
             <property name="text">
-             <string>Use another computer's keyboard and mouse to control this one.</string>
+             <string>用其他电脑的键盘鼠标，来控制本机。</string>
             </property>
             <property name="wordWrap">
              <bool>true</bool>
@@ -400,10 +400,10 @@
              </size>
             </property>
             <property name="toolTip">
-             <string>&lt;html&gt;Hostname or IP address of the server computer.&lt;br/&gt;May contain a comma separated list.&lt;/html&gt;</string>
+             <string>&lt;html&gt;服务器电脑的主机名或 IP 地址。&lt;br/&gt;可填写以逗号分隔的多个地址。&lt;/html&gt;</string>
             </property>
             <property name="placeholderText">
-             <string>Server IP address</string>
+             <string>输入服务端 IP</string>
             </property>
             <property name="editable">
              <bool>true</bool>
@@ -416,7 +416,7 @@
           <item>
            <widget class="QRadioButton" name="rbModeClient">
             <property name="text">
-             <string>Client</string>
+             <string>客户端</string>
             </property>
             <property name="visible">
              <bool>false</bool>
@@ -453,6 +453,69 @@
        <property name="bottomMargin">
         <number>0</number>
        </property>
+       <item>
+        <widget class="QWidget" name="logToolbar" native="true">
+         <property name="sizePolicy">
+          <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+           <horstretch>0</horstretch>
+           <verstretch>0</verstretch>
+          </sizepolicy>
+         </property>
+         <layout class="QHBoxLayout" name="logToolbarLayout">
+          <property name="spacing">
+           <number>8</number>
+          </property>
+          <property name="leftMargin">
+           <number>14</number>
+          </property>
+          <property name="topMargin">
+           <number>10</number>
+          </property>
+          <property name="rightMargin">
+           <number>12</number>
+          </property>
+          <property name="bottomMargin">
+           <number>0</number>
+          </property>
+          <item>
+           <widget class="QLabel" name="lblLogTitle">
+            <property name="class" stdset="0">
+             <string notr="true">cardTitle</string>
+            </property>
+            <property name="text">
+             <string>日志</string>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <spacer name="logToolbarSpacer">
+            <property name="orientation">
+             <enum>Qt::Orientation::Horizontal</enum>
+            </property>
+            <property name="sizeHint" stdset="0">
+             <size>
+              <width>40</width>
+              <height>20</height>
+             </size>
+            </property>
+           </spacer>
+          </item>
+          <item>
+           <widget class="QComboBox" name="comboLogLevel">
+            <property name="minimumSize">
+             <size>
+              <width>110</width>
+              <height>0</height>
+             </size>
+            </property>
+            <property name="toolTip">
+             <string>日志级别</string>
+            </property>
+           </widget>
+          </item>
+         </layout>
+        </widget>
+       </item>
        <item>
         <widget class="QWidget" name="logHost" native="true">
          <property name="sizePolicy">
@@ -559,7 +622,7 @@
           </size>
          </property>
          <property name="text">
-          <string>Settings</string>
+          <string>设置</string>
          </property>
         </widget>
        </item>

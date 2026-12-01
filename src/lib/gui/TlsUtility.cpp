@@ -27,32 +27,32 @@ bool isCertValid(const QString &certPath)
   const auto certs = QSslCertificate::fromPath(certPath);
   if (certs.isEmpty()) {
     //: %1 will be replaced by the certificate path
-    qDebug() << QObject::tr("failed to read key from certificate file: %1").arg(certPath);
+    qDebug() << QObject::tr("从证书文件读取密钥失败：%1").arg(certPath);
     return false;
   }
 
   const auto cert = certs.first();
   if (cert.isNull()) {
     //: %1 will be replaced by the certificate path
-    qDebug() << QObject::tr("failed to parse certificate file: %1").arg(certPath);
+    qDebug() << QObject::tr("解析证书文件失败：%1").arg(certPath);
     return false;
   }
 
   const auto key = cert.publicKey();
   if (key.isNull()) {
     //: %1 will be replaced by the certificate path
-    qDebug() << QObject::tr("failed to read key from certificate file: %1").arg(certPath);
+    qDebug() << QObject::tr("从证书文件读取密钥失败：%1").arg(certPath);
     return false;
   }
 
   if (key.length() != Settings::value(Settings::Security::KeySize).toInt()) {
-    qDebug() << QObject::tr("key detected is the incorrect size");
+    qDebug() << QObject::tr("检测到的密钥长度不正确");
     return false;
   }
 
   if (key.algorithm() != QSsl::Rsa) {
     //: %1 will be replaced by the certificate path
-    qDebug() << QObject::tr("failed to read RSA key from certificate file: %1").arg(certPath);
+    qDebug() << QObject::tr("从证书文件读取 RSA 密钥失败：%1").arg(certPath);
     return false;
   }
 
@@ -64,14 +64,14 @@ int getCertKeyLength(const QString &certPath)
   QFile file(certPath);
   if (!file.open(QFile::ReadOnly)) {
     //: %1 will be replaced by the certificate path
-    qDebug() << QObject::tr("failed to read key from certificate file: %1").arg(certPath);
+    qDebug() << QObject::tr("从证书文件读取密钥失败：%1").arg(certPath);
     return -1;
   }
 
   const auto key = QSslKey(&file, QSsl::Rsa);
   if (key.isNull()) {
     //: %1 will be replaced by the certificate path
-    qDebug() << QObject::tr("failed to parse certificate file: %1").arg(certPath);
+    qDebug() << QObject::tr("解析证书文件失败：%1").arg(certPath);
     return -1;
   }
   return key.length();
@@ -84,14 +84,14 @@ QByteArray certFingerprint(const QString &certPath)
   const auto certs = QSslCertificate::fromPath(certPath);
   if (certs.isEmpty()) {
     //: %1 will be replaced by the certificate path
-    qDebug() << QObject::tr("failed to read key from certificate file: %1").arg(certPath);
+    qDebug() << QObject::tr("从证书文件读取密钥失败：%1").arg(certPath);
     return fingerprint;
   }
 
   const auto cert = certs.first();
   if (cert.isNull()) {
     //: %1 will be replaced by the certificate path
-    qWarning() << QObject::tr("failed to parse certificate file: %1").arg(certPath);
+    qWarning() << QObject::tr("解析证书文件失败：%1").arg(certPath);
     return fingerprint;
   }
 

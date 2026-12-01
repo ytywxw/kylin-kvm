@@ -238,8 +238,7 @@ endif()
 
 add_subdirectory(docs)
 
-# build translations before source, I18N unit tests fail if they are missing
-add_subdirectory(translations)
+# 只发中文包：不再生成/安装 .qm 翻译文件，界面文案直接写在源码与 .ui 里
 
 add_subdirectory(src)
 

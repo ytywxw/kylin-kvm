@@ -11,7 +11,7 @@
    </rect>
   </property>
   <property name="windowTitle">
-   <string>Computer settings</string>
+   <string>屏幕设置</string>
   </property>
   <layout class="QVBoxLayout" name="_2">
    <item>
@@ -23,7 +23,7 @@
       </sizepolicy>
      </property>
      <property name="title">
-      <string>Computer Info</string>
+      <string>屏幕信息</string>
      </property>
      <layout class="QVBoxLayout" name="_3">
       <item>
@@ -37,7 +37,7 @@
            </sizepolicy>
           </property>
           <property name="text">
-           <string>Name</string>
+           <string>名称</string>
           </property>
           <property name="buddy">
            <cstring>lineNameEdit</cstring>
@@ -95,7 +95,7 @@
        <item>
         <widget class="QGroupBox" name="groupFixes">
          <property name="title">
-          <string>Fixes</string>
+          <string>修复</string>
          </property>
          <layout class="QVBoxLayout" name="verticalLayout_3">
           <item>
@@ -107,7 +107,7 @@
              </sizepolicy>
             </property>
             <property name="text">
-             <string>XTest for Xinerama</string>
+             <string>Xinerama 的 XTest</string>
             </property>
             <property name="checked">
              <bool>false</bool>
@@ -117,10 +117,10 @@
           <item>
            <widget class="QCheckBox" name="chkWeakX11Focus">
             <property name="toolTip">
-             <string>X11 computers Only, When enabled the client will not give focus to its focused window as soon as the client is switched to. This can help prevent unwanted focus stealing with some X11 setups.</string>
+             <string>仅 X11 屏幕可用。启用后，切换到该客户端时不会立即把焦点交给它的焦点窗口，可避免部分 X11 环境下出现意外抢焦点。</string>
             </property>
             <property name="text">
-             <string>Weaken X11 Focus</string>
+             <string>减弱 X11 焦点</string>
             </property>
            </widget>
           </item>

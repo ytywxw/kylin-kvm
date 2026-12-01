@@ -18,6 +18,7 @@
 #include "dialogs/ScreenLayoutDialog.h"
 #include "dialogs/SettingsDialog.h"
 
+#include "common/LogLevel.h"
 #include "common/PlatformInfo.h"
 #include "common/Settings.h"
 #include "common/UrlConstants.h"
@@ -101,7 +102,7 @@ MainWindow::MainWindow()
     if (Settings::value(Settings::Security::KeySize).toInt() < 2048) {
       QMessageBox::information(
           this, kAppDisplayName,
-          tr("Your current TLS key is smaller than the minimum allowed size, A new key 2048-bit key will be generated.")
+          tr("您当前的 TLS 密钥长度小于允许的最小值，将生成一个新的 2048 位密钥。")
       );
       Settings::setValue(Settings::Security::KeySize, 2048);
     }
@@ -275,6 +276,27 @@ void MainWindow::setupUiWiring()
 
   connect(ui->btnSettings, &QPushButton::clicked, this, &MainWindow::openSettings);
 
+  // 日志级别直接放在日志区
+  static const QStringList levelNames = {
+      QStringLiteral("致命"), QStringLiteral("错误"), QStringLiteral("警告"),
+      QStringLiteral("信息"), QStringLiteral("调试"), QStringLiteral("详细"),
+  };
+  // 注意：MainWindow 里有同名嵌套枚举，这里要写全局限定
+  const auto levelOptions = ::LogLevel::logLevelOptions();
+  for (int i = 0; i < levelOptions.size() && i < levelNames.size(); ++i) {
+    ui->comboLogLevel->addItem(levelNames.at(i), levelOptions.at(i));
+  }
+  ui->comboLogLevel->setCurrentIndex(
+      ui->comboLogLevel->findData(Settings::logLevelText(), Qt::UserRole, Qt::MatchFixedString)
+  );
+  connect(ui->comboLogLevel, &QComboBox::currentIndexChanged, this, [this](int index) {
+    if (index < 0)
+      return;
+    Settings::setValue(Settings::Log::Level, ui->comboLogLevel->itemData(index));
+    Settings::save();
+    m_coreProcess.applyLogLevel();
+  });
+
   updateModeCards();
 }
 
@@ -318,7 +340,7 @@ void MainWindow::settingsChanged(const QString &key)
       (key == Settings::Security::TlsEnabled) || (key == Settings::Security::CheckPeers)) {
     if (TlsUtility::isEnabled()) {
       if (!TlsUtility::isCertValid()) {
-        qWarning() << tr("invalid certificate, generating a new one");
+        qWarning() << tr("证书无效，正在生成新证书");
         TlsUtility::generateCertificate();
       }
       m_fingerprint = {QCryptographicHash::Sha256, TlsUtility::certFingerprint()};
@@ -345,18 +367,16 @@ void MainWindow::coreProcessError(CoreProcess::Error error)
 {
   if (error == CoreProcess::Error::AddressMissing) {
     QMessageBox::warning(
-        this, tr("Address missing"), tr("Please enter the hostname or IP address of the other computer.")
+        this, tr("缺少地址"), tr("请输入另一台计算机的主机名或 IP 地址。")
     );
   } else if (error == CoreProcess::Error::StartFailed) {
     show();
-    auto message = tr("The Core executable could not be started.\n"
-                      "Please check if you have sufficient permissions to run %1.")
-                       .arg(kCoreBinName);
+    auto message = tr("无法启动核心程序，请检查是否有权限运行 %1。").arg(kCoreBinName);
 
     if (Settings::value(Settings::Core::CoreMode) == Settings::CoreMode::Server) {
       const auto mode =
-          Settings::value(Settings::Server::ExternalConfigFile).toBool() ? tr("read") : tr("read and write");
-      message.append(tr("\nAdditionally, check you are able to %1 the server config file: %2")
+          Settings::value(Settings::Server::ExternalConfigFile).toBool() ? tr("只读") : tr("读写");
+      message.append(tr("另外，请检查您是否能够 %1 服务器配置文件：%2")
                          .arg(mode, Settings::serverConfigFile()));
     }
     QMessageBox::warning(this, kAppDisplayName, message);
@@ -396,22 +416,6 @@ void MainWindow::stopCore()
   m_actionStopCore->setVisible(false);
 }
 
-void MainWindow::clearSettings()
-{
-  qDebug() << "clearing settings";
-
-  m_networkMonitor->stopMonitoring();
-
-  disconnect(&m_coreProcess, nullptr, this, nullptr);
-  disconnect(m_guiDupeChecker, nullptr, this, nullptr);
-  disconnect(m_trayIcon, nullptr, this, nullptr);
-
-  m_coreProcess.stop();
-  m_coreProcess.clearSettings();
-
-  m_saveOnExit = false;
-  diagnostic::clearSettings(true);
-}
 void MainWindow::openSettings()
 {
   SettingsDialog dialog(this, m_serverConfig);
@@ -474,7 +478,7 @@ void MainWindow::updateModeControls()
 
   // 运行中只锁「切换」，卡片本身保持可读（不置灰，避免看着像全禁用）
   const bool locked = m_coreProcess.isStarted();
-  const auto lockHint = locked ? tr("Stop first to switch role") : QString();
+  const auto lockHint = locked ? tr("先停止或断开才能切换角色") : QString();
   ui->cardServer->setToolTip(lockHint);
   ui->cardClient->setToolTip(lockHint);
 
@@ -502,13 +506,13 @@ void MainWindow::updateModeControlLabels()
   QIcon stopIcon;
 
   if (isServer) {
-    startText = tr("Start");
-    stopText = tr("Stop");
+    startText = tr("启动");
+    stopText = tr("停止");
     startIcon = QIcon::fromTheme(QStringLiteral("system-run"));
     stopIcon = QIcon::fromTheme(QIcon::ThemeIcon::ProcessStop);
   } else {
-    startText = tr("Connect");
-    stopText = tr("Disconnect");
+    startText = tr("连接");
+    stopText = tr("断开");
     startIcon = QIcon::fromTheme(QStringLiteral("network-connect"));
     stopIcon = QIcon::fromTheme(QStringLiteral("network-disconnect"));
   }
@@ -545,13 +549,8 @@ void MainWindow::updateNetworkInfo()
 
 void MainWindow::open()
 {
-  if (!Settings::value(Settings::Gui::Autohide).toBool())
-    showAndActivate();
-  else if (deskflow::platform::isMac())
-    // macOS to call hide after this function ends
-    QTimer::singleShot(1, this, &MainWindow::hide);
-  else
-    hide();
+  // 启动固定显示主窗口
+  showAndActivate();
 
   // if a critical error was shown just before the main window (i.e. on app
   // load), it will be hidden behind the main window. therefore we need to raise
@@ -690,7 +689,7 @@ void MainWindow::handleConnectionRefused(deskflow::core::ConnectionRefusal reaso
 
   const auto address = Settings::value(Settings::Client::RemoteHost).toString();
   QMessageBox::warning(
-      this, tr("%1 Connection Error").arg(kAppDisplayName),
+      this, tr("%1 连接错误").arg(kAppDisplayName),
       tr("<p>Failed to connect to the server '%1'.</p>"
          "<p>A Client with your name is already connected to the server.</p>"
          "Please ensure that you're using a unique name and that only a "
@@ -708,14 +707,14 @@ void MainWindow::handleMissingKeyboardLayouts(const QString &layouts)
 
   QMessageBox msgBox(this);
   msgBox.setIcon(QMessageBox::Warning);
-  msgBox.setWindowTitle(tr("Missing Keyboard Layouts"));
+  msgBox.setWindowTitle(tr("缺少键盘布局"));
   msgBox.setText(tr("<p>Keyboard layout support requires matching layouts on all computers. "
                     "The following layouts from the other computer are not installed on this computer:</p>"
                     "<p><b>%1</b></p>"
                     "<p>Please install them to enable support for these layouts.</p>")
                      .arg(layouts));
 
-  auto *checkBox = new QCheckBox(tr("Don't show this again"), &msgBox);
+  auto *checkBox = new QCheckBox(tr("不再显示"), &msgBox);
   msgBox.setCheckBox(checkBox);
   msgBox.exec();
 
@@ -771,14 +770,7 @@ void MainWindow::handlePeerFingerprint(const QString &fingerprint)
 
 bool MainWindow::maybeHideToTray()
 {
-  if (!Settings::value(Settings::Gui::CloseToTray).toBool()) {
-    return false;
-  }
-
-  if (Settings::value(Settings::Gui::CloseReminder).toBool()) {
-    messages::showCloseReminder(this);
-    Settings::setValue(Settings::Gui::CloseReminder, false);
-  }
+  // 关闭窗口固定转入后台
   Settings::setValue(Settings::Gui::WindowGeometry, geometry());
   qDebug() << "hiding to tray";
   hide();
@@ -792,10 +784,8 @@ void MainWindow::closeEvent(QCloseEvent *event)
     return;
   }
 
-  if (m_saveOnExit) {
-    Settings::setValue(Settings::Gui::WindowGeometry, geometry());
-    Settings::setValue(Settings::Gui::AutoStartCore, m_coreProcess.isStarted());
-  }
+  Settings::setValue(Settings::Gui::WindowGeometry, geometry());
+  Settings::setValue(Settings::Gui::AutoStartCore, m_coreProcess.isStarted());
   qDebug() << "quitting application";
 
   // any connected dock view acitons will be triggered
@@ -922,6 +912,7 @@ bool MainWindow::eventFilter(QObject *obj, QEvent *event)
     }
     if (obj == ui->cardClient) {
       selectMode(false);
+      ui->cbHostname->lineEdit()->setFocus();
       return false;
     }
   }
@@ -932,8 +923,8 @@ bool MainWindow::eventFilter(QObject *obj, QEvent *event)
 void MainWindow::updateText()
 {
   // 托盘菜单：纯文字，不带图标与快捷键
-  m_actionStartCore->setText(tr("&Start"));
-  m_actionStopCore->setText(tr("S&top"));
+  m_actionStartCore->setText(tr("启动(&S)"));
+  m_actionStopCore->setText(tr("停止(&T)"));
   m_actionTrayQuit->setText(QStringLiteral("退出"));
 
   m_actionStartCore->setShortcut(QKeySequence());
@@ -1044,12 +1035,12 @@ void MainWindow::updateIpLabel(const QStringList &addresses)
 
   if (!fixedIP && addresses.isEmpty() && !serverStarted || (serverStarted && m_serverStartSuggestedIP.isEmpty())) {
     ui->lblIpAddresses->setText(QStringLiteral("本机 IP：未检测到"));
-    ui->lblIpAddresses->setToolTip(tr("Unable to detect an IP address. Check your network connection is active."));
+    ui->lblIpAddresses->setToolTip(tr("无法检测到 IP 地址。请检查您的网络连接是否正常。"));
     return;
   }
 
   QString labelText = QStringLiteral("本机 IP：");
-  QString toolTipText = tr("<p>If connecting via the hostname fails, try %1</p>");
+  QString toolTipText = tr("<p>如果通过主机名连接失败，请尝试 %1</p>");
 
   const bool filterIpList = (serverStarted || fixedIP);
   const QRegularExpression ipListFilter(filterIpList ? QStringLiteral("(%1)").arg(m_serverStartIPs.join("|")) : "");
@@ -1065,13 +1056,13 @@ void MainWindow::updateIpLabel(const QStringList &addresses)
     labelText.append(m_currentIpAddress);
   } else {
     labelText.append(colorText.arg(palette().linkVisited().color().name(), m_serverStartSuggestedIP));
-    toolTipText.append(tr("\nA bound IP is now invalid, you may need to restart the server."));
+    toolTipText.append(tr("已绑定的 IP 已失效，可能需要重启服务器。"));
   }
 
   if (ipList.count() < 2 || fixedIP) {
-    toolTipText = toolTipText.arg(tr("the suggested IP."));
+    toolTipText = toolTipText.arg(tr("建议的 IP 地址。"));
   } else {
-    toolTipText = toolTipText.arg(tr("one of the following IPs:<br/>%1").arg(ipList.join("<br/>")));
+    toolTipText = toolTipText.arg(tr("以下 IP 地址之一：<br/>%1").arg(ipList.join("<br/>")));
   }
 
   ui->lblIpAddresses->setText(labelText);

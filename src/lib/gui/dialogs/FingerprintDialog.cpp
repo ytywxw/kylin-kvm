@@ -39,10 +39,10 @@ FingerprintDialog::FingerprintDialog(
   setLayout(layout);
 
   if (localMode) {
-    setWindowTitle(tr("Local Fingerprints"));
+    setWindowTitle(tr("本机指纹"));
     setWindowIcon(QIcon::fromTheme("fingerprint"));
 
-    m_lblHeader->setText(tr("Local computer's fingerprint"));
+    m_lblHeader->setText(tr("本地计算机的指纹"));
 
     m_buttonBox->addButton(QDialogButtonBox::Ok);
     connect(m_buttonBox->button(QDialogButtonBox::Ok), &QPushButton::clicked, this, &QDialog::accept);
@@ -53,17 +53,16 @@ FingerprintDialog::FingerprintDialog(
     m_lblFooter->setAlignment(Qt::AlignHCenter);
 
     auto body =
-        tr("Compare the fingerprints in this dialog to those on the %1.\n"
-           "Only connect if they match!");
+        tr("请把这里的指纹和 %1 上的指纹逐一比对，一致才可连接。");
 
     if (isServer) {
-      setWindowTitle(tr("New client connecting"));
-      m_lblHeader->setText(body.arg(tr("client")));
-      m_lblFooter->setText(tr("\nTrust client and allow connection?\n"));
+      setWindowTitle(tr("新客户端正在连接"));
+      m_lblHeader->setText(body.arg(tr("客户端")));
+      m_lblFooter->setText(tr("\n信任此客户端并允许连接吗？"));
     } else {
-      setWindowTitle(tr("Connecting to a new server"));
-      m_lblHeader->setText(body.arg(tr("server")));
-      m_lblFooter->setText(tr("\nDo you want to connect to the server?\n"));
+      setWindowTitle(tr("正在连接到新服务器"));
+      m_lblHeader->setText(body.arg(tr("服务器")));
+      m_lblFooter->setText(tr("\n您想连接到此服务器吗？"));
     }
 
     m_buttonBox->addButton(QDialogButtonBox::Yes);
@@ -97,8 +96,8 @@ QLayout *FingerprintDialog::makeCompareLayout(
     const Fingerprint &localFingerprint, bool isServer, const Fingerprint &remoteFingerprint
 )
 {
-  const auto serverText = tr("Server Fingerprint");
-  const auto clientText = tr("Client Fingerprint");
+  const auto serverText = tr("服务器指纹");
+  const auto clientText = tr("客户端指纹");
 
   m_localPreview = new FingerprintPreview(this, localFingerprint, isServer ? serverText : clientText, false);
   m_remotePreview = new FingerprintPreview(this, remoteFingerprint, isServer ? clientText : serverText, false);
@@ -125,8 +124,8 @@ void FingerprintDialog::togglePreviewMode(bool hashMode)
 
 void FingerprintDialog::updateModeButton(bool hashMode) const
 {
-  const auto text = hashMode ? tr("Show image") : tr("Show hash");
-  const auto toolTip = hashMode ? tr("Display the fingerprint as an image") : tr("Display the fingerprint as a hash");
+  const auto text = hashMode ? tr("显示图像") : tr("显示哈希值");
+  const auto toolTip = hashMode ? tr("以图像形式显示指纹") : tr("以哈希值形式显示指纹");
   m_buttonBox->button(QDialogButtonBox::Help)->setText(text);
   m_buttonBox->button(QDialogButtonBox::Help)->setToolTip(toolTip);
 }

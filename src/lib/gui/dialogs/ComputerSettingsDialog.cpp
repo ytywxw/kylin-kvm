@@ -48,9 +48,8 @@ void ComputerSettingsDialog::accept()
 {
   if (ui->lineNameEdit->text().isEmpty()) {
     QMessageBox::warning(
-        this, tr("Computer name is empty"),
-        tr("The computer name cannot be empty. "
-           "Please either fill in a name or cancel the dialog.")
+        this, tr("屏幕名称不能为空"),
+        tr("屏幕名称不能为空，请填写名称或取消对话框。")
     );
     return;
   }

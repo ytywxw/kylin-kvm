@@ -88,7 +88,6 @@ private:
 
   void trayIconActivated(QSystemTrayIcon::ActivationReason reason);
 
-  void clearSettings();
   void openSettings();
   void startCore();
   void stopCore();
@@ -155,7 +154,6 @@ private:
   QButtonGroup *m_modeGroup = nullptr;
 
   bool m_secureSocket = false;
-  bool m_saveOnExit = true;
   bool m_clientErrorVisible = false;
   ServerConfig m_serverConfig;
   deskflow::gui::CoreProcess m_coreProcess;

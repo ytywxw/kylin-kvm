@@ -37,7 +37,7 @@ void raiseCriticalDialog()
 
 void showErrorDialog(const QString &message, const QString &fileLine, QtMsgType type)
 {
-  auto errorType = QtFatalMsg ? QObject::tr("fatal error") : QObject::tr("error");
+  auto errorType = QtFatalMsg ? QObject::tr("致命错误") : QObject::tr("错误");
   auto title = QStringLiteral("%1 %2").arg(kAppDisplayName, errorType);
   auto text = QObject::tr(
                   R"(<p>Please <a href="%1">report a bug</a>)"
@@ -46,14 +46,14 @@ void showErrorDialog(const QString &message, const QString &fileLine, QtMsgType 
                   .arg(kUrlHelp, kVersion, message, fileLine);
 
   if (type == QtFatalMsg) {
-    text.prepend(QObject::tr("<p>Sorry, a fatal error has occurred and the application must now exit.</p>\n"));
+    text.prepend(QObject::tr("<p>抱歉，发生了致命错误，应用程序现在必须退出。</p>"));
     // create a blocking message box for fatal errors, as we want to wait
     // until the dialog is dismissed before aborting the app.
     QMessageBox::critical(nullptr, title, text, QMessageBox::Abort);
     return;
   }
 
-  text.prepend(QObject::tr("<p>Sorry, a critical error has occurred.</p>\n"));
+  text.prepend(QObject::tr("<p>抱歉，发生了严重错误。</p>"));
   if (!Errors::s_ignoredErrors.contains(message)) {
     // prevent message boxes piling up by deleting the last one if it exists.
     // if none exists yet, then nothing will happen.
@@ -135,7 +135,7 @@ bool showNewClientPrompt(QWidget *parent, const QString &clientName)
     // When peer auth is enabled you will be prompted to allow the connection before seeing this dialog.
     // This is why we do not show a dialog with an option to ignore the new client
     QMessageBox::information(
-        parent, QObject::tr("%1 - New Client").arg(kAppDisplayName),
+        parent, QObject::tr("%1 - 新客户端").arg(kAppDisplayName),
         QObject::tr(
             "A new client called '%1' has been accepted. You'll need to add it to your server's computer layout."
         )
@@ -144,9 +144,9 @@ bool showNewClientPrompt(QWidget *parent, const QString &clientName)
     return true;
   }
   QMessageBox message(parent);
-  message.addButton(QObject::tr("Ignore"), QMessageBox::RejectRole);
-  message.addButton(QObject::tr("Add client"), QMessageBox::AcceptRole);
-  message.setText(QObject::tr("A new client called '%1' wants to connect").arg(clientName));
+  message.addButton(QObject::tr("忽略"), QMessageBox::RejectRole);
+  message.addButton(QObject::tr("添加客户端"), QMessageBox::AcceptRole);
+  message.setText(QObject::tr("名为“%1”的新客户端请求连接").arg(clientName));
   message.exec();
   return message.buttonRole(message.clickedButton()) == QMessageBox::AcceptRole;
 }
@@ -155,11 +155,11 @@ bool showDaemonOffline(QWidget *parent)
 {
   QMessageBox message(parent);
   message.setIcon(QMessageBox::Warning);
-  message.setWindowTitle(QObject::tr("Background service offline"));
+  message.setWindowTitle(QObject::tr("后台服务离线"));
 
-  message.addButton(QObject::tr("Retry"), QMessageBox::AcceptRole);
-  const auto ignore = message.addButton(QObject::tr("Ignore"), QMessageBox::RejectRole);
-  const auto disable = message.addButton(QObject::tr("Disable"), QMessageBox::NoRole);
+  message.addButton(QObject::tr("重试"), QMessageBox::AcceptRole);
+  const auto ignore = message.addButton(QObject::tr("忽略"), QMessageBox::RejectRole);
+  const auto disable = message.addButton(QObject::tr("禁用"), QMessageBox::NoRole);
 
   message.setText(
       QObject::tr(

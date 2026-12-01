@@ -6,10 +6,7 @@
 
 #pragma once
 
-#include <QMap>
 #include <QObject>
-
-class QTranslator;
 /**
  * @brief The I18N singleton class handles detection and loading of translation files
  */
@@ -74,12 +71,4 @@ private:
   I18N *operator=(I18N &other) = delete;
   I18N(const I18N &other) = delete;
   ~I18N() override = default;
-  void detectLanguages();
-
-  QMap<QString, QStringList> m_translations;
-  QMap<QString, QString> m_nameMap;
-  QList<QTranslator *> m_currentTranslations;
-  QString m_currentLang = QStringLiteral("en");
-  QString m_appTrPath;
-  QString m_qtTrPath;
 };

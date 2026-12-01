@@ -38,7 +38,7 @@ StatusBar::StatusBar(QWidget *parent)
   insertPermanentWidget(0, m_btnFingerprint);
   connect(m_btnFingerprint, &QPushButton::clicked, this, &StatusBar::requestShowMyFingerprints);
 
-  m_lblStatus->setText(statusText(tr("Not running")));
+  m_lblStatus->setText(statusText(tr("未运行")));
   insertPermanentWidget(1, m_lblStatus, 1);
 
   m_retryTimer->setInterval(1000);
@@ -67,22 +67,22 @@ void StatusBar::setStatus(ConnectionState connectionState, ProcessState processS
     using enum ProcessState;
     case Starting:
       m_connectionInterval = -1;
-      setText(tr("Starting..."), QStringLiteral("warn"));
+      setText(tr("正在启动…"), QStringLiteral("warn"));
       break;
 
     case RetryPending:
       m_connectionInterval = -1;
-      setText(tr("Waiting to retry..."), QStringLiteral("warn"));
+      setText(tr("等待重连…"), QStringLiteral("warn"));
       break;
 
     case Stopping:
       m_connectionInterval = -1;
-      setText(tr("Stopping..."), QStringLiteral("warn"));
+      setText(tr("正在停止…"), QStringLiteral("warn"));
       break;
 
     case Stopped:
       m_connectionInterval = -1;
-      setText(tr("Not running"), QStringLiteral("idle"));
+      setText(tr("未运行"), QStringLiteral("idle"));
       break;
 
     case Started: {
@@ -91,7 +91,7 @@ void StatusBar::setStatus(ConnectionState connectionState, ProcessState processS
 
         case Listening:
           if (isServer) {
-            setText(tr("Waiting for clients"), QStringLiteral("running"));
+            setText(tr("等待客户端接入"), QStringLiteral("running"));
           }
           break;
 
@@ -104,10 +104,10 @@ void StatusBar::setStatus(ConnectionState connectionState, ProcessState processS
         case Connected:
           m_connectionInterval = -1;
           if (isServer) {
-            setText(tr("Connected"), QStringLiteral("running"));
+            setText(tr("已连接"), QStringLiteral("running"));
           } else {
             setText(
-                tr("Connected to %1").arg(Settings::value(Settings::Client::RemoteHost).toString()),
+                tr("已连接到 %1").arg(Settings::value(Settings::Client::RemoteHost).toString()),
                 QStringLiteral("running")
             );
           }
@@ -115,7 +115,7 @@ void StatusBar::setStatus(ConnectionState connectionState, ProcessState processS
 
         case Disconnected:
           m_connectionInterval = -1;
-          setText(tr("Disconnected"), QStringLiteral("error"));
+          setText(tr("连接已断开"), QStringLiteral("error"));
           break;
       }
       break;
@@ -129,13 +129,13 @@ void StatusBar::setServerClients(const QStringList &clients)
   static const auto newLine = QStringLiteral("\n");
 
   if (clients.isEmpty()) {
-    setText(tr("Waiting for clients"), QStringLiteral("running"));
+    setText(tr("等待客户端接入"), QStringLiteral("running"));
     m_lblStatus->setToolTip(QString());
     return;
   }
 
-  setText(tr("Connected: %1").arg(clients.join(comma)), QStringLiteral("running"));
-  m_lblStatus->setToolTip(clients.size() > 1 ? tr("Clients:\n%1").arg(clients.join(newLine)) : QString());
+  setText(tr("已连接：%1").arg(clients.join(comma)), QStringLiteral("running"));
+  m_lblStatus->setToolTip(clients.size() > 1 ? tr("客户端：\n%1").arg(clients.join(newLine)) : QString());
 }
 
 void StatusBar::setText(const QString &text, const QString &state)
@@ -183,16 +183,16 @@ void StatusBar::changeEvent(QEvent *e)
 
 void StatusBar::updateText()
 {
-  m_btnFingerprint->setToolTip(tr("View local fingerprint"));
+  m_btnFingerprint->setToolTip(tr("查看本地指纹"));
 }
 
 void StatusBar::updateTimerLabel()
 {
   if (m_connectionInterval < 2 || !Settings::value(Settings::Client::DynamicConnectionRetry).toBool()) {
-    setText(tr("Connecting..."), QStringLiteral("warn"));
+    setText(tr("正在连接…"), QStringLiteral("warn"));
     return;
   }
 
-  setText(tr("Retrying in %1s").arg(m_connectionInterval), QStringLiteral("warn"));
+  setText(tr("%1 秒后重试").arg(m_connectionInterval), QStringLiteral("warn"));
   m_connectionInterval--;
 }
