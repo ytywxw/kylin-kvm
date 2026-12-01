@@ -19,11 +19,9 @@ class QTextStream;
 class QSettings;
 class QString;
 class QFile;
-class ServerConfigDialog;
 
 class ServerConfig : public ComputerConfig
 {
-  friend class ServerConfigDialog;
   friend class ScreenLayoutDialog;
   friend QTextStream &operator<<(QTextStream &outStream, const ServerConfig &config);
 

@@ -15,14 +15,12 @@
 #include "gui/config/ComputerList.h"
 
 class ComputerSetupView;
-class ServerConfigDialog;
 
 class ComputerSetupModel : public QAbstractTableModel
 {
   Q_OBJECT
 
   friend class ComputerSetupView;
-  friend class ServerConfigDialog;
   friend class ScreenLayoutDialog;
 
 public:

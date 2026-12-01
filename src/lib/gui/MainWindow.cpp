@@ -16,7 +16,6 @@
 #include "dialogs/AboutDialog.h"
 #include "dialogs/FingerprintDialog.h"
 #include "dialogs/ScreenLayoutDialog.h"
-#include "dialogs/ServerConfigDialog.h"
 #include "dialogs/SettingsDialog.h"
 
 #include "common/PlatformInfo.h"
@@ -50,6 +49,7 @@
 #include <QScreen>
 #include <QScrollBar>
 #include <QSignalBlocker>
+#include <QGraphicsDropShadowEffect>
 #include <QStyle>
 
 #include <memory>
@@ -236,6 +236,15 @@ void MainWindow::connectSlots()
 void MainWindow::setupUiWiring()
 {
   // 日志区与运行状态行直接嵌在主页面的日志卡片里
+  // 纯白底上靠阴影分层
+  for (auto *card : {ui->cardServer, ui->cardClient, ui->logCard}) {
+    auto *shadow = new QGraphicsDropShadowEffect(card);
+    shadow->setBlurRadius(18);
+    shadow->setOffset(0, 2);
+    shadow->setColor(QColor(17, 24, 39, 20));
+    card->setGraphicsEffect(shadow);
+  }
+
   ui->logLayout->addWidget(m_logPage);
   m_statusBar->setSizeGripEnabled(false);
   ui->statusLayout->addWidget(m_statusBar);
@@ -264,9 +273,6 @@ void MainWindow::setupUiWiring()
     openScreenLayout();
   });
 
-  // 底部三个入口，都是弹窗
-  connect(ui->btnHotkeys, &QPushButton::clicked, this, [this] { openServerConfig(0); });
-  connect(ui->btnAdvanced, &QPushButton::clicked, this, [this] { openServerConfig(1); });
   connect(ui->btnSettings, &QPushButton::clicked, this, &MainWindow::openSettings);
 
   updateModeCards();
@@ -296,19 +302,6 @@ void MainWindow::updateModeCards()
   };
   apply(ui->cardServer, ui->rbModeServer->isChecked());
   apply(ui->cardClient, ui->rbModeClient->isChecked());
-}
-
-void MainWindow::openServerConfig(int tab)
-{
-  ServerConfigDialog dialog(this, m_serverConfig);
-  dialog.setCurrentTab(tab);
-  if (dialog.exec() != QDialog::Accepted)
-    return;
-
-  // 布局 / 热键 / 高级改完立刻生效：保存并重启 core，不需要手动刷新
-  applyConfig();
-  if (m_coreProcess.isStarted())
-    m_coreProcess.restart();
 }
 
 void MainWindow::settingsChanged(const QString &key)
@@ -470,17 +463,20 @@ void MainWindow::updateModeControls()
   const bool isServer = mode == Settings::CoreMode::Server;
   const bool isClient = mode == Settings::CoreMode::Client;
 
-  // 顶部始终显示本机信息；服务端地址输入框在客户端卡片里
+  // 顶部始终显示本机信息；服务端地址输入框常显，但只在客户端且未运行时可编辑
   ui->lblIpAddresses->setVisible(true);
-  ui->cbHostname->setVisible(isClient);
+  ui->cbHostname->setVisible(true);
+  ui->cbHostname->setEnabled(isClient && !m_coreProcess.isStarted());
+  ui->btnConfigureServer->setVisible(true);
 
   updateModeCards();
   toggleCanRunCore(canRunCore());
 
-  // 启动/连接中锁定角色切换
+  // 运行中只锁「切换」，卡片本身保持可读（不置灰，避免看着像全禁用）
   const bool locked = m_coreProcess.isStarted();
-  ui->cardServer->setEnabled(!locked);
-  ui->cardClient->setEnabled(!locked);
+  const auto lockHint = locked ? tr("Stop first to switch role") : QString();
+  ui->cardServer->setToolTip(lockHint);
+  ui->cardClient->setToolTip(lockHint);
 
   if (ui->lblIpAddresses->isVisible())
     updateNetworkInfo();
@@ -938,7 +934,7 @@ void MainWindow::updateText()
   // 托盘菜单：纯文字，不带图标与快捷键
   m_actionStartCore->setText(tr("&Start"));
   m_actionStopCore->setText(tr("S&top"));
-  m_actionTrayQuit->setText(tr("&Quit"));
+  m_actionTrayQuit->setText(QStringLiteral("退出"));
 
   m_actionStartCore->setShortcut(QKeySequence());
   m_actionStopCore->setShortcut(QKeySequence());
@@ -1047,12 +1043,12 @@ void MainWindow::updateIpLabel(const QStringList &addresses)
   const bool fixedIP = !Settings::value(Settings::Core::Interface).toString().isEmpty();
 
   if (!fixedIP && addresses.isEmpty() && !serverStarted || (serverStarted && m_serverStartSuggestedIP.isEmpty())) {
-    ui->lblIpAddresses->setText(tr("Local IP: ") + tr("not detected"));
+    ui->lblIpAddresses->setText(QStringLiteral("本机 IP：未检测到"));
     ui->lblIpAddresses->setToolTip(tr("Unable to detect an IP address. Check your network connection is active."));
     return;
   }
 
-  QString labelText = tr("Local IP: ");
+  QString labelText = QStringLiteral("本机 IP：");
   QString toolTipText = tr("<p>If connecting via the hostname fails, try %1</p>");
 
   const bool filterIpList = (serverStarted || fixedIP);

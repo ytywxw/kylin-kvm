@@ -15,8 +15,6 @@
 #include "common/Action.h"
 #include "common/KeySequence.h"
 
-class HotkeyDialog;
-class ServerConfigDialog;
 class QSettings;
 
 class Hotkey

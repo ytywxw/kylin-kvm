@@ -92,33 +92,40 @@
         </widget>
        </item>
        <item>
-        <widget class="QLabel" name="lblComputerName">
-         <property name="class" stdset="0">
-          <string notr="true">appName</string>
+        <layout class="QVBoxLayout" name="nameIpLayout">
+         <property name="spacing">
+          <number>1</number>
          </property>
-         <property name="sizePolicy">
-          <sizepolicy hsizetype="Maximum" vsizetype="Preferred">
-           <horstretch>0</horstretch>
-           <verstretch>0</verstretch>
-          </sizepolicy>
-         </property>
-         <property name="text">
-          <string notr="true">lblName</string>
-         </property>
-        </widget>
-       </item>
-       <item>
-        <widget class="QLabel" name="lblIpAddresses">
-         <property name="class" stdset="0">
-          <string notr="true">ipChip</string>
-         </property>
-         <property name="sizePolicy">
-          <sizepolicy hsizetype="Maximum" vsizetype="Preferred">
-           <horstretch>0</horstretch>
-           <verstretch>0</verstretch>
-          </sizepolicy>
-         </property>
-        </widget>
+         <item>
+          <widget class="QLabel" name="lblComputerName">
+           <property name="class" stdset="0">
+            <string notr="true">appName</string>
+           </property>
+           <property name="sizePolicy">
+            <sizepolicy hsizetype="Maximum" vsizetype="Preferred">
+             <horstretch>0</horstretch>
+             <verstretch>0</verstretch>
+            </sizepolicy>
+           </property>
+           <property name="text">
+            <string notr="true">lblName</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QLabel" name="lblIpAddresses">
+           <property name="class" stdset="0">
+            <string notr="true">ipSub</string>
+           </property>
+           <property name="sizePolicy">
+            <sizepolicy hsizetype="Maximum" vsizetype="Preferred">
+             <horstretch>0</horstretch>
+             <verstretch>0</verstretch>
+            </sizepolicy>
+           </property>
+          </widget>
+         </item>
+        </layout>
        </item>
        <item>
         <spacer name="headerSpacer">
@@ -542,32 +549,6 @@
           </size>
          </property>
         </spacer>
-       </item>
-       <item>
-        <widget class="QPushButton" name="btnHotkeys">
-         <property name="minimumSize">
-          <size>
-           <width>0</width>
-           <height>32</height>
-          </size>
-         </property>
-         <property name="text">
-          <string>Hotkeys &amp; Actions</string>
-         </property>
-        </widget>
-       </item>
-       <item>
-        <widget class="QPushButton" name="btnAdvanced">
-         <property name="minimumSize">
-          <size>
-           <width>0</width>
-           <height>32</height>
-          </size>
-         </property>
-         <property name="text">
-          <string>Advanced</string>
-         </property>
-        </widget>
        </item>
        <item>
         <widget class="QPushButton" name="btnSettings">

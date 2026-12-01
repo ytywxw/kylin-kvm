@@ -49,73 +49,6 @@ p, li { white-space: pre-wrap; }
     </message>
 </context>
 <context>
-    <name>ActionDialog</name>
-    <message>
-        <source>Configure Action</source>
-        <translation>配置动作</translation>
-    </message>
-    <message>
-        <source>Press key(s)</source>
-        <translation>按下按键</translation>
-    </message>
-    <message>
-        <source>Release key(s)</source>
-        <translation>释放按键</translation>
-    </message>
-    <message>
-        <source>Press and release key(s)</source>
-        <translation>按下并释放按键</translation>
-    </message>
-    <message>
-        <source>Switch to a computer</source>
-        <translation>切换到某台计算机</translation>
-    </message>
-    <message>
-        <source>Switch in a direction</source>
-        <translation>向指定方向切换</translation>
-    </message>
-    <message>
-        <source>Modify the cursor lock</source>
-        <translation>修改光标锁定状态</translation>
-    </message>
-    <message>
-        <source>Switch to the computer on the left</source>
-        <translation>切换到左侧的计算机</translation>
-    </message>
-    <message>
-        <source>Switch to the computer on the right</source>
-        <translation>切换到右侧的计算机</translation>
-    </message>
-    <message>
-        <source>Switch to the computer above</source>
-        <translation>切换到上方的计算机</translation>
-    </message>
-    <message>
-        <source>Switch to the computer below</source>
-        <translation>切换到下方的计算机</translation>
-    </message>
-    <message>
-        <source>Toggle the cursor lock</source>
-        <translation>切换光标锁定</translation>
-    </message>
-    <message>
-        <source>Enable the cursor lock</source>
-        <translation>启用光标锁定</translation>
-    </message>
-    <message>
-        <source>Disable the cursor lock</source>
-        <translation>禁用光标锁定</translation>
-    </message>
-    <message>
-        <source>Computers to receive this event</source>
-        <translation>接收此事件的计算机</translation>
-    </message>
-    <message>
-        <source>Switch to %1</source>
-        <translation>切换到 %1</translation>
-    </message>
-</context>
-<context>
     <name>ComputerSettingsDialog</name>
     <message>
         <source>Computer settings</source>
@@ -242,17 +175,6 @@ Do you want to connect to the server?
     </message>
 </context>
 <context>
-    <name>HotkeyDialog</name>
-    <message>
-        <source>Hotkey</source>
-        <translation>热键</translation>
-    </message>
-    <message>
-        <source>Enter the specification for the hotkey:</source>
-        <translation>输入热键定义：</translation>
-    </message>
-</context>
-<context>
     <name>LogLevel</name>
     <message>
         <source>Fatal</source>
@@ -277,13 +199,6 @@ Do you want to connect to the server?
     <message>
         <source>Verbose</source>
         <translation>详细</translation>
-    </message>
-</context>
-<context>
-    <name>LogView</name>
-    <message>
-        <source>Copy</source>
-        <translation>复制</translation>
     </message>
 </context>
 <context>
@@ -354,10 +269,6 @@ A bound IP is now invalid, you may need to restart the server.</source>
         <translation>已绑定的 IP 已失效，可能需要重启服务器。</translation>
     </message>
     <message>
-        <source>&amp;Quit</source>
-        <translation>退出(&amp;Q)</translation>
-    </message>
-    <message>
         <source>S&amp;top</source>
         <translation>停止(&amp;T)</translation>
     </message>
@@ -424,14 +335,6 @@ Additionally, check you are able to %1 the server config file: %2</source>
         <translation>用其他电脑的键盘鼠标，来控制本机。</translation>
     </message>
     <message>
-        <source>Hotkeys &amp; Actions</source>
-        <translation>热键与动作</translation>
-    </message>
-    <message>
-        <source>Advanced</source>
-        <translation>高级</translation>
-    </message>
-    <message>
         <source>Settings</source>
         <translation>设置</translation>
     </message>
@@ -440,12 +343,8 @@ Additionally, check you are able to %1 the server config file: %2</source>
         <translation>服务端 IP 地址</translation>
     </message>
     <message>
-        <source>Local IP: </source>
-        <translation>本机 IP：</translation>
-    </message>
-    <message>
-        <source>not detected</source>
-        <translation>未检测到</translation>
+        <source>Stop first to switch role</source>
+        <translation>先停止或断开才能切换角色</translation>
     </message>
 </context>
 <context>
@@ -585,97 +484,6 @@ Additionally, check you are able to %1 the server config file: %2</source>
     <message>
         <source>Screen Layout</source>
         <translation>屏幕布局</translation>
-    </message>
-</context>
-<context>
-    <name>ServerConfigDialog</name>
-    <message>
-        <source>Server Configuration</source>
-        <translation>服务器配置</translation>
-    </message>
-    <message>
-        <source>Hotkeys</source>
-        <translation>热键</translation>
-    </message>
-    <message>
-        <source>&amp;Hotkeys</source>
-        <translation>热键(&amp;H)</translation>
-    </message>
-    <message>
-        <source>&amp;New</source>
-        <translation>新建(&amp;N)</translation>
-    </message>
-    <message>
-        <source>&amp;Edit</source>
-        <translation>编辑(&amp;E)</translation>
-    </message>
-    <message>
-        <source>&amp;Remove</source>
-        <translation>移除(&amp;R)</translation>
-    </message>
-    <message>
-        <source>A&amp;ctions</source>
-        <translation>动作(&amp;A)</translation>
-    </message>
-    <message>
-        <source>Ne&amp;w</source>
-        <translation>新建(&amp;W)</translation>
-    </message>
-    <message>
-        <source>E&amp;dit</source>
-        <translation>编辑(&amp;D)</translation>
-    </message>
-    <message>
-        <source>Re&amp;move</source>
-        <translation>移除(&amp;M)</translation>
-    </message>
-    <message>
-        <source>Advanced</source>
-        <translation>高级</translation>
-    </message>
-    <message>
-        <source>&amp;Misc</source>
-        <translation>杂项(&amp;M)</translation>
-    </message>
-    <message>
-        <source>Disable lock to computer (scroll lock key)</source>
-        <translation>禁用锁定到计算机 (Scroll Lock 键)</translation>
-    </message>
-    <message>
-        <source>Enable clipboard sharing</source>
-        <translation>启用剪贴板共享</translation>
-    </message>
-    <message>
-        <source>&amp;Network</source>
-        <translation>网络(&amp;N)</translation>
-    </message>
-    <message>
-        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Enables the network heartbeat to ping clients every &lt;span style=&quot; font-style:italic;&quot;&gt;n&lt;/span&gt; seconds. This may help to diagnose network problems by retrying the connection if the client becomes unresponsive.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;启用网络心跳，每 &lt;span style=&quot; font-style:italic;&quot;&gt;n&lt;/span&gt; 秒 ping 一次客户端。如果客户端无响应，通过重试连接可能有助于诊断网络问题。&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
-    </message>
-    <message>
-        <source>&amp;Check clients every</source>
-        <translation>检查客户端间隔(&amp;C)</translation>
-    </message>
-    <message>
-        <source>ms</source>
-        <translation>毫秒</translation>
-    </message>
-    <message>
-        <source>&amp;Switching</source>
-        <translation>切换(&amp;S)</translation>
-    </message>
-    <message>
-        <source>Switch &amp;after waiting</source>
-        <translation>等待后切换(&amp;A)</translation>
-    </message>
-    <message>
-        <source>Enable lock to computer at startup</source>
-        <translation>启动时锁定到该屏幕</translation>
-    </message>
-    <message>
-        <source>Hotkeys &amp; Actions</source>
-        <translation>热键与动作</translation>
     </message>
 </context>
 <context>
@@ -847,65 +655,58 @@ Additionally, check you are able to %1 the server config file: %2</source>
 <context>
     <name>StatusBar</name>
     <message>
-        <source>%1 is not running</source>
-        <translation>%1 未在运行</translation>
-    </message>
-    <message>
-        <source>%1 is starting...</source>
-        <translation>%1 正在启动...</translation>
-    </message>
-    <message>
-        <source>%1 will retry in a moment...</source>
-        <translation>%1 将稍后重试...</translation>
-    </message>
-    <message>
-        <source>%1 is stopping...</source>
-        <translation>%1 正在停止...</translation>
-    </message>
-    <message>
-        <source>%1 is waiting for clients</source>
-        <translation>%1 正在等待客户端连接</translation>
-    </message>
-    <message>
-        <source>%1 is connected as client of %2</source>
-        <translation>%1 已作为 %2 的客户端连接</translation>
-    </message>
-    <message>
-        <source>%1 is disconnected</source>
-        <translation>%1 已断开连接</translation>
-    </message>
-    <message numerus="yes">
-        <source>%1 is connected, with %n client(s): %2</source>
-        <extracomment>Shown when in server mode and at least 1 client is connected %1 is replaced by the app name %2 will be a list of at least one client %n will be replaced by the number of clients (n is &gt;=1), it is not requried to be in the translation</extracomment>
-        <translation>
-            <numerusform>%1 已连接，共有 %n 个客户端：%2</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>Clients:
- %1</source>
-        <translation>客户端：
- %1</translation>
-    </message>
-    <message>
         <source>View local fingerprint</source>
         <translation>查看本地指纹</translation>
     </message>
     <message>
-        <source>%1 is connecting...</source>
-        <translation>%1 正在连接...</translation>
+        <source>Not running</source>
+        <translation>未运行</translation>
     </message>
     <message>
-        <source>%1 is waiting %2 seconds before the next retry</source>
-        <translation>%1 将在 %2 秒后重试</translation>
+        <source>Starting...</source>
+        <translation>正在启动…</translation>
     </message>
     <message>
-        <source>%1 Encryption Enabled</source>
-        <translation>%1 加密已启用</translation>
+        <source>Waiting to retry...</source>
+        <translation>等待重连…</translation>
     </message>
     <message>
-        <source>Encryption Disabled</source>
-        <translation>加密已禁用</translation>
+        <source>Stopping...</source>
+        <translation>正在停止…</translation>
+    </message>
+    <message>
+        <source>Waiting for clients</source>
+        <translation>等待客户端接入</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>已连接</translation>
+    </message>
+    <message>
+        <source>Connected to %1</source>
+        <translation>已连接到 %1</translation>
+    </message>
+    <message>
+        <source>Disconnected</source>
+        <translation>连接已断开</translation>
+    </message>
+    <message>
+        <source>Connected: %1</source>
+        <translation>已连接：%1</translation>
+    </message>
+    <message>
+        <source>Clients:
+%1</source>
+        <translation>客户端：
+%1</translation>
+    </message>
+    <message>
+        <source>Connecting...</source>
+        <translation>正在连接…</translation>
+    </message>
+    <message>
+        <source>Retrying in %1s</source>
+        <translation>%1 秒后重试</translation>
     </message>
 </context>
 <context>

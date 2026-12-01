@@ -40,8 +40,9 @@ protected:
 private:
   void updateText();
   void updateTimerLabel();
+  void setText(const QString &text, const QString &state);
+  void setState(const QString &state);
   QPushButton *m_btnFingerprint = nullptr;
-  QLabel *m_lblSecurityIcon = nullptr;
   QLabel *m_lblStatus = nullptr;
   bool m_encrypted = false;
   QString m_securityLevel;

@@ -11,33 +11,35 @@
 #include <QEvent>
 #include <QLabel>
 #include <QPushButton>
+#include <QStyle>
 #include <QTimer>
+
+namespace {
+// 统一用「圆点 + 文案」，不再混用图标：不同状态只改颜色
+QString statusText(const QString &text)
+{
+  return QStringLiteral("● ") + text;
+}
+} // namespace
 
 StatusBar::StatusBar(QWidget *parent)
     : QStatusBar{parent},
       m_btnFingerprint{new QPushButton(this)},
-      m_lblSecurityIcon{new QLabel(this)},
       m_lblStatus{new QLabel(this)},
       m_retryTimer{new QTimer(this)}
 {
   static const auto btnHeight = height() - 2;
   static const auto btnSize = QSize(btnHeight, btnHeight);
-  static const auto iconSize = QSize(fontMetrics().height() + 2, fontMetrics().height() + 2);
 
   m_btnFingerprint->setFlat(true);
   m_btnFingerprint->setIcon(QIcon::fromTheme(QStringLiteral("fingerprint")));
   m_btnFingerprint->setFixedSize(btnSize);
-  m_btnFingerprint->setIconSize(iconSize);
+  m_btnFingerprint->setVisible(false);
   insertPermanentWidget(0, m_btnFingerprint);
   connect(m_btnFingerprint, &QPushButton::clicked, this, &StatusBar::requestShowMyFingerprints);
 
-  m_lblSecurityIcon->setVisible(false);
-  m_lblSecurityIcon->setFixedSize(iconSize);
-  m_lblSecurityIcon->setScaledContents(true);
-  insertPermanentWidget(1, m_lblSecurityIcon);
-
-  m_lblStatus->setText(tr("%1 is not running").arg(kAppName));
-  insertPermanentWidget(2, m_lblStatus, 1);
+  m_lblStatus->setText(statusText(tr("Not running")));
+  insertPermanentWidget(1, m_lblStatus, 1);
 
   m_retryTimer->setInterval(1000);
   m_retryTimer->setSingleShot(false);
@@ -47,45 +49,51 @@ StatusBar::StatusBar(QWidget *parent)
   adjustSize();
 }
 
-// clang-format off
+void StatusBar::setState(const QString &state)
+{
+  if (m_lblStatus->property("state").toString() == state)
+    return;
+  m_lblStatus->setProperty("state", state);
+  m_lblStatus->style()->unpolish(m_lblStatus);
+  m_lblStatus->style()->polish(m_lblStatus);
+}
+
 void StatusBar::setStatus(ConnectionState connectionState, ProcessState processState, bool isServer)
 {
   if (m_retryTimer->isActive())
     m_retryTimer->stop();
-  setSecurityIconVisible(false);
+
   switch (processState) {
     using enum ProcessState;
     case Starting:
       m_connectionInterval = -1;
-      m_lblStatus->setText(tr("%1 is starting...").arg(kAppName));
+      setText(tr("Starting..."), QStringLiteral("warn"));
       break;
 
     case RetryPending:
       m_connectionInterval = -1;
-      m_lblStatus->setText(tr("%1 will retry in a moment...").arg(kAppName));
+      setText(tr("Waiting to retry..."), QStringLiteral("warn"));
       break;
 
     case Stopping:
-        m_connectionInterval = -1;
-      m_lblStatus->setText(tr("%1 is stopping...").arg(kAppName));
+      m_connectionInterval = -1;
+      setText(tr("Stopping..."), QStringLiteral("warn"));
       break;
 
     case Stopped:
       m_connectionInterval = -1;
-      m_lblStatus->setText(tr("%1 is not running").arg(kAppName));
+      setText(tr("Not running"), QStringLiteral("idle"));
       break;
 
     case Started: {
       switch (connectionState) {
         using enum ConnectionState;
 
-        case Listening: {
+        case Listening:
           if (isServer) {
-            setSecurityIconVisible(true);
-            m_lblStatus->setText(tr("%1 is waiting for clients").arg(kAppName));
+            setText(tr("Waiting for clients"), QStringLiteral("running"));
           }
           break;
-        }
 
         case Connecting:
           updateTimerLabel();
@@ -93,49 +101,47 @@ void StatusBar::setStatus(ConnectionState connectionState, ProcessState processS
             m_retryTimer->start();
           break;
 
-        case Connected: {
-          setSecurityIconVisible(true);
+        case Connected:
           m_connectionInterval = -1;
-          if (!isServer) {
-            m_lblStatus->setText(tr("%1 is connected as client of %2")
-                                     .arg(kAppName, Settings::value(Settings::Client::RemoteHost).toString()));
+          if (isServer) {
+            setText(tr("Connected"), QStringLiteral("running"));
+          } else {
+            setText(
+                tr("Connected to %1").arg(Settings::value(Settings::Client::RemoteHost).toString()),
+                QStringLiteral("running")
+            );
           }
           break;
-        }
 
         case Disconnected:
-          m_lblStatus->setText(tr("%1 is disconnected").arg(kAppName));
           m_connectionInterval = -1;
+          setText(tr("Disconnected"), QStringLiteral("error"));
           break;
       }
+      break;
     }
   }
 }
-// clang-format on
+
 void StatusBar::setServerClients(const QStringList &clients)
 {
-  if (clients.isEmpty()) {
-    m_lblStatus->setText(tr("%1 is waiting for clients").arg(kAppName));
-    m_lblStatus->setToolTip("");
-    return;
-  }
-  const auto clientCount = static_cast<int>(clients.size());
   static const auto comma = QStringLiteral(", ");
   static const auto newLine = QStringLiteral("\n");
-  //: Shown when in server mode and at least 1 client is connected
-  //: %1 is replaced by the app name
-  //: %2 will be a list of at least one client
-  //: %n will be replaced by the number of clients (n is >=1), it is not requried to be in the translation
-  const auto text = tr("%1 is connected, with %n client(s): %2", "", clientCount).arg(kAppName, clients.join(comma));
-  m_lblStatus->setText(text);
 
-  const auto toolTipString = clientCount == 1 ? "" : tr("Clients:\n %1").arg(clients.join(newLine));
-  m_lblStatus->setToolTip(toolTipString);
+  if (clients.isEmpty()) {
+    setText(tr("Waiting for clients"), QStringLiteral("running"));
+    m_lblStatus->setToolTip(QString());
+    return;
+  }
+
+  setText(tr("Connected: %1").arg(clients.join(comma)), QStringLiteral("running"));
+  m_lblStatus->setToolTip(clients.size() > 1 ? tr("Clients:\n%1").arg(clients.join(newLine)) : QString());
 }
 
-void StatusBar::setSecurityIconVisible(bool visible)
+void StatusBar::setText(const QString &text, const QString &state)
 {
-  m_lblSecurityIcon->setVisible(visible);
+  m_lblStatus->setText(statusText(text));
+  setState(state);
 }
 
 void StatusBar::setConnectionInterval(int newInterval)
@@ -143,9 +149,24 @@ void StatusBar::setConnectionInterval(int newInterval)
   m_connectionInterval = newInterval;
 }
 
+void StatusBar::setSecurityIconVisible(bool)
+{
+  // 状态行已统一为文字 + 圆点，不再显示安全图标
+}
+
 bool StatusBar::securityIconVisible() const
 {
-  return m_lblSecurityIcon->isVisible();
+  return false;
+}
+
+void StatusBar::setSecurityIcon(bool encrypted)
+{
+  m_encrypted = encrypted;
+}
+
+void StatusBar::setSecurityLevel(const QString &securityLevel)
+{
+  m_securityLevel = securityLevel;
 }
 
 void StatusBar::setBtnFingerprintVisible(bool visible)
@@ -163,32 +184,15 @@ void StatusBar::changeEvent(QEvent *e)
 void StatusBar::updateText()
 {
   m_btnFingerprint->setToolTip(tr("View local fingerprint"));
-  setSecurityLevel(m_securityLevel);
 }
 
 void StatusBar::updateTimerLabel()
 {
-  QString text;
   if (m_connectionInterval < 2 || !Settings::value(Settings::Client::DynamicConnectionRetry).toBool()) {
-    text = tr("%1 is connecting...").arg(kAppName);
-  } else {
-    text = tr("%1 is waiting %2 seconds before the next retry").arg(kAppName, QString::number(m_connectionInterval));
-    m_connectionInterval--;
+    setText(tr("Connecting..."), QStringLiteral("warn"));
+    return;
   }
-  m_lblStatus->setText(text);
-}
 
-void StatusBar::setSecurityIcon(bool encrypted)
-{
-  const auto icon = QIcon::fromTheme(encrypted ? QIcon::ThemeIcon::SecurityHigh : QIcon::ThemeIcon::SecurityLow);
-  m_lblSecurityIcon->setPixmap(icon.pixmap(QSize(32, 32)));
-  m_encrypted = encrypted;
-  setSecurityLevel(m_securityLevel);
-}
-
-void StatusBar::setSecurityLevel(const QString &securityLevel)
-{
-  m_securityLevel = securityLevel;
-  const auto txt = m_encrypted ? tr("%1 Encryption Enabled").arg(m_securityLevel) : tr("Encryption Disabled");
-  m_lblSecurityIcon->setToolTip(txt);
+  setText(tr("Retrying in %1s").arg(m_connectionInterval), QStringLiteral("warn"));
+  m_connectionInterval--;
 }

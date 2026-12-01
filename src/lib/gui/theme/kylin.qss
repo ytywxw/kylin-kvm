@@ -6,7 +6,7 @@
 
 QMainWindow,
 QDialog {
-    background-color: #F5F6F8;
+    background-color: #FFFFFF;
 }
 
 QWidget {
@@ -30,11 +30,8 @@ QLabel[class="appName"] {
     color: #16202C;
 }
 
-QLabel[class="ipChip"] {
-    background-color: #E9EEF7;
-    border-radius: 6px;
-    padding: 3px 10px;
-    color: #4C5A6B;
+QLabel[class="ipSub"] {
+    color: #7B8595;
     font-size: 12px;
 }
 
@@ -58,7 +55,7 @@ QLabel[class="fieldLabel"] {
 QGroupBox,
 QFrame[class="card"] {
     background-color: #FFFFFF;
-    border: 1px solid #E6E9EF;
+    border: 1px solid #EBEEF3;
     border-radius: 12px;
 }
 
@@ -90,15 +87,6 @@ QFrame[class="modeCard"]:hover {
 QFrame[class="modeCard"][selected="true"] {
     background-color: #F2F7FF;
     border-color: #2E6BE6;
-}
-
-QFrame[class="modeCard"]:disabled {
-    background-color: #FAFBFC;
-    border-color: #EDF0F4;
-}
-
-QFrame[class="modeCard"]:disabled QLabel {
-    color: #A6AEBB;
 }
 
 /* ---- 按钮 ---- */
@@ -288,9 +276,10 @@ QListView::item:selected {
 
 /* ---- 屏幕布局网格 ---- */
 QTableView {
-    background: transparent;
-    border: none;
-    gridline-color: transparent;
+    background-color: #FBFCFE;
+    border: 1px solid #EBEEF3;
+    border-radius: 12px;
+    gridline-color: #EDF0F5;
     outline: none;
 }
 
@@ -380,8 +369,20 @@ QStatusBar::item {
 }
 
 QStatusBar QLabel {
-    color: #5D6A7A;
+    color: #6B7684;
     font-size: 12px;
+}
+
+QStatusBar QLabel[state="running"] {
+    color: #1F8A54;
+}
+
+QStatusBar QLabel[state="warn"] {
+    color: #B9770E;
+}
+
+QStatusBar QLabel[state="error"] {
+    color: #C0392B;
 }
 
 /* ---- 滚动条：默认隐藏，悬停时淡淡出现 ---- */

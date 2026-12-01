@@ -27,6 +27,7 @@ ComputerSetupView::ComputerSetupView(QWidget *parent) : QTableView(parent)
 
   setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
   setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+  setShowGrid(true);
 
   setIconSize(QSize(96, 96));
   horizontalHeader()->hide();

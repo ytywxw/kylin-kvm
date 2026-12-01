@@ -27,7 +27,6 @@ class QLocalServer;
 class DeskflowApplication;
 class LogPage;
 class SettingsDialog;
-class ServerConfigDialog;
 class StatusBar;
 
 namespace Ui {
@@ -107,7 +106,6 @@ private:
   void setupUiWiring();
   void selectMode(bool server);
   void updateModeCards();
-  void openServerConfig(int tab);
   void applyConfig();
   void setTrayIcon();
   void handleUnrecognisedClient(const QString &clientName);

@@ -9,9 +9,6 @@
 #include <gui/Logger.h>
 #include <gui/StyleUtils.h>
 
-#include <QAction>
-#include <QContextMenuEvent>
-#include <QMenu>
 #include <QPlainTextEdit>
 #include <QRegularExpression>
 #include <QScrollBar>
@@ -33,6 +30,8 @@ public:
     setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     setFrameShape(QFrame::NoFrame);
     setObjectName(QStringLiteral("logText"));
+    // 不提供右键菜单，只保留鼠标框选 + Ctrl+C
+    setContextMenuPolicy(Qt::NoContextMenu);
   }
 
 protected:
@@ -49,21 +48,6 @@ protected:
     QPlainTextEdit::wheelEvent(event);
   }
 
-  void contextMenuEvent(QContextMenuEvent *event) override
-  {
-    // 没有选中内容时，先把右键那一行选上再弹菜单
-    if (!textCursor().hasSelection()) {
-      auto cursor = cursorForPosition(event->pos());
-      cursor.select(QTextCursor::BlockUnderCursor);
-      setTextCursor(cursor);
-    }
-
-    QMenu menu(this);
-    auto *copyAction = menu.addAction(tr("Copy"));
-    if (menu.exec(event->globalPos()) == copyAction) {
-      copy();
-    }
-  }
 };
 
 } // namespace
