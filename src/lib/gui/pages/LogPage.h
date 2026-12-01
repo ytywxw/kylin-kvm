@@ -8,10 +8,8 @@
 #include <QWidget>
 
 class LogWidget;
-class QLabel;
-class SearchWidget;
 
-/// @brief 日志页：搜索框 + 日志文本，作为主窗口导航页使用。
+/// @brief 日志区：只有日志文本，标题与搜索框已去掉。
 class LogPage : public QWidget
 {
   Q_OBJECT
@@ -20,13 +18,6 @@ public:
 
   void appendLine(const QString &msg);
 
-protected:
-  void changeEvent(QEvent *e) override;
-
 private:
-  void updateText();
-
   LogWidget *m_textLog = nullptr;
-  QLabel *m_lblTitle = nullptr;
-  SearchWidget *m_searchWidget = nullptr;
 };

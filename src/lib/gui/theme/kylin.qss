@@ -401,6 +401,19 @@ QLabel[class="fieldLabel"] {
     color: #4B5B6A;
 }
 
+/* 顶部的指纹按钮：只留图标，不要按钮外观 */
+QPushButton#btnFingerprint {
+    background: transparent;
+    border: none;
+    padding: 4px;
+}
+
+QPushButton#btnFingerprint:hover {
+    background-color: #EDF3F9;
+    border: none;
+    border-radius: 6px;
+}
+
 /* 卡片内的图标按钮：去掉按钮底色，只留图标 */
 QPushButton#btnEditName {
     background: transparent;

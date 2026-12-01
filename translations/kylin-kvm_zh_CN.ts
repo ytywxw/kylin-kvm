@@ -315,22 +315,7 @@ Do you want to connect to the server?
     </message>
 </context>
 <context>
-    <name>LogPage</name>
-    <message>
-        <source>Log</source>
-        <translation>日志</translation>
-    </message>
-    <message>
-        <source>Search the log</source>
-        <translation>搜索日志</translation>
-    </message>
-</context>
-<context>
     <name>MainWindow</name>
-    <message>
-        <source>Edit Computer Name</source>
-        <translation>编辑计算机名称</translation>
-    </message>
     <message>
         <source>&amp;Configure Server</source>
         <translation>配置服务器(&amp;C)</translation>
@@ -376,14 +361,6 @@ Do you want to connect to the server?
         <translation>&lt;p&gt;连接到服务器“%1”失败。&lt;/p&gt;&lt;p&gt;一个同名的客户端已连接到服务器。&lt;/p&gt;请确保您使用的名称唯一，且只有一个客户端进程实例在运行。&lt;/p&gt;</translation>
     </message>
     <message>
-        <source>Invalid Computer Name</source>
-        <translation>无效的屏幕名称</translation>
-    </message>
-    <message>
-        <source>Computer name already exists</source>
-        <translation>屏幕名称已存在</translation>
-    </message>
-    <message>
         <source>No IP Detected</source>
         <translation>未检测到 IP</translation>
     </message>
@@ -419,20 +396,6 @@ A bound IP is now invalid, you may need to restart the server.</source>
     <message>
         <source>S&amp;top</source>
         <translation>停止(&amp;T)</translation>
-    </message>
-    <message>
-        <source>The name you have chosen is invalid.
-
-Valid names:
-• Use letters and numbers
-• May also use _ or -
-• Are between 1 and 255 characters</source>
-        <translation>您选择的名称无效。
-
-有效名称：
-• 使用字母和数字
-• 可以使用 _ 或 -
-• 长度在 1 到 255 个字符之间</translation>
     </message>
     <message>
         <source>%1 Connection Error</source>
@@ -479,10 +442,6 @@ Additionally, check you are able to %1 the server config file: %2</source>
     <message>
         <source>Kylin KVM</source>
         <translation>麒麟跨屏键鼠</translation>
-    </message>
-    <message>
-        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Name can&apos;t have spaces or special characters.&lt;/p&gt;&lt;p&gt;Press Enter to save.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;名称不能包含空格或特殊字符。&lt;/p&gt;&lt;p&gt;按回车键保存。&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
     </message>
     <message>
         <source>&lt;html&gt;Hostname or IP address of the server computer.&lt;br/&gt;May contain a comma separated list.&lt;/html&gt;</source>
@@ -655,25 +614,6 @@ Additionally, check you are able to %1 the server config file: %2</source>
     <message>
         <source>Super</source>
         <translation>Super</translation>
-    </message>
-</context>
-<context>
-    <name>SearchWidget</name>
-    <message>
-        <source>Search</source>
-        <translation>搜索</translation>
-    </message>
-    <message>
-        <source>Find next</source>
-        <translation>查找下一个</translation>
-    </message>
-    <message>
-        <source>Find previous</source>
-        <translation>查找上一个</translation>
-    </message>
-    <message>
-        <source>Find...</source>
-        <translation>查找…</translation>
     </message>
 </context>
 <context>

@@ -31,9 +31,11 @@
 #include "net/FingerprintDatabase.h"
 #include "widgets/StatusBar.h"
 
+#include <QButtonGroup>
 #include <QCheckBox>
 #include <QCloseEvent>
 #include <QComboBox>
+#include <QLineEdit>
 #include <QLocalServer>
 #include <QLocalSocket>
 #include <QListWidget>
@@ -160,17 +162,15 @@ void MainWindow::setupControls()
     Settings::setValue(Settings::Core::LastVersion, kVersion);
   }
 
-  // 只区分客户端/服务端两态，首次安装默认选中服务端
+  // 只区分客户端/服务端两态，首次安装默认选中服务端；
+  // 客户端模式却没填过服务端地址的（多为上次自动切换误存），也回到服务端
   const auto coreMode = Settings::value(Settings::Core::CoreMode).value<Settings::CoreMode>();
-  if (coreMode == Settings::CoreMode::Client) {
+  const bool hasRemoteHost = !Settings::value(Settings::Client::RemoteHost).toString().isEmpty();
+  if (coreMode == Settings::CoreMode::Client && hasRemoteHost) {
     ui->rbModeClient->setChecked(true);
   } else {
     ui->rbModeServer->setChecked(true);
   }
-
-  ui->lineEditName->setValidator(new QRegularExpressionValidator(m_nameRegEx, this));
-  ui->lineEditName->setVisible(false);
-  ui->lineEditName->installEventFilter(this);
 
   ui->cbHostname->setVisible(false);
   // 指纹按钮放在顶部，状态栏里那个不再使用
@@ -235,10 +235,6 @@ void MainWindow::connectSlots()
 
   connect(m_guiDupeChecker, &QLocalServer::newConnection, this, &MainWindow::showAndActivate);
 
-  connect(ui->btnEditName, &QPushButton::clicked, this, &MainWindow::showHostNameEditor);
-
-  connect(ui->lineEditName, &QLineEdit::editingFinished, this, &MainWindow::setHostName);
-
   connect(m_networkMonitor, &NetworkMonitor::ipAddressesChanged, this, &MainWindow::updateIpLabel);
 }
 void MainWindow::setupUiWiring()
@@ -248,15 +244,21 @@ void MainWindow::setupUiWiring()
   m_statusBar->setSizeGripEnabled(false);
   ui->statusLayout->addWidget(m_statusBar);
 
-  // 顶部：指纹 / 改名 / 启停
+  // 顶部：指纹 / 启停
   // 图标主题里没有 fingerprint 时退化为文字按钮，避免出现空框
-  if (!QIcon::hasThemeIcon(QStringLiteral("fingerprint"))) {
+  if (ui->btnFingerprint->icon().isNull()) {
     ui->btnFingerprint->setIcon(QIcon());
     ui->btnFingerprint->setText(QStringLiteral("指纹"));
     ui->btnFingerprint->setMinimumWidth(56);
     ui->btnFingerprint->setMaximumWidth(QWIDGETSIZE_MAX);
   }
-  connect(ui->btnEditName, &QPushButton::clicked, this, &MainWindow::showHostNameEditor);
+  connect(ui->btnFingerprint, &QPushButton::clicked, this, &MainWindow::showMyFingerprint);
+
+  // 两个单选按钮分属两张卡片，必须用 QButtonGroup 保证互斥
+  m_modeGroup = new QButtonGroup(this);
+  m_modeGroup->setExclusive(true);
+  m_modeGroup->addButton(ui->rbModeServer);
+  m_modeGroup->addButton(ui->rbModeClient);
 
   // 两张模式卡片：整块可点，选中态由 QSS 的 selected 属性渲染
   ui->cardServer->installEventFilter(this);
@@ -518,13 +520,9 @@ void MainWindow::updateModeControlLabels()
   m_actionStartCore->setText(startText);
   m_actionStopCore->setText(stopText);
 
-  if (isStarted) {
-    ui->btnToggleCore->setText(stopText);
-    ui->btnToggleCore->setIcon(stopIcon);
-  } else {
-    ui->btnToggleCore->setText(startText);
-    ui->btnToggleCore->setIcon(startIcon);
-  }
+  // 主按钮只要文字，不要图标
+  ui->btnToggleCore->setIcon(QIcon());
+  ui->btnToggleCore->setText(isStarted ? stopText : startText);
 }
 
 void MainWindow::updateSecurityIcon(bool visible)
@@ -837,7 +835,6 @@ void MainWindow::updateStatus()
   const bool isServer = (m_coreProcess.mode() == CoreMode::Server);
   if (process == Stopped || process == Started) {
     updateNetworkInfo();
-    ui->btnEditName->setVisible(process == Stopped);
   }
   m_statusBar->setStatus(connection, process, isServer);
 }
@@ -908,8 +905,8 @@ void MainWindow::coreConnectionStateChanged(ConnectionState state)
 
 void MainWindow::updateFingerprintButton()
 {
-  // 指纹入口在顶部；TLS 关闭或没有指纹时隐藏
-  ui->btnFingerprint->setVisible(TlsUtility::isEnabled() && !m_fingerprint.data.isEmpty());
+  // 指纹入口常驻可点：没有指纹时对话框里会给出提示，不要让它凭空消失
+  ui->btnFingerprint->setVisible(true);
 }
 
 void MainWindow::hide()
@@ -952,16 +949,7 @@ bool MainWindow::eventFilter(QObject *obj, QEvent *event)
     }
   }
 
-  if (obj != ui->lineEditName || event->type() != QEvent::KeyPress)
-    return false;
-  if (const auto keyEvent = static_cast<QKeyEvent *>(event); keyEvent->key() != Qt::Key_Escape)
-    return false;
-  ui->lineEditName->hide();
-  ui->lblComputerName->show();
-  ui->btnEditName->show();
-  ui->lineEditName->setText(Settings::value(Settings::Core::ComputerName).toString());
-  toggleCanRunCore(canRunCore());
-  return true;
+  return false;
 }
 
 void MainWindow::updateText()
@@ -1003,7 +991,6 @@ void MainWindow::updateComputerName()
 {
   const auto computerName = Settings::value(Settings::Core::ComputerName).toString();
   ui->lblComputerName->setText(computerName);
-  ui->lineEditName->setText(computerName);
   m_serverConfig.updateServerName();
 }
 
@@ -1018,61 +1005,6 @@ void MainWindow::showAndActivate()
   activateWindow();
   if (!wasVisible)
     restoreWindow();
-}
-
-void MainWindow::showHostNameEditor()
-{
-  ui->lineEditName->show();
-  ui->lblComputerName->hide();
-  ui->btnEditName->hide();
-  toggleCanRunCore(false);
-  ui->lineEditName->setFocus();
-}
-
-void MainWindow::setHostName()
-{
-  ui->lineEditName->hide();
-  ui->lblComputerName->show();
-  ui->btnEditName->show();
-  toggleCanRunCore(canRunCore());
-
-  QString text = ui->lineEditName->text();
-  const auto computerName = Settings::value(Settings::Core::ComputerName).toString();
-
-  if (text == computerName)
-    return;
-
-  const bool isServer = ui->rbModeServer->isChecked();
-  bool existingComputer = false;
-  if (isServer)
-    existingComputer = serverConfig().computerExists(text);
-
-  if (!ui->lineEditName->hasAcceptableInput() || text.isEmpty() || existingComputer) {
-    blockSignals(true);
-    ui->lineEditName->setText(computerName);
-    blockSignals(false);
-
-    const auto title = tr("Invalid Computer Name");
-    QString body;
-    if (existingComputer) {
-      body = tr("Computer name already exists");
-    } else {
-      body =
-          tr("The name you have chosen is invalid.\n\n"
-             "Valid names:\n"
-             "• Use letters and numbers\n"
-             "• May also use _ or -\n"
-             "• Are between 1 and 255 characters");
-    }
-    QMessageBox::information(this, title, body);
-    return;
-  }
-
-  ui->lblComputerName->setText(ui->lineEditName->text());
-  Settings::setValue(Settings::Core::ComputerName, ui->lineEditName->text());
-  if (isServer)
-    serverConfig().updateServerName();
-  applyConfig();
 }
 
 QString MainWindow::trustedFingerprintDatabase() const

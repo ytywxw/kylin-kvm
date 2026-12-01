@@ -20,6 +20,7 @@
 #include "net/Fingerprint.h"
 
 class QAction;
+class QButtonGroup;
 class QMenu;
 class QLocalServer;
 
@@ -128,8 +129,6 @@ private:
   void setupControls();
   void updateStatus();
   void showAndActivate();
-  void showHostNameEditor();
-  void setHostName();
   void daemonIpcClientConnectionFailed();
   void toggleCanRunCore(bool enableButtons);
   void remoteHostChanged(const QString &newRemoteHost);
@@ -156,6 +155,8 @@ private:
 
   inline static const auto m_guiSocketName = QStringLiteral("deskflow-gui");
   inline static const auto m_nameRegEx = QRegularExpression(QStringLiteral("^[\\w\\-_\\.]{0,255}$"));
+
+  QButtonGroup *m_modeGroup = nullptr;
 
   bool m_secureSocket = false;
   bool m_saveOnExit = true;
