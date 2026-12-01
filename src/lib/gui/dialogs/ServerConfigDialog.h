@@ -29,24 +29,14 @@ public:
   ServerConfigDialog(QWidget *parent, ServerConfig &config);
   ~ServerConfigDialog() override;
 
-  /// @brief 以“页面”方式嵌入主窗口：保存后不关闭，改发 configSaved()。
-  void setEmbedded(bool embedded);
+  /// @brief 切到「热键与动作」(0) 或「高级」(1) 页。
   void setCurrentTab(int index);
-
-  bool addClient(const QString &clientName);
   void message(const QString &message)
   {
     m_message = message;
   }
 
-Q_SIGNALS:
-  void configSaved();
-
 protected:
-  void onComputerRemoved();
-  void addClient();
-  bool addComputer(const QString &clientName, bool doSilent);
-
   void addHotkey();
   void editHotkey();
   void removeHotkey();
@@ -116,7 +106,6 @@ private:
   bool m_disableLockToComputer;
   bool m_defaultLockToComputerState;
   ServerConfig m_serverConfig;
-  bool m_embedded = false;
   ComputerSetupModel m_computerSetupModel;
   SettingsDialogButtonBox *m_buttonBox = nullptr;
 };

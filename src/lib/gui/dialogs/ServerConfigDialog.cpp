@@ -16,17 +16,14 @@
 #include "common/PlatformInfo.h"
 #include "common/Settings.h"
 #include "dialogs/ActionDialog.h"
-#include "dialogs/ComputerSettingsDialog.h"
 #include "dialogs/HotkeyDialog.h"
 #include "gui/widgets/SettingsDialogButtonBox.h"
 
 #include <QFileDialog>
 #include <QMessageBox>
 
-using enum ComputerConfig::SwitchCorner;
-
 ServerConfigDialog::ServerConfigDialog(QWidget *parent, ServerConfig &config)
-    : QDialog(parent, Qt::WindowTitleHint | Qt::WindowSystemMenuHint),
+    : QDialog(parent),
       ui{std::make_unique<Ui::ServerConfigDialog>()},
       m_columns{Settings::value(Settings::Server::GridWidth).toInt()},
       m_rows{Settings::value(Settings::Server::GridHeight).toInt()},
@@ -36,24 +33,16 @@ ServerConfigDialog::ServerConfigDialog(QWidget *parent, ServerConfig &config)
       m_buttonBox{new SettingsDialogButtonBox(this)}
 {
   ui->setupUi(this);
+  // 只剩「热键与动作」「高级」两页，页签条常藏，靠入口直接切页
+  ui->tabWidget->tabBar()->hide();
   ui->tabWidget->setCurrentIndex(0);
   layout()->addWidget(m_buttonBox);
 
   loadFromConfig();
-
-  ui->lblRemoveComputer->setPixmap(QIcon::fromTheme("user-trash").pixmap(QSize(64, 64)));
-  ui->lblNewComputer->setEnabled(!model().isFull());
-  ui->lblNewComputer->setPixmap(QIcon::fromTheme("video-display").pixmap(QSize(64, 64)));
-
   initConnections();
 }
 
 ServerConfigDialog::~ServerConfigDialog() = default;
-
-bool ServerConfigDialog::addClient(const QString &clientName)
-{
-  return addComputer(clientName, true);
-}
 
 void ServerConfigDialog::save()
 {
@@ -81,52 +70,18 @@ void ServerConfigDialog::saveSettings()
   Settings::setValue(Settings::Server::DefaultLockToComputerState, m_defaultLockToComputerState);
   Settings::setValue(Settings::Server::DisableLockToComputer, m_disableLockToComputer);
 
-  QStringList computerNames;
-  const auto computerList = m_computerSetupModel.m_computers;
-  for (const auto &computer : computerList) {
-    const auto &computerName = computer.name();
-    if (computerName.isEmpty())
-      continue;
-    computerNames.append(QStringLiteral("computer_%1").arg(computerName));
-    Settings::setValue(Settings::Computer::Aliases.arg(computerName), computer.aliases());
-    Settings::setValue(Settings::Computer::Name.arg(computerName), computerName);
-  }
-  // Write the computer list now too, or it keeps computers whose settings were just removed until the app quits.
   m_serverConfig.commit();
-  Settings::removeUnknownComputers(computerNames);
-
-  if (m_embedded) {
-    Q_EMIT configSaved();
-  }
 }
 
 void ServerConfigDialog::cancel()
 {
-  if (m_embedded) {
-    resetFromSettings();
-    return;
-  }
   QDialog::reject();
 }
 
 void ServerConfigDialog::setCurrentTab(int index)
 {
   ui->tabWidget->setCurrentIndex(index);
-}
-
-void ServerConfigDialog::setEmbedded(bool embedded)
-{
-  m_embedded = embedded;
-  if (!embedded) {
-    return;
-  }
-  setWindowFlags(Qt::Widget);
-  ui->tabWidget->tabBar()->hide();
-  disconnect(m_buttonBox, nullptr, this, nullptr);
-  connect(m_buttonBox, &SettingsDialogButtonBox::accepted, this, &ServerConfigDialog::saveSettings);
-  connect(m_buttonBox, &SettingsDialogButtonBox::rejected, this, &ServerConfigDialog::cancel);
-  connect(m_buttonBox, &SettingsDialogButtonBox::reset, this, &ServerConfigDialog::resetFromSettings);
-  connect(m_buttonBox, &SettingsDialogButtonBox::restoreDefault, this, &ServerConfigDialog::restoreFromDefaults);
+  setWindowTitle(index == 0 ? tr("Hotkeys & Actions") : tr("Advanced"));
 }
 
 void ServerConfigDialog::addHotkey()
@@ -255,6 +210,7 @@ void ServerConfigDialog::toggleClipboard(bool enabled)
 
   setButtonBoxEnabledButtons();
 }
+
 void ServerConfigDialog::toggleHeartbeat(bool enabled)
 {
   m_enableHeartbeat = enabled;
@@ -269,12 +225,14 @@ void ServerConfigDialog::setHeartbeat(int rate)
   m_heartbeatRate = rate;
   setButtonBoxEnabledButtons();
 }
+
 void ServerConfigDialog::listActionsSelectionChanged(const QItemSelection &selected, const QItemSelection &)
 {
   bool enabled = !selected.isEmpty();
   ui->btnEditAction->setEnabled(enabled);
   ui->btnRemoveAction->setEnabled(enabled);
 }
+
 void ServerConfigDialog::toggleSwitchDelay(bool enable)
 {
   m_enableSwitchDelay = enable;
@@ -305,16 +263,7 @@ void ServerConfigDialog::toggleLockToComputer(bool disabled)
   m_disableLockToComputer = disabled;
   setButtonBoxEnabledButtons();
 }
-void ServerConfigDialog::addClient()
-{
-  addComputer("", false);
-}
 
-void ServerConfigDialog::onComputerRemoved()
-{
-  ui->lblNewComputer->setEnabled(true);
-  setButtonBoxEnabledButtons();
-}
 void ServerConfigDialog::loadFromConfig()
 {
   m_protocol = Settings::networkProtocol();
@@ -331,27 +280,12 @@ void ServerConfigDialog::loadFromConfig()
   m_enableClipboard = Settings::value(Settings::Server::EnableClipboard).toBool();
   m_clipboardSize = Settings::value(Settings::Server::ClipboardSize).toUInt();
 
-
   refreshControls();
 
   ui->listHotkeys->clear();
   for (const Hotkey &hotkey : std::as_const(serverConfig().hotkeys()))
     ui->listHotkeys->addItem(hotkey.text());
 
-  ui->computerSetupView->setModel(&m_computerSetupModel);
-
-  auto &computers = serverConfig().computers();
-  auto server = std::ranges::find_if(computers, [this](const Computer &computer) {
-    return (computer.name() == serverConfig().getServerName());
-  });
-
-  if (server == computers.end()) {
-    Computer serverComputer(serverConfig().getServerName());
-    serverComputer.markAsServer();
-    model().computer(m_columns / 2, m_rows / 2) = serverComputer;
-  } else {
-    server->markAsServer();
-  }
   updateControls();
 }
 
@@ -359,10 +293,6 @@ void ServerConfigDialog::resetFromSettings()
 {
   m_serverConfig = m_originalServerConfig;
   loadFromConfig();
-  if (ui->tabWidget->currentWidget() == ui->tabComputers) {
-    ui->computerSetupView->reset();
-    ui->computerSetupView->update();
-  }
 }
 
 void ServerConfigDialog::refreshControls()
@@ -384,8 +314,7 @@ void ServerConfigDialog::initConnections() const
   connect(m_buttonBox, &SettingsDialogButtonBox::rejected, this, &ServerConfigDialog::cancel);
   connect(m_buttonBox, &SettingsDialogButtonBox::reset, this, &ServerConfigDialog::resetFromSettings);
   connect(m_buttonBox, &SettingsDialogButtonBox::restoreDefault, this, &ServerConfigDialog::restoreFromDefaults);
-  connect(ui->tabWidget, &QTabWidget::currentChanged, this, &ServerConfigDialog::setButtonBoxEnabledButtons);
-  connect(ui->lblRemoveComputer, &RemoveComputerWidget::computerRemoved, this, &ServerConfigDialog::onComputerRemoved);
+
   connect(ui->btnNewHotkey, &QPushButton::clicked, this, &ServerConfigDialog::addHotkey);
   connect(ui->btnEditHotkey, &QPushButton::clicked, this, &ServerConfigDialog::editHotkey);
   connect(ui->btnRemoveHotkey, &QPushButton::clicked, this, &ServerConfigDialog::removeHotkey);
@@ -414,10 +343,6 @@ void ServerConfigDialog::initConnections() const
       ui->cbDefaultLockToComputerState, &QCheckBox::toggled, this, &ServerConfigDialog::toggleDefaultLockToComputerState
   );
   connect(ui->cbDisableLockToComputer, &QCheckBox::toggled, this, &ServerConfigDialog::toggleLockToComputer);
-  connect(
-      &m_computerSetupModel, &ComputerSetupModel::computersChanged, this,
-      &ServerConfigDialog::setButtonBoxEnabledButtons
-  );
   connect(Settings::instance(), &Settings::settingsWritableChanged, this, &ServerConfigDialog::updateControls);
 }
 
@@ -447,20 +372,6 @@ void ServerConfigDialog::restoreFromDefaults()
 
   refreshControls();
   updateControls();
-}
-bool ServerConfigDialog::addComputer(const QString &clientName, bool doSilent)
-{
-  bool isAccepted = false;
-  Computer newComputer(clientName);
-
-  if (ComputerSettingsDialog dlg(this, &newComputer, &model().m_computers);
-      doSilent || dlg.exec() == QDialog::Accepted) {
-    model().addComputer(newComputer);
-    isAccepted = true;
-  }
-
-  ui->lblNewComputer->setEnabled(!model().isFull());
-  return isAccepted;
 }
 
 bool ServerConfigDialog::isGeneralConfigModified() const
@@ -494,5 +405,5 @@ void ServerConfigDialog::setButtonBoxEnabledButtons() const
   const bool writable = Settings::isWritable();
   m_buttonBox->enableSave(writable && (isGeneralConfigModified() || !(m_originalServerConfig == m_serverConfig)));
   m_buttonBox->enableReset(writable && (isGeneralConfigModified() || !(m_originalServerConfig == m_serverConfig)));
-  m_buttonBox->enableRestoreDefaults(writable && !isGeneralConfigDefault() && ui->tabWidget->currentIndex() == 2);
+  m_buttonBox->enableRestoreDefaults(writable && !isGeneralConfigDefault() && ui->tabWidget->currentIndex() == 1);
 }

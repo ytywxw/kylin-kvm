@@ -10,7 +10,6 @@
 #include <QWidget>
 
 class QPlainTextEdit;
-class QTemporaryFile;
 
 class LogWidget : public QWidget
 {
@@ -18,8 +17,6 @@ class LogWidget : public QWidget
 public:
   explicit LogWidget(QWidget *parent = nullptr);
   void appendLine(const QString &msg);
-  void findNext(const QString &text);
-  void findPrevious(const QString &text);
 
 private:
   QPlainTextEdit *m_textLog = nullptr;

@@ -253,3 +253,22 @@ stack->addWidget(dialog);    // QDialog 本身就是 QWidget，可直接入栈
   左键只负责把窗口叫出来并置顶，不再做"打开/关闭"切换
 - 单实例：从开始菜单再次启动时只 ping 已有实例让它置顶，不再弹「已在运行」提示
 - 名称：窗口标题、托盘提示、桌面项 `Name` 全部为「麒麟跨屏键鼠」
+
+---
+
+## 13. 配色与弹窗重构（2026-12-01）
+
+- **新配色**：窗口 `#F5F6F8`、卡片 `#FFFFFF`、描边 `#E6E9EF`、主色 `#2E6BE6`、
+  正文 `#1D2430`、次要 `#6B7684`。主界面与所有弹窗共用同一套 QSS，不再出现"页面一种观感、弹窗另一种"。
+  注意 QSS 不支持 `:not(...)`，用 `:hover:!selected`。
+- **主界面**：顶部固定显示 指纹 / 本机名 / 本机 IP（`ipChip` 样式，灰底圆角）；
+  服务端地址输入框移进客户端卡片（placeholder「服务端 IP 地址」）；
+  「配置客户端」按钮删除。启动/连接期间两张模式卡片 `setEnabled(false)`，禁止切角色。
+- **配置服务端** = 新的 `ScreenLayoutDialog`：只有一个网格，本机在中心，新接入的客户端自动进布局，
+  拖动即写回配置并重启 core；没有底部按钮（`ServerConfigDialog` 里的 Computers 页已删除）。
+- **热键与动作 / 高级** → `ServerConfigDialog` 仅剩这两页，页签条常藏，从主界面右下角按钮进入。
+  窗口用默认 `QDialog` 标志（原来少了 `WindowCloseButtonHint`，标题栏关闭按钮点不动，要关两次）。
+- **日志**：`LogView`（QPlainTextEdit 子类）隐藏滚动条但保留滚轮，Shift+滚轮横向滚动；
+  右键无选中时先选中该行，菜单只有「复制」；时间戳灰、ERROR 红、WARNING 橙。
+  日志不再套内层边框（`QPlainTextEdit#logText { border: none; background: transparent; }`），
+  隐藏滚动条后右下角的方块（corner widget）也一起消失。

@@ -9,18 +9,72 @@
 #include <gui/Logger.h>
 #include <gui/StyleUtils.h>
 
+#include <QAction>
+#include <QContextMenuEvent>
+#include <QMenu>
 #include <QPlainTextEdit>
+#include <QRegularExpression>
+#include <QScrollBar>
 #include <QVBoxLayout>
+#include <QWheelEvent>
 
-LogWidget::LogWidget(QWidget *parent) : QWidget{parent}, m_textLog{new QPlainTextEdit(this)}
+namespace {
+
+/// @brief 日志文本视图：隐藏滚动条但保留滚轮，右键只提供「复制」。
+class LogView : public QPlainTextEdit
 {
-  m_textLog->setReadOnly(true);
-  m_textLog->setMaximumBlockCount(10000);
-  m_textLog->setLineWrapMode(QPlainTextEdit::NoWrap);
+public:
+  explicit LogView(QWidget *parent) : QPlainTextEdit(parent)
+  {
+    setReadOnly(true);
+    setMaximumBlockCount(10000);
+    setLineWrapMode(QPlainTextEdit::NoWrap);
+    setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    setFrameShape(QFrame::NoFrame);
+    setObjectName(QStringLiteral("logText"));
+  }
+
+protected:
+  void wheelEvent(QWheelEvent *event) override
+  {
+    // Shift + 滚轮 → 横向滚动；普通滚轮 → 纵向滚动（滚动条隐藏但依然可用）
+    if ((event->modifiers() & Qt::ShiftModifier) != 0) {
+      const int delta = event->angleDelta().y() != 0 ? event->angleDelta().y() : event->angleDelta().x();
+      auto *bar = horizontalScrollBar();
+      bar->setValue(bar->value() - delta);
+      event->accept();
+      return;
+    }
+    QPlainTextEdit::wheelEvent(event);
+  }
+
+  void contextMenuEvent(QContextMenuEvent *event) override
+  {
+    // 没有选中内容时，先把右键那一行选上再弹菜单
+    if (!textCursor().hasSelection()) {
+      auto cursor = cursorForPosition(event->pos());
+      cursor.select(QTextCursor::BlockUnderCursor);
+      setTextCursor(cursor);
+    }
+
+    QMenu menu(this);
+    auto *copyAction = menu.addAction(tr("Copy"));
+    if (menu.exec(event->globalPos()) == copyAction) {
+      copy();
+    }
+  }
+};
+
+} // namespace
+
+LogWidget::LogWidget(QWidget *parent) : QWidget{parent}, m_textLog{new LogView(this)}
+{
   m_textLog->setFont(fixedFont());
 
   auto layout = new QVBoxLayout;
   layout->setContentsMargins(0, 0, 0, 0);
+  layout->setSpacing(0);
   layout->addWidget(m_textLog);
 
   setLayout(layout);
@@ -30,27 +84,35 @@ LogWidget::LogWidget(QWidget *parent) : QWidget{parent}, m_textLog{new QPlainTex
 
 void LogWidget::appendLine(const QString &msg)
 {
-  m_textLog->appendPlainText(msg);
-}
+  // 行内着色：时间戳灰、ERROR 红、WARNING 橙，其余用正文色
+  static const auto kTimestamp = QRegularExpression(QStringLiteral("^\\[[^\\]]+\\]"));
+  static const auto kLevel = QRegularExpression(QStringLiteral("^\\[[^\\]]+\\]\\s*([A-Z]+)"));
 
-void LogWidget::findNext(const QString &text)
-{
-  if (text.isEmpty())
-    return;
+  QString color;
 
-  if (!m_textLog->find(text)) {
-    m_textLog->moveCursor(QTextCursor::Start);
-    m_textLog->find(text);
+  const auto levelMatch = kLevel.match(msg);
+  if (levelMatch.hasMatch()) {
+    const auto level = levelMatch.captured(1);
+    if (level == QLatin1String("ERROR") || level == QLatin1String("FATAL")) {
+      color = QStringLiteral("#C0392B");
+    } else if (level == QLatin1String("WARNING")) {
+      color = QStringLiteral("#B9770E");
+    } else if (level == QLatin1String("DEBUG") || level == QLatin1String("VERBOSE")) {
+      color = QStringLiteral("#8A94A3");
+    }
   }
-}
 
-void LogWidget::findPrevious(const QString &text)
-{
-  if (text.isEmpty())
-    return;
-
-  if (!m_textLog->find(text, QTextDocument::FindBackward)) {
-    m_textLog->moveCursor(QTextCursor::End);
-    m_textLog->find(text, QTextDocument::FindBackward);
+  QString text = msg.toHtmlEscaped();
+  const auto stampMatch = kTimestamp.match(msg);
+  if (stampMatch.hasMatch()) {
+    const auto stampText = stampMatch.captured(0);
+    text = QStringLiteral(R"(<span style="color:#9AA5B4;">%1</span>%2)")
+               .arg(stampText.toHtmlEscaped(), msg.mid(stampText.size()).toHtmlEscaped());
   }
+
+  if (!color.isEmpty()) {
+    text = QStringLiteral(R"(<span style="color:%1;">%2</span>)").arg(color, text);
+  }
+
+  m_textLog->appendHtml(text);
 }

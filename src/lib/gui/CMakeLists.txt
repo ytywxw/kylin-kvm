@@ -46,9 +46,6 @@ add_library(${target} STATIC
   dialogs/ActionDialog.cpp
   dialogs/ActionDialog.h
   dialogs/ActionDialog.ui
-  dialogs/ClientConfigDialog.h
-  dialogs/ClientConfigDialog.cpp
-  dialogs/ClientConfigDialog.ui
   dialogs/ComputerSettingsDialog.cpp
   dialogs/ComputerSettingsDialog.h
   dialogs/ComputerSettingsDialog.ui
@@ -57,6 +54,9 @@ add_library(${target} STATIC
   dialogs/HotkeyDialog.cpp
   dialogs/HotkeyDialog.h
   dialogs/HotkeyDialog.ui
+  dialogs/ScreenLayoutDialog.cpp
+  dialogs/ScreenLayoutDialog.h
+  dialogs/ScreenLayoutDialog.ui
   dialogs/ServerConfigDialog.cpp
   dialogs/ServerConfigDialog.h
   dialogs/ServerConfigDialog.ui

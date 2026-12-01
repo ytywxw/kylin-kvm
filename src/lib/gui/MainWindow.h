@@ -88,7 +88,6 @@ private:
   void coreProcessStateChanged(ProcessState state);
 
   void trayIconActivated(QSystemTrayIcon::ActivationReason reason);
-  void serverConnectionConfigureClient(const QString &clientName);
 
   void clearSettings();
   void openSettings();
@@ -123,8 +122,7 @@ private:
   void updateFingerprintButton();
   void updateComputerName();
   void saveSettings() const;
-  void showConfigureServer(const QString &message);
-  void showConfigureClient();
+  void openScreenLayout();
   void restoreWindow();
   void setupControls();
   void updateStatus();
@@ -164,8 +162,6 @@ private:
   ServerConfig m_serverConfig;
   deskflow::gui::CoreProcess m_coreProcess;
   QSet<QString> m_ignoredClients;
-  bool m_newClientPromptShowing = false;
-  bool m_serverConfigDialogVisible = false;
   QStringList m_checkedClients;
   QStringList m_checkedServers;
   QSystemTrayIcon *m_trayIcon = nullptr;

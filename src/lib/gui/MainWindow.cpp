@@ -14,8 +14,8 @@
 #include "StyleUtils.h"
 
 #include "dialogs/AboutDialog.h"
-#include "dialogs/ClientConfigDialog.h"
 #include "dialogs/FingerprintDialog.h"
+#include "dialogs/ScreenLayoutDialog.h"
 #include "dialogs/ServerConfigDialog.h"
 #include "dialogs/SettingsDialog.h"
 
@@ -156,7 +156,6 @@ void MainWindow::setupControls()
   secureSocket(false);
 
   ui->btnConfigureServer->setIcon(QIcon::fromTheme(QStringLiteral("configure")));
-  ui->btnConfigureClient->setIcon(QIcon::fromTheme(QStringLiteral("configure")));
 
   if (Settings::value(Settings::Core::LastVersion).toString() != kVersion) {
     Settings::setValue(Settings::Core::LastVersion, kVersion);
@@ -223,9 +222,6 @@ void MainWindow::connectSlots()
   connect(ui->cbHostname->lineEdit(), &QLineEdit::returnPressed, ui->btnToggleCore, &QPushButton::click);
   connect(ui->cbHostname, &QComboBox::editTextChanged, this, &MainWindow::remoteHostChanged);
 
-  connect(ui->btnConfigureServer, &QPushButton::clicked, this, [this] { showConfigureServer(""); });
-  connect(ui->btnConfigureClient, &QPushButton::clicked, this, [this] { showConfigureClient(); });
-  connect(ui->lblComputerName, &QLabel::linkActivated, this, &MainWindow::openSettings);
 
   connect(ui->rbModeServer, &QRadioButton::toggled, this, &MainWindow::coreModeToggled);
   connect(ui->rbModeClient, &QRadioButton::toggled, this, &MainWindow::coreModeToggled);
@@ -265,16 +261,12 @@ void MainWindow::setupUiWiring()
   ui->cardClient->installEventFilter(this);
   connect(ui->btnConfigureServer, &QPushButton::clicked, this, [this] {
     selectMode(true);
-    openServerConfig(0);
-  });
-  connect(ui->btnConfigureClient, &QPushButton::clicked, this, [this] {
-    selectMode(false);
-    showConfigureClient();
+    openScreenLayout();
   });
 
   // 底部三个入口，都是弹窗
-  connect(ui->btnHotkeys, &QPushButton::clicked, this, [this] { openServerConfig(1); });
-  connect(ui->btnAdvanced, &QPushButton::clicked, this, [this] { openServerConfig(2); });
+  connect(ui->btnHotkeys, &QPushButton::clicked, this, [this] { openServerConfig(0); });
+  connect(ui->btnAdvanced, &QPushButton::clicked, this, [this] { openServerConfig(1); });
   connect(ui->btnSettings, &QPushButton::clicked, this, &MainWindow::openSettings);
 
   updateModeCards();
@@ -282,6 +274,10 @@ void MainWindow::setupUiWiring()
 
 void MainWindow::selectMode(bool server)
 {
+  // 运行中不允许切角色，避免 core 在运行状态被换掉
+  if (m_coreProcess.isStarted()) {
+    return;
+  }
   if (server)
     ui->rbModeServer->setChecked(true);
   else
@@ -474,12 +470,17 @@ void MainWindow::updateModeControls()
   const bool isServer = mode == Settings::CoreMode::Server;
   const bool isClient = mode == Settings::CoreMode::Client;
 
-  // 服务端：顶部显示本机 IP；客户端：顶部换成「服务端 IP」输入框
-  ui->lblIpAddresses->setVisible(isServer);
+  // 顶部始终显示本机信息；服务端地址输入框在客户端卡片里
+  ui->lblIpAddresses->setVisible(true);
   ui->cbHostname->setVisible(isClient);
 
   updateModeCards();
   toggleCanRunCore(canRunCore());
+
+  // 启动/连接中锁定角色切换
+  const bool locked = m_coreProcess.isStarted();
+  ui->cardServer->setEnabled(!locked);
+  ui->cardClient->setEnabled(!locked);
 
   if (ui->lblIpAddresses->isVisible())
     updateNetworkInfo();
@@ -545,20 +546,6 @@ void MainWindow::updateNetworkInfo()
   else
     updateIpLabel({Settings::value(Settings::Core::Interface).toString()});
 }
-
-void MainWindow::serverConnectionConfigureClient(const QString &clientName)
-{
-  m_serverConfigDialogVisible = true;
-  ServerConfigDialog dialog(this, m_serverConfig);
-  if (dialog.addClient(clientName) && dialog.exec() == QDialog::Accepted) {
-    m_coreProcess.restart();
-  }
-  m_serverConfigDialogVisible = false;
-}
-
-//////////////////////////////////////////////////////////////////////////////
-// End slots
-//////////////////////////////////////////////////////////////////////////////
 
 void MainWindow::open()
 {
@@ -678,26 +665,20 @@ void MainWindow::handleUnrecognisedClient(const QString &clientName)
     return;
   }
 
-  if (m_newClientPromptShowing || m_serverConfigDialogVisible)
-    return;
-
   if (Settings::value(Settings::Server::ExternalConfig).toBool())
     return;
 
   if (m_serverConfig.isFull() || m_serverConfig.computerExists(clientName))
     return;
 
-  m_newClientPromptShowing = true;
+  // 接入的客户端直接进屏幕布局，不再弹窗询问
+  qDebug().noquote() << "auto adding client to layout:" << clientName;
+  m_serverConfig.addClient(clientName);
+  m_serverConfig.commit();
+  Settings::save();
 
-  showAndActivate();
-
-  if (deskflow::gui::messages::showNewClientPrompt(this, clientName)) {
-    serverConnectionConfigureClient(clientName);
-  } else {
-    m_ignoredClients.insert(clientName);
-  }
-
-  m_newClientPromptShowing = false;
+  // 新屏幕要生效需要重新读取配置
+  m_coreProcess.restart();
 }
 
 void MainWindow::handleConnectionRefused(deskflow::core::ConnectionRefusal reason)
@@ -964,21 +945,17 @@ void MainWindow::updateText()
   m_actionTrayQuit->setShortcut(QKeySequence());
 }
 
-void MainWindow::showConfigureServer(const QString &message)
+void MainWindow::openScreenLayout()
 {
-  Q_UNUSED(message);
-  openServerConfig(0);
-}
-
-void MainWindow::showConfigureClient()
-{
-  ClientConfigDialog dialog(this);
-  if (dialog.exec() == QDialog::Accepted) {
-    applyConfig();
+  ScreenLayoutDialog dialog(this, m_serverConfig);
+  // 拖动即写回配置：窗口开着的时候就重启 core 让新布局生效
+  connect(&dialog, &ScreenLayoutDialog::layoutChanged, this, [this] {
     if (m_coreProcess.isStarted()) {
       m_coreProcess.restart();
     }
-  }
+  });
+  dialog.exec();
+  updateModeControls();
 }
 
 void MainWindow::secureSocket(bool secureSocket)
@@ -1070,12 +1047,12 @@ void MainWindow::updateIpLabel(const QStringList &addresses)
   const bool fixedIP = !Settings::value(Settings::Core::Interface).toString().isEmpty();
 
   if (!fixedIP && addresses.isEmpty() && !serverStarted || (serverStarted && m_serverStartSuggestedIP.isEmpty())) {
-    ui->lblIpAddresses->setText(colorText.arg(palette().linkVisited().color().name(), tr("No IP Detected")));
+    ui->lblIpAddresses->setText(tr("Local IP: ") + tr("not detected"));
     ui->lblIpAddresses->setToolTip(tr("Unable to detect an IP address. Check your network connection is active."));
     return;
   }
 
-  QString labelText = fixedIP ? tr("Using IP: ") : tr("Suggested IP: ");
+  QString labelText = tr("Local IP: ");
   QString toolTipText = tr("<p>If connecting via the hostname fails, try %1</p>");
 
   const bool filterIpList = (serverStarted || fixedIP);

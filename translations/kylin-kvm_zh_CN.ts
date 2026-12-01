@@ -116,41 +116,6 @@ p, li { white-space: pre-wrap; }
     </message>
 </context>
 <context>
-    <name>ClientConfigDialog</name>
-    <message>
-        <source>Client Configuration</source>
-        <translation>客户端配置</translation>
-    </message>
-    <message>
-        <source>Scroll Modifiers</source>
-        <translation>滚动修饰键</translation>
-    </message>
-    <message>
-        <source>Invert</source>
-        <translation>反转</translation>
-    </message>
-    <message>
-        <source>Horizontal Scroll</source>
-        <translation>水平滚动</translation>
-    </message>
-    <message>
-        <source>Vertical Scroll</source>
-        <translation>垂直滚动</translation>
-    </message>
-    <message>
-        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Allow the client to slow the rate it attempts to reconnect to the server when connections attempts are failing. The delay between connection attempts will  start at 1 second intervals and can be a maxium of 5 minutes between connection attempts.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;连接失败时，允许客户端降低重连的频率。两次连接尝试之间的间隔从 1 秒开始，最长可达 5 分钟。&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
-    </message>
-    <message>
-        <source>Use dynamic reconnection time based on connection attempts</source>
-        <translation>根据连接尝试次数动态调整重连时间</translation>
-    </message>
-    <message>
-        <source>Clear Server History</source>
-        <translation>清除服务器历史记录</translation>
-    </message>
-</context>
-<context>
     <name>ComputerSettingsDialog</name>
     <message>
         <source>Computer settings</source>
@@ -315,6 +280,13 @@ Do you want to connect to the server?
     </message>
 </context>
 <context>
+    <name>LogView</name>
+    <message>
+        <source>Copy</source>
+        <translation>复制</translation>
+    </message>
+</context>
+<context>
     <name>MainWindow</name>
     <message>
         <source>&amp;Configure Server</source>
@@ -361,16 +333,8 @@ Do you want to connect to the server?
         <translation>&lt;p&gt;连接到服务器“%1”失败。&lt;/p&gt;&lt;p&gt;一个同名的客户端已连接到服务器。&lt;/p&gt;请确保您使用的名称唯一，且只有一个客户端进程实例在运行。&lt;/p&gt;</translation>
     </message>
     <message>
-        <source>No IP Detected</source>
-        <translation>未检测到 IP</translation>
-    </message>
-    <message>
         <source>Unable to detect an IP address. Check your network connection is active.</source>
         <translation>无法检测到 IP 地址。请检查您的网络连接是否正常。</translation>
-    </message>
-    <message>
-        <source>Using IP: </source>
-        <translation>使用 IP：</translation>
     </message>
     <message>
         <source>&lt;p&gt;If connecting via the hostname fails, try %1&lt;/p&gt;</source>
@@ -400,14 +364,6 @@ A bound IP is now invalid, you may need to restart the server.</source>
     <message>
         <source>%1 Connection Error</source>
         <translation>%1 连接错误</translation>
-    </message>
-    <message>
-        <source>Suggested IP: </source>
-        <translation>建议 IP：</translation>
-    </message>
-    <message>
-        <source>&amp;Configure Client</source>
-        <translation>配置客户端(&amp;C)</translation>
     </message>
     <message>
         <source>read</source>
@@ -482,6 +438,14 @@ Additionally, check you are able to %1 the server config file: %2</source>
     <message>
         <source>Server IP address</source>
         <translation>服务端 IP 地址</translation>
+    </message>
+    <message>
+        <source>Local IP: </source>
+        <translation>本机 IP：</translation>
+    </message>
+    <message>
+        <source>not detected</source>
+        <translation>未检测到</translation>
     </message>
 </context>
 <context>
@@ -617,26 +581,17 @@ Additionally, check you are able to %1 the server config file: %2</source>
     </message>
 </context>
 <context>
+    <name>ScreenLayoutDialog</name>
+    <message>
+        <source>Screen Layout</source>
+        <translation>屏幕布局</translation>
+    </message>
+</context>
+<context>
     <name>ServerConfigDialog</name>
     <message>
         <source>Server Configuration</source>
         <translation>服务器配置</translation>
-    </message>
-    <message>
-        <source>Computers</source>
-        <translation>计算机</translation>
-    </message>
-    <message>
-        <source>Drag a computer from the grid to the trashcan to remove it.</source>
-        <translation>将计算机从网格拖到垃圾桶以将其移除。</translation>
-    </message>
-    <message>
-        <source>Configure the layout of your computer displays by dragging to where you want.</source>
-        <translation>通过将计算机显示器拖动到所需位置来配置布局。</translation>
-    </message>
-    <message>
-        <source>Drag to the grid to add a new computer.</source>
-        <translation>拖动到网格以添加新计算机。</translation>
     </message>
     <message>
         <source>Hotkeys</source>
@@ -717,6 +672,10 @@ Additionally, check you are able to %1 the server config file: %2</source>
     <message>
         <source>Enable lock to computer at startup</source>
         <translation>启动时锁定到该屏幕</translation>
+    </message>
+    <message>
+        <source>Hotkeys &amp; Actions</source>
+        <translation>热键与动作</translation>
     </message>
 </context>
 <context>
