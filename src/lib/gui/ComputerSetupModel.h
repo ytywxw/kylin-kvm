@@ -8,6 +8,7 @@
 #pragma once
 
 #include <QAbstractTableModel>
+#include <QHash>
 #include <QList>
 #include <QString>
 #include <QStringList>
@@ -53,6 +54,12 @@ public:
   QMimeData *mimeData(const QModelIndexList &indexes) const override;
   bool isFull() const;
 
+  /// @brief 已知的机器地址（名称 -> IP），用于色块上显示 IP
+  void setKnownIps(const QHash<QString, QString> &ips)
+  {
+    m_ips = ips;
+  }
+
 Q_SIGNALS:
   void computersChanged();
 
@@ -81,6 +88,7 @@ private:
   static constexpr int kMaxGridSize = 100;
 
   ComputerList &m_computers;
+  QHash<QString, QString> m_ips;
   int m_NumColumns;
   int m_NumRows;
 

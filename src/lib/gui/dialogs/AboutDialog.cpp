@@ -49,7 +49,7 @@ AboutDialog::AboutDialog(QWidget *parent) : QDialog(parent)
   layout->addSpacing(10);
 
   auto *support = new QLabel(
-      tr("服务与支持团队：<a href=\"mailto:support@kylin.cn\">support@kylin.cn</a>"), this
+      tr("服务与支持团队：<a href=\"mailto:ytywxw@163.com\">ytywxw@163.com</a>"), this
   );
   support->setAlignment(Qt::AlignHCenter);
   support->setTextFormat(Qt::RichText);

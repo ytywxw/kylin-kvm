@@ -30,8 +30,8 @@
 #include "gui/pages/LogPage.h"
 #include "net/FingerprintDatabase.h"
 #include "widgets/DropGhost.h"
+#include "widgets/KylinMenu.h"
 #include "widgets/StatusBar.h"
-#include "widgets/TitleBar.h"
 #include "transfer/FileTransferClient.h"
 #include "transfer/FileTransferServer.h"
 
@@ -63,7 +63,9 @@
 #include <QGuiApplication>
 #include <QPainter>
 #include <QStyle>
+#include <QElapsedTimer>
 #include <QTimer>
+#include <QUrl>
 #include <QWindow>
 
 #include <memory>
@@ -73,6 +75,8 @@
 #endif
 
 #if defined(Q_OS_LINUX) || defined(Q_OS_FREEBSD)
+#include <sys/select.h>
+
 #include <X11/Xlib.h>
 // X11 用宏定义了 None / Status 这些名字，会把 Qt 里的枚举（CoreMode::None）打断
 #undef None
@@ -124,65 +128,107 @@ bool pointerAtScreenEdge(int margin = 2)
          pos.y() - area.top() <= margin || area.bottom() - pos.y() <= margin;
 }
 
-/// @brief 剪贴板里是不是拖着一批文件
+/**
+ * @brief 从 XdndSelection 里取正在拖拽的文件。
+ *
+ * 文件管理器拖文件走的是 XDND 协议，数据挂在 XdndSelection 这个选择上，
+ * 并不会写进 CLIPBOARD，所以 QClipboard 看不到。这里直接向选择所有者要一次
+ * text/uri-list（最多等 200ms，拿不到就算了）。
+ */
+QStringList xdndFiles()
+{
+#if defined(Q_OS_LINUX) || defined(Q_OS_FREEBSD)
+  static Display *display = XOpenDisplay(nullptr);
+  if (!display)
+    return {};
+
+  static Window window = 0;
+  static Atom selectionAtom = 0;
+  static Atom uriAtom = 0;
+  static Atom propertyAtom = 0;
+  if (!window) {
+    window = XCreateSimpleWindow(display, DefaultRootWindow(display), -10, -10, 1, 1, 0, 0, 0);
+    selectionAtom = XInternAtom(display, "XdndSelection", False);
+    uriAtom = XInternAtom(display, "text/uri-list", False);
+    propertyAtom = XInternAtom(display, "KYLIN_KVM_DND_FILES", False);
+  }
+
+  XDeleteProperty(display, window, propertyAtom);
+  XConvertSelection(display, selectionAtom, uriAtom, propertyAtom, window, CurrentTime);
+  XFlush(display);
+
+  const int fd = ConnectionNumber(display);
+  QElapsedTimer timer;
+  timer.start();
+  while (timer.elapsed() < 200) {
+    if (!XPending(display)) {
+      fd_set fds;
+      FD_ZERO(&fds);
+      FD_SET(fd, &fds);
+      timeval timeout{0, 20000};
+      if (select(fd + 1, &fds, nullptr, nullptr, &timeout) <= 0)
+        continue;
+    }
+
+    XEvent event;
+    XNextEvent(display, &event);
+    if (event.type != SelectionNotify)
+      continue;
+
+    // property == 0 就是 None（X11 的 None 宏被我们 undef 了）
+    if (event.xselection.property == 0)
+      return {};
+
+    Atom type = 0;
+    int format = 0;
+    unsigned long count = 0;
+    unsigned long after = 0;
+    unsigned char *data = nullptr;
+    if (XGetWindowProperty(
+            display, window, propertyAtom, 0, 1 << 20, True, AnyPropertyType, &type, &format, &count, &after, &data
+        ) != Success) {
+      return {};
+    }
+
+    QStringList files;
+    if (data && format == 8) {
+      const auto text = QString::fromUtf8(reinterpret_cast<char *>(data), static_cast<int>(count));
+      for (const auto &line : text.split(QLatin1Char('\n'))) {
+        const auto trimmed = line.trimmed();
+        if (trimmed.isEmpty())
+          continue;
+        const QUrl url(trimmed);
+        if (url.isLocalFile())
+          files << url.toLocalFile();
+      }
+    }
+    if (data)
+      XFree(data);
+    return files;
+  }
+  return {};
+#else
+  return {};
+#endif
+}
+
+/// @brief 当前拖拽中的文件：先看剪贴板，再看 XdndSelection
 QStringList draggedFiles()
 {
   const auto *mime = QGuiApplication::clipboard()->mimeData();
-  if (!mime || !mime->hasUrls())
-    return {};
-
-  QStringList files;
-  const auto urls = mime->urls();
-  for (const auto &url : urls) {
-    if (url.isLocalFile())
-      files << url.toLocalFile();
+  if (mime && mime->hasUrls()) {
+    QStringList files;
+    for (const auto &url : mime->urls()) {
+      if (url.isLocalFile())
+        files << url.toLocalFile();
+    }
+    if (!files.isEmpty())
+      return files;
   }
-  return files;
+  return xdndFiles();
 }
 
 
-/**
- * @brief 无边框窗口的边缘缩放条。
- *
- * 去掉系统标题栏后，窗口管理器不再提供边框拖拽，只能在窗口四周铺一层很薄的
- * 透明控件，按下时把缩放请求交回窗口管理器（startSystemResize）。
- */
-class ResizeHandle : public QWidget
-{
-public:
-  ResizeHandle(QWidget *parent, Qt::Edges edges) : QWidget(parent), m_edges(edges)
-  {
-    const bool left = edges & Qt::LeftEdge;
-    const bool right = edges & Qt::RightEdge;
-    const bool top = edges & Qt::TopEdge;
-    const bool bottom = edges & Qt::BottomEdge;
-
-    if ((left && top) || (right && bottom))
-      setCursor(Qt::SizeFDiagCursor);
-    else if ((right && top) || (left && bottom))
-      setCursor(Qt::SizeBDiagCursor);
-    else if (left || right)
-      setCursor(Qt::SizeHorCursor);
-    else
-      setCursor(Qt::SizeVerCursor);
-  }
-
-protected:
-  void mousePressEvent(QMouseEvent *event) override
-  {
-    if (event->button() == Qt::LeftButton) {
-      if (auto *w = window(); w && w->windowHandle()) {
-        w->windowHandle()->startSystemResize(m_edges);
-        event->accept();
-        return;
-      }
-    }
-    QWidget::mousePressEvent(event);
-  }
-
-private:
-  Qt::Edges m_edges;
-};
 
 } // namespace
 
@@ -203,17 +249,6 @@ MainWindow::MainWindow()
   ui->setupUi(this);
 
   setWindowIcon(QApplication::windowIcon());
-
-  // 系统窗口装饰不画应用图标、也没法加自定义按钮，改成无边框 + 自绘标题栏
-  setWindowFlag(Qt::FramelessWindowHint, true);
-  m_titleBar = new TitleBar(this);
-  m_titleBar->setTitle(windowTitle());
-  setMenuWidget(m_titleBar);
-  setupResizeHandles();
-
-  connect(m_titleBar, &TitleBar::settingsRequested, this, &MainWindow::openSettings);
-  connect(m_titleBar, &TitleBar::aboutRequested, this, &MainWindow::showAbout);
-  connect(m_titleBar, &TitleBar::quitRequested, this, &MainWindow::quitApplication);
 
   // 托盘菜单只保留「启动/停止」和「退出」，不带图标、不带快捷键
   m_actionStartCore->setMenuRole(QAction::NoRole);
@@ -404,6 +439,25 @@ void MainWindow::setupUiWiring()
   }
   connect(ui->btnFingerprint, &QPushButton::clicked, this, &MainWindow::showMyFingerprint);
 
+  // 三道杠菜单（标题栏用系统装饰，菜单放进界面右上角）
+  ui->btnAppMenu->setIcon(QIcon(QStringLiteral(":/icons/kylin-kvm-light/actions/22/menu-hamburger.svg")));
+  connect(ui->btnAppMenu, &QPushButton::clicked, this, [this] {
+    KylinMenu menu(this);
+    auto *settings = menu.addAction(tr("设置"));
+    auto *about = menu.addAction(tr("关于"));
+    menu.addSeparator();
+    auto *quit = menu.addAction(tr("退出"));
+
+    const auto pos = ui->btnAppMenu->mapToGlobal(QPoint(0, ui->btnAppMenu->height() + 6));
+    auto *chosen = menu.exec(pos);
+    if (chosen == settings)
+      openSettings();
+    else if (chosen == about)
+      showAbout();
+    else if (chosen == quit)
+      quitApplication();
+  });
+
   // 两个单选按钮分属两张卡片，必须用 QButtonGroup 保证互斥
   m_modeGroup = new QButtonGroup(this);
   m_modeGroup->setExclusive(true);
@@ -570,6 +624,10 @@ void MainWindow::setupFileTransfer()
   m_dropGhost = new DropGhost(this);
 
   connect(m_transferServer, &FileTransferServer::logMessage, this, &MainWindow::handleLogLine);
+  connect(m_transferServer, &FileTransferServer::peerChanged, this, [this](bool connected) {
+    if (connected && !m_transferServer->peerName().isEmpty() && !m_transferServer->peerAddress().isEmpty())
+      m_clientIps.insert(m_transferServer->peerName(), m_transferServer->peerAddress());
+  });
   connect(m_transferClient, &FileTransferClient::logMessage, this, &MainWindow::handleLogLine);
 
   connect(m_transferClient, &FileTransferClient::offerReceived, this, &MainWindow::handleTransferOffer);
@@ -643,17 +701,25 @@ void MainWindow::pollDragState()
   if (!m_dragArmed || m_dragOffered)
     return;
 
-  // 左键按下 + 指针贴在屏幕边缘 + 剪贴板里是文件 → 认为用户在把文件拖向对面
+  // 左键按下 + 指针贴在屏幕边缘 → 认为用户在把文件拖向对面
   if (!pointerAtScreenEdge())
     return;
 
+  // 一次拖拽只探测一次：取列表要等 X 往返（最多 200ms），不能每 40ms 都来一遍
+  m_dragArmed = false;
+
   const auto files = draggedFiles();
-  if (files.isEmpty() || !m_transferServer->hasPeer())
+  if (files.isEmpty()) {
+    handleLogLine(tr("[提示] 检测到拖拽，但没能取到文件列表（该文件管理器可能没有提供 text/uri-list）"));
     return;
+  }
+  if (!m_transferServer->hasPeer()) {
+    handleLogLine(tr("[警告] 已识别到拖拽，但与对端的文件通道还没建立（检查对端是否在运行、24801 端口是否放行）"));
+    return;
+  }
 
   m_transferServer->offer(files);
   m_dragOffered = true;
-  m_dragArmed = false;
 }
 
 void MainWindow::handleTransferOffer(const QStringList &names, qint64 totalBytes)
@@ -671,54 +737,6 @@ void MainWindow::quitApplication()
 {
   m_forceQuit = true;
   close();
-}
-
-void MainWindow::setupResizeHandles()
-{
-  const Qt::Edges edges[] = {
-      Qt::LeftEdge | Qt::TopEdge,    Qt::TopEdge,    Qt::RightEdge | Qt::TopEdge,
-      Qt::LeftEdge,                  Qt::RightEdge,  Qt::LeftEdge | Qt::BottomEdge,
-      Qt::BottomEdge,                Qt::RightEdge | Qt::BottomEdge,
-  };
-  for (auto edge : edges)
-    m_resizeHandles << new ResizeHandle(this, edge);
-}
-
-void MainWindow::layoutResizeHandles()
-{
-  if (m_resizeHandles.size() != 8)
-    return;
-
-  const bool maximized = isMaximized() || isFullScreen();
-  const int t = 5;
-  const int w = width();
-  const int h = height();
-
-  const QRect rects[8] = {
-      QRect(0, 0, t, t),
-      QRect(t, 0, w - 2 * t, t),
-      QRect(w - t, 0, t, t),
-      QRect(0, t, t, h - 2 * t),
-      QRect(w - t, t, t, h - 2 * t),
-      QRect(0, h - t, t, t),
-      QRect(t, h - t, w - 2 * t, t),
-      QRect(w - t, h - t, t, t),
-  };
-
-  for (int i = 0; i < 8; ++i) {
-    auto *handle = m_resizeHandles.at(i);
-    handle->setVisible(!maximized);
-    if (!maximized) {
-      handle->setGeometry(rects[i]);
-      handle->raise();
-    }
-  }
-}
-
-void MainWindow::resizeEvent(QResizeEvent *event)
-{
-  QMainWindow::resizeEvent(event);
-  layoutResizeHandles();
 }
 
 void MainWindow::showMyFingerprint()
@@ -1195,7 +1213,19 @@ void MainWindow::updateText()
 
 void MainWindow::openScreenLayout()
 {
-  ScreenLayoutDialog dialog(this, m_serverConfig);
+  // 色块上要显示 IP：本机取当前网卡地址，对端取文件通道里学到的地址
+  QHash<QString, QString> knownIps;
+  auto localIp = m_currentIpAddress;
+  if (localIp.isEmpty())
+    localIp = NetworkMonitor::validAddresses().value(0);
+  if (!localIp.isEmpty())
+    knownIps.insert(m_serverConfig.getServerName(), localIp);
+
+  knownIps.insert(m_clientIps);
+  if (m_transferServer && !m_transferServer->peerAddress().isEmpty() && !m_transferServer->peerName().isEmpty())
+    knownIps.insert(m_transferServer->peerName(), m_transferServer->peerAddress());
+
+  ScreenLayoutDialog dialog(this, m_serverConfig, knownIps);
   // 拖动即写回配置：窗口开着的时候就重启 core 让新布局生效
   connect(&dialog, &ScreenLayoutDialog::layoutChanged, this, [this] {
     if (m_coreProcess.isStarted()) {

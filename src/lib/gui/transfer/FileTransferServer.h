@@ -38,6 +38,14 @@ public:
   void stop();
   [[nodiscard]] bool isListening() const;
   [[nodiscard]] bool hasPeer() const;
+  [[nodiscard]] QString peerName() const
+  {
+    return m_peerName;
+  }
+  [[nodiscard]] QString peerAddress() const
+  {
+    return m_peerAddress;
+  }
 
   /// @brief 开始拖拽：把文件清单发给对端（只发清单，不传内容）
   void offer(const QStringList &paths);
@@ -62,6 +70,8 @@ private:
   QTcpServer *m_server = nullptr;
   QTcpSocket *m_socket = nullptr;
   QByteArray m_buffer;
+  QString m_peerName;
+  QString m_peerAddress;
 
   QStringList m_paths;
   int m_index = -1;

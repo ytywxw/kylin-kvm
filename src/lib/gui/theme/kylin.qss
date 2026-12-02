@@ -146,12 +146,14 @@ QPushButton:default:disabled {
 }
 
 /* 图标按钮去掉按钮外观 */
+QPushButton#btnAppMenu,
 QPushButton#btnFingerprint {
     background: transparent;
     border: none;
     padding: 4px;
 }
 
+QPushButton#btnAppMenu:hover,
 QPushButton#btnFingerprint:hover {
     background-color: #E9EEF7;
     border: none;
@@ -411,12 +413,14 @@ QMenu::indicator {
     left: 8px;
 }
 
+/* 菜单里的对钩是画在白色菜单底上的，必须用深色的那张（check.svg 是白色，专给蓝底复选框用） */
 QMenu::indicator:checked {
-    image: url(:/icons/kylin-kvm-light/actions/16/check.svg);
+    image: url(:/icons/kylin-kvm-light/actions/16/check-dark.svg);
 }
 
 QMenu::item {
-    padding: 6px 26px 6px 14px;
+    /* 左边留出对钩/图标的位置，否则勾会压在文字上 */
+    padding: 6px 26px 6px 30px;
     border-radius: 6px;
 }
 

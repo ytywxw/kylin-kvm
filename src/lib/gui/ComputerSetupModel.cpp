@@ -64,6 +64,9 @@ QVariant ComputerSetupModel::data(const QModelIndex &index, int role) const
     // 供色块委托区分本机（服务端）与其它机器
     return computer(index).isServer();
 
+  case Qt::UserRole + 1:
+    return m_ips.value(computer(index).name());
+
   default:
     break;
   }

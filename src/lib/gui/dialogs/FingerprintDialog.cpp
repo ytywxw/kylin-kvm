@@ -48,8 +48,9 @@ FingerprintDialog::FingerprintDialog(
   auto *bottom = new QHBoxLayout();
   bottom->setContentsMargins(0, 0, 0, 0);
   bottom->setSpacing(8);
-  bottom->addWidget(m_previewButton, 0, Qt::AlignVCenter);
+  // 按钮统一靠右下角
   bottom->addStretch(1);
+  bottom->addWidget(m_previewButton, 0, Qt::AlignVCenter);
 
   if (localMode) {
     setWindowTitle(tr("本机指纹"));

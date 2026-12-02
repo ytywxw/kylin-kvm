@@ -25,6 +25,7 @@ FileTransferClient::FileTransferClient(QObject *parent) : QObject(parent), m_soc
 {
   connect(m_socket, &QTcpSocket::readyRead, this, &FileTransferClient::onReadyRead);
   connect(m_socket, &QTcpSocket::connected, this, [this] {
+    Q_EMIT logMessage(tr("[信息] 已连接主控机的文件传输通道（%1:%2）").arg(m_host).arg(m_port));
     // 说明一下自己是谁，方便主控端日志里对号
     const auto hello = QJsonDocument(QJsonObject{
                                          {QStringLiteral("t"), QStringLiteral("hello")},

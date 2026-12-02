@@ -9,6 +9,7 @@
 #include "config/ServerConfig.h"
 
 #include <QDialog>
+#include <QHash>
 
 namespace Ui {
 class ScreenLayoutDialog;
@@ -20,7 +21,7 @@ class ScreenLayoutDialog : public QDialog
   Q_OBJECT
 
 public:
-  explicit ScreenLayoutDialog(QWidget *parent, ServerConfig &config);
+  explicit ScreenLayoutDialog(QWidget *parent, ServerConfig &config, const QHash<QString, QString> &knownIps = {});
   ~ScreenLayoutDialog() override;
 
 Q_SIGNALS:
@@ -30,6 +31,9 @@ Q_SIGNALS:
 private:
   void ensureServerComputer();
   void applyLayout();
+  void saveLayout();
+
+  bool m_pendingSave = false;
 
   std::unique_ptr<Ui::ScreenLayoutDialog> ui;
   ServerConfig &m_serverConfig;

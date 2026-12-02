@@ -39,18 +39,24 @@ bool FileTransferServer::start(quint16 port)
     Q_EMIT logMessage(tr("[警告] 文件传输端口 %1 未能监听：%2").arg(port).arg(m_server->errorString()));
     return false;
   }
+  Q_EMIT logMessage(tr("[信息] 文件传输通道已就绪（端口 %1）").arg(port));
   return true;
 }
 
 void FileTransferServer::stop()
 {
   resetTransfer();
-  if (m_socket) {
-    m_socket->disconnectFromHost();
-    m_socket->deleteLater();
+
+  // 先断开信号再收尾：disconnectFromHost() 可能同步触发 disconnected，
+  // 那个槽会把 m_socket 置空，之后再 m_socket->deleteLater() 就是野指针
+  if (auto *socket = m_socket) {
     m_socket = nullptr;
+    socket->disconnect(this);
+    socket->disconnectFromHost();
+    socket->deleteLater();
     Q_EMIT peerChanged(false);
   }
+
   if (m_server->isListening())
     m_server->close();
 }
@@ -72,18 +78,26 @@ void FileTransferServer::onNewConnection()
     if (m_socket) {
       m_socket->disconnect(this);
       m_socket->deleteLater();
+      m_socket = nullptr;
     }
     m_socket = socket;
     m_buffer.clear();
+    m_peerName.clear();
+    m_peerAddress = socket->peerAddress().toString();
+    if (m_peerAddress.startsWith(QLatin1String("::ffff:")))
+      m_peerAddress = m_peerAddress.mid(7);
     connect(m_socket, &QTcpSocket::readyRead, this, &FileTransferServer::onReadyRead);
     // 缓冲排空后继续发下一块
     connect(m_socket, &QTcpSocket::bytesWritten, this, &FileTransferServer::pump);
-    connect(m_socket, &QTcpSocket::disconnected, this, [this] {
-      m_socket = nullptr;
+    connect(m_socket, &QTcpSocket::disconnected, this, [this, socket] {
+      if (m_socket == socket)
+        m_socket = nullptr;
       resetTransfer();
       Q_EMIT peerChanged(false);
+      Q_EMIT logMessage(tr("[信息] 文件传输通道已断开"));
     });
     Q_EMIT peerChanged(true);
+    Q_EMIT logMessage(tr("[信息] 对端已连接文件传输通道（%1）").arg(m_peerAddress));
   }
 }
 
@@ -92,10 +106,15 @@ void FileTransferServer::onReadyRead()
   if (!m_socket)
     return;
   m_buffer.append(m_socket->readAll());
-  // 对端只会发 hello 之类的小消息，按行丢掉即可
+  // 对端只会发 hello（说明自己是谁），按行读掉
   int nl = m_buffer.indexOf('\n');
   while (nl >= 0) {
+    const auto line = m_buffer.left(nl);
     m_buffer.remove(0, nl + 1);
+    const auto doc = QJsonDocument::fromJson(line);
+    if (doc.isObject() && doc.object().value(QStringLiteral("t")).toString() == QLatin1String("hello")) {
+      m_peerName = doc.object().value(QStringLiteral("name")).toString();
+    }
     nl = m_buffer.indexOf('\n');
   }
   if (m_buffer.size() > 4096)

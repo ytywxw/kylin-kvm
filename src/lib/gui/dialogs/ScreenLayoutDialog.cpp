@@ -9,8 +9,11 @@
 #include "common/Settings.h"
 
 #include <QStringList>
+#include <QTimer>
 
-ScreenLayoutDialog::ScreenLayoutDialog(QWidget *parent, ServerConfig &config)
+ScreenLayoutDialog::ScreenLayoutDialog(
+    QWidget *parent, ServerConfig &config, const QHash<QString, QString> &knownIps
+)
     : QDialog(parent),
       ui{std::make_unique<Ui::ScreenLayoutDialog>()},
       m_serverConfig(config),
@@ -22,13 +25,19 @@ ScreenLayoutDialog::ScreenLayoutDialog(QWidget *parent, ServerConfig &config)
   ui->setupUi(this);
 
   ensureServerComputer();
+  m_model.setKnownIps(knownIps);
   ui->computerSetupView->setModel(&m_model);
 
   // 拖动/互换位置后立即写回配置，不需要"确定"按钮
   connect(&m_model, &ComputerSetupModel::computersChanged, this, &ScreenLayoutDialog::applyLayout);
 }
 
-ScreenLayoutDialog::~ScreenLayoutDialog() = default;
+ScreenLayoutDialog::~ScreenLayoutDialog()
+{
+  // 拖完马上关窗口时，延迟的那次还没执行，这里补一次，避免丢布局
+  if (m_pendingSave)
+    saveLayout();
+}
 
 void ScreenLayoutDialog::ensureServerComputer()
 {
@@ -54,6 +63,18 @@ void ScreenLayoutDialog::applyLayout()
   if (m_model.m_computers.isEmpty()) {
     return;
   }
+
+  // 写配置 + 通知重启 core 都不轻，放到下一轮事件循环，
+  // 让视图先把色块画到新位置，避免"先消失、再出现"的观感
+  if (m_pendingSave)
+    return;
+  m_pendingSave = true;
+  QTimer::singleShot(0, this, &ScreenLayoutDialog::saveLayout);
+}
+
+void ScreenLayoutDialog::saveLayout()
+{
+  m_pendingSave = false;
 
   // 逐台写回 computer_<name> 分组，relay 到配置文件
   QStringList computerNames;

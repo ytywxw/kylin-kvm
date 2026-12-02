@@ -16,6 +16,7 @@
 #include <QFontMetrics>
 #include <QHeaderView>
 #include <QMimeData>
+#include <QCursor>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QResizeEvent>
@@ -38,7 +39,9 @@ QColor blockTextColor(bool isServer)
   return isServer ? QColor(Qt::white) : QColor(0x06, 0x41, 0x4A);
 }
 
-void paintBlock(QPainter *painter, const QRectF &rect, const QString &name, bool isServer, bool selected)
+void paintBlock(
+    QPainter *painter, const QRectF &rect, const QString &name, const QString &ip, bool isServer, bool selected
+)
 {
   painter->save();
   painter->setRenderHint(QPainter::Antialiasing, true);
@@ -53,26 +56,63 @@ void paintBlock(QPainter *painter, const QRectF &rect, const QString &name, bool
     painter->drawRoundedRect(rect.adjusted(1, 1, -1, -1), 9, 9);
   }
 
-  QFont font = painter->font();
-  font.setBold(true);
-  font.setPixelSize(qBound(11, static_cast<int>(rect.height() * 0.26), 14));
-  painter->setFont(font);
-  painter->setPen(blockTextColor(isServer));
+  const auto textColor = blockTextColor(isServer);
+  auto roleColor = textColor;
+  roleColor.setAlpha(200);
 
-  const QFontMetrics metrics(font);
+  auto nameFont = painter->font();
+  nameFont.setBold(true);
+  nameFont.setPixelSize(qBound(11, static_cast<int>(rect.height() * 0.20), 15));
+
+  auto smallFont = painter->font();
+  smallFont.setPixelSize(qBound(9, static_cast<int>(rect.height() * 0.13), 12));
+
+  const QFontMetrics nameMetrics(nameFont);
+  const QFontMetrics smallMetrics(smallFont);
   const int padding = 10;
-  const auto elided = metrics.elidedText(name, Qt::ElideMiddle, static_cast<int>(rect.width()) - padding * 2);
-  painter->drawText(rect, Qt::AlignCenter, elided);
+  const int textWidth = static_cast<int>(rect.width()) - padding * 2;
+
+  // 三行：本机/客户端、机器名、IP
+  const int nameHeight = nameMetrics.height();
+  const int smallHeight = smallMetrics.height();
+  const int gap = 2;
+  const int totalHeight = smallHeight + gap + nameHeight + gap + smallHeight;
+  qreal y = rect.center().y() - totalHeight / 2.0;
+
+  painter->setFont(smallFont);
+  painter->setPen(roleColor);
+  painter->drawText(
+      QRectF(rect.left() + padding, y, textWidth, smallHeight), Qt::AlignCenter,
+      isServer ? QObject::tr("本机") : QObject::tr("客户端")
+  );
+  y += smallHeight + gap;
+
+  painter->setFont(nameFont);
+  painter->setPen(textColor);
+  painter->drawText(
+      QRectF(rect.left() + padding, y, textWidth, nameHeight), Qt::AlignCenter,
+      nameMetrics.elidedText(name, Qt::ElideMiddle, textWidth)
+  );
+  y += nameHeight + gap;
+
+  painter->setFont(smallFont);
+  painter->setPen(roleColor);
+  const auto ipText = ip.isEmpty() ? QObject::tr("未连接") : ip;
+  painter->drawText(
+      QRectF(rect.left() + padding, y, textWidth, smallHeight), Qt::AlignCenter,
+      smallMetrics.elidedText(ipText, Qt::ElideMiddle, textWidth)
+  );
 
   painter->restore();
 }
 
-QPixmap blockPixmap(const QString &name, bool isServer, const QSize &size)
+QPixmap blockPixmap(const QString &name, const QString &ip, bool isServer, const QSize &size, qreal dpr)
 {
-  QPixmap pixmap(size);
+  QPixmap pixmap(size * dpr);
+  pixmap.setDevicePixelRatio(dpr);
   pixmap.fill(Qt::transparent);
   QPainter painter(&pixmap);
-  paintBlock(&painter, QRectF(pixmap.rect()).adjusted(2, 2, -2, -2), name, isServer, false);
+  paintBlock(&painter, QRectF(QPointF(0, 0), QSizeF(size)), name, ip, isServer, false);
   return pixmap;
 }
 
@@ -92,8 +132,9 @@ public:
       return;
 
     const bool isServer = index.data(Qt::UserRole).toBool();
+    const auto ip = index.data(Qt::UserRole + 1).toString();
     const bool selected = option.state & QStyle::State_Selected;
-    paintBlock(painter, QRectF(option.rect).adjusted(6, 4, -6, -4), name, isServer, selected);
+    paintBlock(painter, QRectF(option.rect).adjusted(6, 4, -6, -4), name, ip, isServer, selected);
   }
 
   QSize sizeHint(const QStyleOptionViewItem &, const QModelIndex &) const override
@@ -193,10 +234,16 @@ void ComputerSetupView::startDrag(Qt::DropActions)
     return;
 
   const auto &computer = model()->computer(indexes[0]);
+  const auto itemRect = visualRect(indexes[0]).adjusted(6, 4, -6, -4);
+
   auto *pDrag = new QDrag(this);
-  pDrag->setPixmap(blockPixmap(computer.name(), computer.isServer(), QSize(140, 84)));
+  pDrag->setPixmap(blockPixmap(
+      computer.name(), indexes[0].data(Qt::UserRole + 1).toString(), computer.isServer(), itemRect.size(),
+      devicePixelRatioF()
+  ));
   pDrag->setMimeData(pData);
-  pDrag->setHotSpot(QPoint(iconSize().width() / 2, iconSize().height() / 2));
+  // 抓在指针当前落点，拖起来就是"整块跟着手走"，不会跳到别处
+  pDrag->setHotSpot(viewport()->mapFromGlobal(QCursor::pos()) - itemRect.topLeft());
 
   if (pDrag->exec(Qt::MoveAction, Qt::MoveAction) == Qt::MoveAction) {
     selectionModel()->clear();
