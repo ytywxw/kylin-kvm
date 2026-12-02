@@ -29,6 +29,9 @@ SettingsDialog::SettingsDialog(QWidget *parent, const ServerConfig &serverConfig
   ui->setupUi(this);
   layout()->addWidget(m_buttonBox);
 
+  // 第 0 项固定是「自动」：空数据即表示由程序挑选网卡
+  ui->comboInterface->addItem(tr("自动"), QString());
+
   // Populate the list of IP addresses
   const auto validAddresses = NetworkMonitor::validAddresses();
   for (const auto &address : validAddresses) {

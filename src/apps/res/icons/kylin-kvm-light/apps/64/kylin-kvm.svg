@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <rect x="4" y="16" width="24" height="32" rx="5" fill="#2E6BE6"/>
-  <rect x="32" y="16" width="28" height="32" rx="5" fill="none" stroke="#2E6BE6" stroke-width="3.4"/>
-  <!-- 经典指针（指向左上），放在右屏里 -->
-  <path d="M39 23 L39 37.5 L42.8 34.1 L45.6 40.3 L48.6 39 L45.9 33 L50.4 32.5 Z"
-        fill="#2E6BE6"/>
-</svg>

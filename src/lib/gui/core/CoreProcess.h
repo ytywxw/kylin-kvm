@@ -61,6 +61,11 @@ public:
   {
     return m_processState == ProcessState::Started;
   }
+  /// @brief 启动中 / 运行中 / 停止中 / 等待重连，都算「不是空闲」
+  bool isBusy() const
+  {
+    return m_processState != ProcessState::Stopped;
+  }
   ProcessState processState() const
   {
     return m_processState;

@@ -69,7 +69,7 @@
         <file>icons/kylin-kvm-dark/actions/32/help-about.svg</file>
         <file>icons/kylin-kvm-dark/actions/32/view-refresh.svg</file>
         <file>icons/kylin-kvm-dark/actions/32/system-search.svg</file>
-        <file>icons/kylin-kvm-dark/apps/64/kylin-kvm.svg</file>
+        <file>icons/kylin-kvm-dark/apps/64/kylin-kvm.png</file>
         <file>icons/kylin-kvm-dark/apps/64/kylin-kvm-symbolic.svg</file>
         <file>icons/kylin-kvm-dark/devices/64/video-display.svg</file>
         <file>icons/kylin-kvm-dark/places/64/user-trash.svg</file>
@@ -154,7 +154,7 @@
         <file>icons/kylin-kvm-light/actions/32/help-about.svg</file>
         <file>icons/kylin-kvm-light/actions/32/view-refresh.svg</file>
         <file>icons/kylin-kvm-light/actions/32/system-search.svg</file>
-        <file>icons/kylin-kvm-light/apps/64/kylin-kvm.svg</file>
+        <file>icons/kylin-kvm-light/apps/64/kylin-kvm.png</file>
         <file>icons/kylin-kvm-light/apps/64/kylin-kvm-symbolic.svg</file>
         <file>icons/kylin-kvm-light/devices/64/video-display.svg</file>
         <file>icons/kylin-kvm-light/status/32/software-updates-release.svg</file>

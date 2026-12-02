@@ -51,6 +51,8 @@
 #include <QScrollBar>
 #include <QSignalBlocker>
 #include <QGraphicsDropShadowEffect>
+#include <QGuiApplication>
+#include <QPainter>
 #include <QStyle>
 
 #include <memory>
@@ -313,8 +315,8 @@ void MainWindow::setupUiWiring()
 
 void MainWindow::selectMode(bool server)
 {
-  // 运行中不允许切角色，避免 core 在运行状态被换掉
-  if (m_coreProcess.isStarted()) {
+  // 启动中 / 运行中不允许切角色，避免 core 在运行状态被换掉
+  if (m_coreProcess.isBusy()) {
     return;
   }
   if (server)
@@ -481,14 +483,17 @@ void MainWindow::updateModeControls()
   // 顶部始终显示本机信息；服务端地址输入框常显
   ui->lblIpAddresses->setVisible(true);
   ui->lineServerHost->setVisible(true);
-  // 只有「客户端 + 未运行」才能真正编辑；其它情况允许点击（点了会切到客户端）
-  ui->lineServerHost->setReadOnly(!isClient || m_coreProcess.isStarted());
+  // 只有「客户端 + 未运行」才能真正编辑；未运行但还没切到客户端时仍可点（点了会切过去）
+  const bool editable = isClient && !m_coreProcess.isBusy();
+  ui->lineServerHost->setReadOnly(!editable);
+  // 运行中连焦点都不给，否则会留下光标/选中态
+  ui->lineServerHost->setFocusPolicy(editable ? Qt::StrongFocus : Qt::NoFocus);
 
   updateModeCards();
   toggleCanRunCore(canRunCore());
 
   // 运行中只锁「切换」，卡片本身保持可读（不置灰，避免看着像全禁用）
-  const bool locked = m_coreProcess.isStarted();
+  const bool locked = m_coreProcess.isBusy();
   const auto lockHint = locked ? tr("先停止或断开才能切换角色") : QString();
   ui->cardServer->setToolTip(lockHint);
   ui->cardClient->setToolTip(lockHint);
@@ -627,33 +632,27 @@ void MainWindow::saveSettings() const
 
 void MainWindow::setTrayIcon()
 {
-  static const auto fallbackPath = QStringLiteral(":/icons/%1-%2/apps/64/%3");
-
-  QString themeIcon = kRevFqdnName;
-  if (!Settings::value(Settings::Gui::SymbolicTrayIcon).toBool()) {
-    if (deskflow::platform::isMac())
-      m_trayIcon->setIcon(QIcon::fromTheme(themeIcon));
-    else
-      m_trayIcon->setIcon(QIcon(fallbackPath.arg(kAppId, QStringLiteral("dark"), themeIcon)));
+  // 托盘只放单色剪影，按系统主题明暗着色：浅色面板用黑、深色面板用白，
+  // 与系统自带的网络 / 蓝牙图标一致；窗口和任务栏仍用彩色应用图标。
+  QImage silhouette(QStringLiteral(":/icons/kylin-kvm-light/apps/64/kylin-kvm-symbolic.svg"));
+  if (silhouette.isNull()) {
+    m_trayIcon->setIcon(QIcon(QStringLiteral(":/icons/kylin-kvm-light/apps/64/kylin-kvm.png")));
     return;
   }
 
-  themeIcon.append(QStringLiteral("-symbolic"));
+  const bool darkTheme = QGuiApplication::palette().color(QPalette::Window).lightness() < 128;
+  const QColor tint = darkTheme ? QColor(Qt::white) : QColor(Qt::black);
 
-  if (deskflow::platform::isWindows()) {
-    QSettings settings(
-        QStringLiteral("HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"),
-        QSettings::NativeFormat
-    );
-    const QString theme = settings.value(QStringLiteral("SystemUsesLightTheme"), 1).toBool() ? QStringLiteral("light")
-                                                                                             : QStringLiteral("dark");
-    m_trayIcon->setIcon(QIcon(fallbackPath.arg(kAppId, theme, themeIcon)));
-    return;
+  QImage colored(silhouette.size(), QImage::Format_ARGB32_Premultiplied);
+  colored.fill(Qt::transparent);
+  {
+    QPainter painter(&colored);
+    painter.drawImage(0, 0, silhouette);
+    painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
+    painter.fillRect(colored.rect(), tint);
   }
 
-  auto icon = QIcon::fromTheme(themeIcon, QIcon(fallbackPath.arg(kAppId, iconMode(), themeIcon)));
-  icon.setIsMask(true);
-  m_trayIcon->setIcon(icon);
+  m_trayIcon->setIcon(QIcon(QPixmap::fromImage(colored)));
 }
 
 void MainWindow::handleLogLine(const QString &line)
@@ -908,10 +907,15 @@ void MainWindow::changeEvent(QEvent *e)
 
 bool MainWindow::eventFilter(QObject *obj, QEvent *event)
 {
-  // 点服务端地址输入框：不在客户端模式就先切过去，再让输入框自然拿到焦点
+  // 点服务端地址输入框：运行中不响应（不给焦点、不出现选中）；
+  // 未运行且还没切到客户端时，先切过去，再让输入框自然拿到焦点
   if (obj == ui->lineServerHost && event->type() == QEvent::MouseButtonPress) {
-    if (m_coreProcess.mode() != Settings::CoreMode::Client)
+    if (m_coreProcess.isBusy())
+      return true;
+    if (m_coreProcess.mode() != Settings::CoreMode::Client) {
       selectMode(false);
+      ui->lineServerHost->setFocus();
+    }
     return false;
   }
 

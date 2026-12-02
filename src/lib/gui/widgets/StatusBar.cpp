@@ -29,7 +29,7 @@ QString statusDotColor(const QString &state)
 
 QString statusHtml(const QString &text, const QString &state)
 {
-  return QStringLiteral(R"(<span style="font-size:8pt; color:%1;">&#9679;</span>&nbsp;&nbsp;%2)")
+  return QStringLiteral(R"(<span style="font-size:7pt; color:%1;">&#9679;</span>&nbsp;%2)")
       .arg(statusDotColor(state), text.toHtmlEscaped());
 }
 } // namespace

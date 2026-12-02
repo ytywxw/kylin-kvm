@@ -170,6 +170,8 @@ QLineEdit,
 QSpinBox,
 QDoubleSpinBox,
 QComboBox {
+    /* 0 = 用列表式弹层：Qt 默认的 popup 容器会多画上下滚动箭头，很丑 */
+    combobox-popup: 0;
     background-color: #FFFFFF;
     border: 1px solid #D6DBE4;
     border-radius: 8px;
@@ -204,15 +206,15 @@ QComboBox::drop-down {
 QComboBox QAbstractItemView {
     background-color: #FFFFFF;
     border: none;
-    padding: 4px;
+    padding: 0;
     outline: none;
     selection-background-color: #EAF1FE;
     selection-color: #16202C;
 }
 
 QComboBox QAbstractItemView::item {
-    min-height: 26px;
-    padding-left: 6px;
+    min-height: 22px;
+    padding: 3px 8px;
     border-radius: 6px;
 }
 
