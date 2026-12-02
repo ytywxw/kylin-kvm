@@ -42,7 +42,9 @@ private:
   void updateTimerLabel();
   void setText(const QString &text, const QString &state);
   void setState(const QString &state);
+  void setDotColor(const QString &color);
   QPushButton *m_btnFingerprint = nullptr;
+  QLabel *m_dot = nullptr;
   QLabel *m_lblStatus = nullptr;
   bool m_encrypted = false;
   QString m_securityLevel;

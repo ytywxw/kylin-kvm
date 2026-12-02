@@ -11,8 +11,15 @@ install(
   DESTINATION ${CMAKE_INSTALL_DATADIR}/applications
 )
 
-# Install our icon
+# Install our icon (multi-size: some menus/taskbars only look for 48/64)
 install(FILES ${MY_DIR}/${CMAKE_PROJECT_REV_FQDN}.png DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/512x512/apps/)
+foreach(icon_size 48 64 128 256)
+  install(
+    FILES ${MY_DIR}/${CMAKE_PROJECT_REV_FQDN}-${icon_size}.png
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/${icon_size}x${icon_size}/apps/
+    RENAME ${CMAKE_PROJECT_REV_FQDN}.png
+  )
+endforeach()
 
 # Install our symbolic icon
 install(

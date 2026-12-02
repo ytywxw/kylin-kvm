@@ -205,7 +205,9 @@ QComboBox::drop-down {
 
 QComboBox QAbstractItemView {
     background-color: #FFFFFF;
-    border: none;
+    /* 弹层要有一层边框，否则落在白色卡片上会糊成一片 */
+    border: 1px solid #D8DFE8;
+    border-radius: 8px;
     padding: 0;
     outline: none;
     selection-background-color: #EAF1FE;

@@ -9,13 +9,13 @@
 #include "common/Settings.h"
 
 #include <QEvent>
+#include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
 #include <QStyle>
 #include <QTimer>
 
 namespace {
-// 圆点比文字小一号、颜色更亮，文字颜色仍由 QSS 按状态决定
 QString statusDotColor(const QString &state)
 {
   if (state == QStringLiteral("running"))
@@ -26,17 +26,12 @@ QString statusDotColor(const QString &state)
     return QStringLiteral("#EF4444");
   return QStringLiteral("#B6BDC9");
 }
-
-QString statusHtml(const QString &text, const QString &state)
-{
-  return QStringLiteral(R"(<span style="font-size:7pt; color:%1;">&#9679;</span>&nbsp;%2)")
-      .arg(statusDotColor(state), text.toHtmlEscaped());
-}
 } // namespace
 
 StatusBar::StatusBar(QWidget *parent)
     : QStatusBar{parent},
       m_btnFingerprint{new QPushButton(this)},
+      m_dot{new QLabel(this)},
       m_lblStatus{new QLabel(this)},
       m_retryTimer{new QTimer(this)}
 {
@@ -50,9 +45,19 @@ StatusBar::StatusBar(QWidget *parent)
   insertPermanentWidget(0, m_btnFingerprint);
   connect(m_btnFingerprint, &QPushButton::clicked, this, &StatusBar::requestShowMyFingerprints);
 
-  m_lblStatus->setTextFormat(Qt::RichText);
-  m_lblStatus->setText(statusHtml(tr("未运行"), QStringLiteral("idle")));
-  insertPermanentWidget(1, m_lblStatus, 1);
+  // 圆点独立成控件：尺寸和垂直居中都能精确控制，不受字体基线影响
+  m_dot->setFixedSize(6, 6);
+  m_dot->setStyleSheet(QStringLiteral("background:%1;border-radius:3px;").arg(statusDotColor(QStringLiteral("idle"))));
+  m_lblStatus->setText(tr("未运行"));
+
+  auto *statusBox = new QWidget(this);
+  auto *statusLayout = new QHBoxLayout(statusBox);
+  statusLayout->setContentsMargins(0, 0, 0, 0);
+  statusLayout->setSpacing(6);
+  statusLayout->addWidget(m_dot, 0, Qt::AlignVCenter);
+  statusLayout->addWidget(m_lblStatus, 0, Qt::AlignVCenter);
+  statusLayout->addStretch(1);
+  insertPermanentWidget(1, statusBox, 1);
 
   m_retryTimer->setInterval(1000);
   m_retryTimer->setSingleShot(false);
@@ -153,8 +158,14 @@ void StatusBar::setServerClients(const QStringList &clients)
 
 void StatusBar::setText(const QString &text, const QString &state)
 {
-  m_lblStatus->setText(statusHtml(text, state));
+  m_lblStatus->setText(text);
+  setDotColor(statusDotColor(state));
   setState(state);
+}
+
+void StatusBar::setDotColor(const QString &color)
+{
+  m_dot->setStyleSheet(QStringLiteral("background:%1;border-radius:3px;").arg(color));
 }
 
 void StatusBar::setConnectionInterval(int newInterval)

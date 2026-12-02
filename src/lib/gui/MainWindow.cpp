@@ -488,6 +488,10 @@ void MainWindow::updateModeControls()
   ui->lineServerHost->setReadOnly(!editable);
   // 运行中连焦点都不给，否则会留下光标/选中态
   ui->lineServerHost->setFocusPolicy(editable ? Qt::StrongFocus : Qt::NoFocus);
+  if (!editable) {
+    // 只改 focusPolicy 不会主动丢掉已有焦点，切回服务端时要手动清掉
+    ui->lineServerHost->clearFocus();
+  }
 
   updateModeCards();
   toggleCanRunCore(canRunCore());
