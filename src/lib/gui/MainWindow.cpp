@@ -76,7 +76,7 @@ MainWindow::MainWindow()
 {
   ui->setupUi(this);
 
-  setWindowIcon(QIcon::fromTheme(kRevFqdnName));
+  setWindowIcon(QApplication::windowIcon());
 
   // 托盘菜单只保留「启动/停止」和「退出」，不带图标、不带快捷键
   m_actionStartCore->setMenuRole(QAction::NoRole);
@@ -137,10 +137,10 @@ void MainWindow::restoreWindow()
 {
   auto windowGeometry = Settings::value(Settings::Gui::WindowGeometry).toRect();
   const auto totalGeometry = QGuiApplication::primaryScreen()->availableGeometry();
-  // 左导航布局需要固定一个合理的最小尺寸；无历史几何时用默认尺寸
-  setMinimumSize(880, 560);
+  // 内容比较紧凑，最小尺寸比默认尺寸再收一点，窄屏也能用
+  setMinimumSize(820, 520);
   if (!windowGeometry.isValid()) {
-    resize(960, 620);
+    resize(880, 620);
     windowGeometry = geometry();
   } else {
     setGeometry(windowGeometry);
@@ -155,8 +155,6 @@ void MainWindow::restoreWindow()
 void MainWindow::setupControls()
 {
   secureSocket(false);
-
-  ui->btnConfigureServer->setIcon(QIcon::fromTheme(QStringLiteral("configure")));
 
   if (Settings::value(Settings::Core::LastVersion).toString() != kVersion) {
     Settings::setValue(Settings::Core::LastVersion, kVersion);
@@ -173,7 +171,15 @@ void MainWindow::setupControls()
   }
 
   ui->cbHostname->setVisible(false);
-  // 指纹按钮放在顶部，状态栏里那个不再使用
+
+  // QComboBox 的 placeholderText 在可编辑模式下不生效，必须设到内部 QLineEdit 上
+  if (auto *edit = ui->cbHostname->lineEdit()) {
+    edit->setPlaceholderText(tr("输入服务端 IP 地址"));
+    edit->setClearButtonEnabled(true);
+  }
+
+  // 指纹按钮放在顶部，图标放大到与两行文字相称
+  ui->btnFingerprint->setIconSize(QSize(26, 26));
   ui->btnFingerprint->setIcon(QIcon::fromTheme(QStringLiteral("fingerprint")));
   m_statusBar->setBtnFingerprintVisible(false);
 }
@@ -294,7 +300,10 @@ void MainWindow::setupUiWiring()
       return;
     Settings::setValue(Settings::Log::Level, ui->comboLogLevel->itemData(index));
     Settings::save();
-    m_coreProcess.applyLogLevel();
+    // 桌面模式下 core 只在启动时读一次日志级别，改完要重启才真正生效
+    if (m_coreProcess.isStarted()) {
+      m_coreProcess.restart();
+    }
   });
 
   updateModeCards();
@@ -890,7 +899,7 @@ void MainWindow::changeEvent(QEvent *e)
   QMainWindow::changeEvent(e);
   if (e->type() == QEvent::PaletteChange) {
     updateIconTheme();
-    setWindowIcon(QIcon::fromTheme(kRevFqdnName));
+    setWindowIcon(QApplication::windowIcon());
     setTrayIcon();
   } else if (e->type() == QEvent::LanguageChange) {
     ui->retranslateUi(this);
@@ -912,7 +921,6 @@ bool MainWindow::eventFilter(QObject *obj, QEvent *event)
     }
     if (obj == ui->cardClient) {
       selectMode(false);
-      ui->cbHostname->lineEdit()->setFocus();
       return false;
     }
   }

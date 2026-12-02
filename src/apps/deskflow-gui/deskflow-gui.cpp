@@ -69,6 +69,15 @@ int main(int argc, char *argv[])
 
   QApplication app(argc, argv);
 
+  // 应用图标只从内置资源取：系统图标主题里没有本应用时，
+  // fromTheme 会返回空图标，标题栏/任务栏就只剩一个空白方块。
+  {
+    QIcon appIcon(QStringLiteral(":/icons/kylin-kvm-light/apps/64/kylin-kvm.svg"));
+    if (appIcon.isNull())
+      appIcon = QIcon::fromTheme(kRevFqdnName);
+    app.setWindowIcon(appIcon);
+  }
+
   // Ensure the I18N object is made before strings
   QTextStream(stdout) << "initial language: " << I18N::currentLanguage() << '\n';
 

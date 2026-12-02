@@ -15,10 +15,22 @@
 #include <QTimer>
 
 namespace {
-// 统一用「圆点 + 文案」，不再混用图标：不同状态只改颜色
-QString statusText(const QString &text)
+// 圆点比文字小一号、颜色更亮，文字颜色仍由 QSS 按状态决定
+QString statusDotColor(const QString &state)
 {
-  return QStringLiteral("● ") + text;
+  if (state == QStringLiteral("running"))
+    return QStringLiteral("#22C55E");
+  if (state == QStringLiteral("warn"))
+    return QStringLiteral("#F59E0B");
+  if (state == QStringLiteral("error"))
+    return QStringLiteral("#EF4444");
+  return QStringLiteral("#B6BDC9");
+}
+
+QString statusHtml(const QString &text, const QString &state)
+{
+  return QStringLiteral(R"(<span style="font-size:8pt; color:%1;">&#9679;</span>&nbsp;&nbsp;%2)")
+      .arg(statusDotColor(state), text.toHtmlEscaped());
 }
 } // namespace
 
@@ -38,7 +50,8 @@ StatusBar::StatusBar(QWidget *parent)
   insertPermanentWidget(0, m_btnFingerprint);
   connect(m_btnFingerprint, &QPushButton::clicked, this, &StatusBar::requestShowMyFingerprints);
 
-  m_lblStatus->setText(statusText(tr("未运行")));
+  m_lblStatus->setTextFormat(Qt::RichText);
+  m_lblStatus->setText(statusHtml(tr("未运行"), QStringLiteral("idle")));
   insertPermanentWidget(1, m_lblStatus, 1);
 
   m_retryTimer->setInterval(1000);
@@ -140,7 +153,7 @@ void StatusBar::setServerClients(const QStringList &clients)
 
 void StatusBar::setText(const QString &text, const QString &state)
 {
-  m_lblStatus->setText(statusText(text));
+  m_lblStatus->setText(statusHtml(text, state));
   setState(state);
 }
 

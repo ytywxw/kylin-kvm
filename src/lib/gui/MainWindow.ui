@@ -6,8 +6,8 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>920</width>
-    <height>660</height>
+    <width>880</width>
+    <height>620</height>
    </rect>
   </property>
   <property name="windowTitle">
@@ -82,8 +82,8 @@
          </property>
          <property name="iconSize">
           <size>
-           <width>20</width>
-           <height>20</height>
+           <width>26</width>
+           <height>26</height>
           </size>
          </property>
          <property name="flat">
@@ -267,6 +267,19 @@
           <item>
            <layout class="QHBoxLayout" name="cardServerButtons">
             <item>
+             <spacer name="cardServerButtonSpacer">
+              <property name="orientation">
+               <enum>Qt::Orientation::Horizontal</enum>
+              </property>
+              <property name="sizeHint" stdset="0">
+               <size>
+                <width>20</width>
+                <height>20</height>
+               </size>
+              </property>
+             </spacer>
+            </item>
+            <item>
              <widget class="QPushButton" name="btnConfigureServer">
               <property name="sizePolicy">
                <sizepolicy hsizetype="Maximum" vsizetype="Fixed">
@@ -285,19 +298,7 @@
               </property>
              </widget>
             </item>
-            <item>
-             <spacer name="cardServerButtonSpacer">
-              <property name="orientation">
-               <enum>Qt::Orientation::Horizontal</enum>
-              </property>
-              <property name="sizeHint" stdset="0">
-               <size>
-                <width>20</width>
-                <height>20</height>
-               </size>
-              </property>
-             </spacer>
-            </item>
+            
            </layout>
           </item>
           <item>
@@ -402,9 +403,6 @@
             <property name="toolTip">
              <string>&lt;html&gt;服务器电脑的主机名或 IP 地址。&lt;br/&gt;可填写以逗号分隔的多个地址。&lt;/html&gt;</string>
             </property>
-            <property name="placeholderText">
-             <string>输入服务端 IP</string>
-            </property>
             <property name="editable">
              <bool>true</bool>
             </property>
@@ -499,19 +497,6 @@
              </size>
             </property>
            </spacer>
-          </item>
-          <item>
-           <widget class="QComboBox" name="comboLogLevel">
-            <property name="minimumSize">
-             <size>
-              <width>110</width>
-              <height>0</height>
-             </size>
-            </property>
-            <property name="toolTip">
-             <string>日志级别</string>
-            </property>
-           </widget>
           </item>
          </layout>
         </widget>
@@ -612,6 +597,26 @@
           </size>
          </property>
         </spacer>
+       </item>
+       <item>
+        <widget class="QLabel" name="lblLogLevel">
+         <property name="text">
+          <string>日志级别</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QComboBox" name="comboLogLevel">
+         <property name="minimumSize">
+          <size>
+           <width>92</width>
+           <height>30</height>
+          </size>
+         </property>
+         <property name="toolTip">
+          <string>日志级别</string>
+         </property>
+        </widget>
        </item>
        <item>
         <widget class="QPushButton" name="btnSettings">

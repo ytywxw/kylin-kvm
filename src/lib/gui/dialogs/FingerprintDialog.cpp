@@ -8,6 +8,7 @@
 
 #include "widgets/FingerprintPreview.h"
 
+#include <QApplication>
 #include <QFont>
 #include <QLabel>
 #include <QPushButton>
@@ -40,7 +41,7 @@ FingerprintDialog::FingerprintDialog(
 
   if (localMode) {
     setWindowTitle(tr("本机指纹"));
-    setWindowIcon(QIcon::fromTheme("fingerprint"));
+    setWindowIcon(QApplication::windowIcon());
 
     m_lblHeader->setText(tr("本地计算机的指纹"));
 
@@ -48,7 +49,7 @@ FingerprintDialog::FingerprintDialog(
     connect(m_buttonBox->button(QDialogButtonBox::Ok), &QPushButton::clicked, this, &QDialog::accept);
 
   } else {
-    setWindowIcon(QIcon::fromTheme("question"));
+    setWindowIcon(QApplication::windowIcon());
     m_lblHeader->setAlignment(Qt::AlignHCenter);
     m_lblFooter->setAlignment(Qt::AlignHCenter);
 

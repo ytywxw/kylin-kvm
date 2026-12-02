@@ -272,3 +272,23 @@ stack->addWidget(dialog);    // QDialog 本身就是 QWidget，可直接入栈
   右键无选中时先选中该行，菜单只有「复制」；时间戳灰、ERROR 红、WARNING 橙。
   日志不再套内层边框（`QPlainTextEdit#logText { border: none; background: transparent; }`），
   隐藏滚动条后右下角的方块（corner widget）也一起消失。
+
+---
+
+## 14. 细节打磨（2026-12-02）
+
+- **焦点**：点卡片空白处只切角色，不再抢焦点；只有点输入框本身才聚焦。
+- **placeholder**：`QComboBox` 的 `placeholderText` 在可编辑模式下不生效，必须设到
+  内部 `QLineEdit` 上（`cbHostname->lineEdit()->setPlaceholderText(...)`），
+  现在显示「输入服务端 IP 地址」。
+- **指纹按钮**：图标 22→26px，按钮仍 46×46，与「名称 + 本机 IP」两行等高。
+- **配置服务端**：去掉左侧图标，按钮改为卡片内右对齐，卡片左侧文字、右下操作，视觉更平衡。
+- **状态圆点**：改成 rich text，圆点 8pt（比正文小一号）、颜色更亮
+  （运行 #22C55E / 等待 #F59E0B / 断开 #EF4444 / 未运行 #B6BDC9），文字颜色仍由 QSS 控制。
+- **日志级别**：从日志卡片头部移到底部行（状态 … 日志级别 ▾ 设置），样式收窄；
+  桌面模式下 core 只在启动时读一次级别，改完自动重启 core 才真正生效。
+- **窗口图标**：`QApplication::setWindowIcon(:/icons/kylin-kvm-light/apps/64/kylin-kvm.svg)`，
+  不再依赖 `QIcon::fromTheme`（图标主题里没有本应用时是空图标，标题栏一片白）。
+- **设置-网络**：去掉「证书路径」「密钥长度」「重新生成证书」三项（都由程序自动管理），
+  只留 网络 IP / 端口 / 启用 TLS / 需要客户端证书。
+- **窗口尺寸**：默认 880×620、最小 820×520（原来 920×660 / 880×560），日志区仍自适应拉伸。
