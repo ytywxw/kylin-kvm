@@ -21,11 +21,9 @@
 
 class QSettings;
 class QTextStream;
-class ComputerSettingsDialog;
 
 class Computer : public ComputerConfig
 {
-  friend class ComputerSettingsDialog;
   friend class ComputerSetupModel;
   friend class ComputerSetupView;
 

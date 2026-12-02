@@ -9,7 +9,7 @@
 #include "widgets/FingerprintPreview.h"
 
 #include <QApplication>
-#include <QFont>
+#include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
 #include <QVBoxLayout>
@@ -18,52 +18,68 @@ FingerprintDialog::FingerprintDialog(
     QWidget *parent, const Fingerprint &localFingerprint, FingerprintDialogMode mode,
     const Fingerprint &remoteFingerprint
 )
-    : QDialog(parent),
-      m_buttonBox{new QDialogButtonBox(QDialogButtonBox::Help, this)}
+    : QDialog(parent)
 {
   setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Maximum);
+  setWindowIcon(QApplication::windowIcon());
+
   const bool localMode = mode == FingerprintDialogMode::Local;
   const bool isServer = mode == FingerprintDialogMode::Server;
 
-  // 窗口内只保留指纹区域和底部的显示/确认按钮
-  auto layout = new QVBoxLayout(this);
+  // 窗口内只有指纹区域 + 底部按钮，没有标题和说明文字
+  auto *layout = new QVBoxLayout(this);
   layout->setContentsMargins(20, 18, 20, 16);
-  layout->setSpacing(0);
+  layout->setSpacing(14);
   layout->addLayout(
       localMode ? makeLocalLayout(localFingerprint) : makeCompareLayout(localFingerprint, isServer, remoteFingerprint)
   );
-  layout->addWidget(m_buttonBox);
+
+  // 「显示哈希值 / 显示图像」用普通按钮（和「配置服务端」同一套样式），
+  // 固定宽度，避免切换时按钮和窗口跟着变宽
+  m_previewButton = new QPushButton(this);
+  m_previewButton->setFixedWidth(96);
+  m_previewButton->setMinimumHeight(32);
+  // 不参与 Enter 默认按钮，否则会被 QSS 染成蓝色主按钮
+  m_previewButton->setAutoDefault(false);
+  m_previewButton->setDefault(false);
+  m_previewButton->setCursor(Qt::PointingHandCursor);
+  connect(m_previewButton, &QPushButton::clicked, this, [this] { togglePreviewMode(!m_hashMode); });
+
+  auto *bottom = new QHBoxLayout();
+  bottom->setContentsMargins(0, 0, 0, 0);
+  bottom->setSpacing(8);
+  bottom->addWidget(m_previewButton, 0, Qt::AlignVCenter);
+  bottom->addStretch(1);
 
   if (localMode) {
     setWindowTitle(tr("本机指纹"));
-    setWindowIcon(QApplication::windowIcon());
-
-    m_buttonBox->addButton(QDialogButtonBox::Ok);
-    connect(m_buttonBox->button(QDialogButtonBox::Ok), &QPushButton::clicked, this, &QDialog::accept);
-
   } else {
-    setWindowIcon(QApplication::windowIcon());
-
-    if (isServer) {
+    if (isServer)
       setWindowTitle(tr("新客户端正在连接"));
-    } else {
+    else
       setWindowTitle(tr("正在连接到新服务器"));
-    }
 
-    m_buttonBox->addButton(QDialogButtonBox::Yes);
-    m_buttonBox->addButton(QDialogButtonBox::No);
-    m_buttonBox->button(QDialogButtonBox::No)->setFocus();
-    connect(m_buttonBox->button(QDialogButtonBox::No), &QPushButton::clicked, this, &QDialog::reject);
-    connect(m_buttonBox->button(QDialogButtonBox::Yes), &QPushButton::clicked, this, &QDialog::accept);
+    // 比对场景仍然要用户明确确认
+    auto *rejectButton = new QPushButton(tr("否"), this);
+    rejectButton->setMinimumHeight(32);
+    rejectButton->setMinimumWidth(78);
+
+    auto *acceptButton = new QPushButton(tr("是"), this);
+    acceptButton->setMinimumHeight(32);
+    acceptButton->setMinimumWidth(78);
+    acceptButton->setDefault(true);
+
+    connect(rejectButton, &QPushButton::clicked, this, &QDialog::reject);
+    connect(acceptButton, &QPushButton::clicked, this, &QDialog::accept);
+
+    bottom->addWidget(rejectButton, 0, Qt::AlignVCenter);
+    bottom->addWidget(acceptButton, 0, Qt::AlignVCenter);
+    rejectButton->setFocus();
   }
 
-  updateModeButton(false);
-  m_buttonBox->button(QDialogButtonBox::Help)->setCheckable(true);
-  m_buttonBox->button(QDialogButtonBox::Help)->setIcon(QIcon());
-  connect(
-      m_buttonBox->button(QDialogButtonBox::Help), &QPushButton::toggled, this, &FingerprintDialog::togglePreviewMode
-  );
+  layout->addLayout(bottom);
 
+  updateModeButton(false);
   adjustSize();
   setFixedSize(size());
 }
@@ -107,10 +123,9 @@ void FingerprintDialog::togglePreviewMode(bool hashMode)
   updateModeButton(hashMode);
 }
 
-void FingerprintDialog::updateModeButton(bool hashMode) const
+void FingerprintDialog::updateModeButton(bool hashMode)
 {
-  const auto text = hashMode ? tr("显示图像") : tr("显示哈希值");
-  const auto toolTip = hashMode ? tr("以图像形式显示指纹") : tr("以哈希值形式显示指纹");
-  m_buttonBox->button(QDialogButtonBox::Help)->setText(text);
-  m_buttonBox->button(QDialogButtonBox::Help)->setToolTip(toolTip);
+  m_hashMode = hashMode;
+  m_previewButton->setText(hashMode ? tr("显示图像") : tr("显示哈希值"));
+  m_previewButton->setToolTip(hashMode ? tr("以图像形式显示指纹") : tr("以哈希值形式显示指纹"));
 }

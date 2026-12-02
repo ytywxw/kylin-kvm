@@ -1,0 +1,72 @@
+/*
+ * Deskflow -- mouse and keyboard sharing utility
+ * SPDX-FileCopyrightText: (C) 2025 Deskflow Developers
+ * SPDX-License-Identifier: GPL-2.0-only WITH LicenseRef-OpenSSL-Exception
+ */
+
+#pragma once
+
+#include <QObject>
+#include <QStringList>
+
+class QFile;
+class QTcpServer;
+class QTcpSocket;
+
+/**
+ * @brief 文件传输的发送端（跑在主控机 / 服务端）。
+ *
+ * 主控机知道"指针正在往屏幕外拖"，但被控机不知道，所以由被控机主动连过来：
+ * 服务端只需监听 24801，等被控机连上后就能推「拖了什么」和文件内容。
+ *
+ * 协议是「一行 JSON + 可能的裸数据」：
+ *   {"t":"offer","files":[{"n":"a.png","s":1234}]}   拖拽开始，先告诉对方要传什么
+ *   {"t":"cancel"}                                   拖到一半放弃了
+ *   {"t":"drop"}                                     松手，开始真正传输
+ *   {"t":"file","n":"a.png","s":1234}                紧随其后是 s 字节的文件内容
+ *   {"t":"end"}                                      全部发完
+ */
+class FileTransferServer : public QObject
+{
+  Q_OBJECT
+
+public:
+  explicit FileTransferServer(QObject *parent = nullptr);
+  ~FileTransferServer() override;
+
+  bool start(quint16 port);
+  void stop();
+  [[nodiscard]] bool isListening() const;
+  [[nodiscard]] bool hasPeer() const;
+
+  /// @brief 开始拖拽：把文件清单发给对端（只发清单，不传内容）
+  void offer(const QStringList &paths);
+
+  /// @brief 松手：真正开始传文件
+  void commitDrop();
+
+  /// @brief 取消本次拖拽
+  void cancel();
+
+Q_SIGNALS:
+  void peerChanged(bool connected);
+  void logMessage(const QString &text);
+
+private:
+  void onNewConnection();
+  void onReadyRead();
+  void pump();
+  void sendLine(const QByteArray &json);
+  void resetTransfer();
+
+  QTcpServer *m_server = nullptr;
+  QTcpSocket *m_socket = nullptr;
+  QByteArray m_buffer;
+
+  QStringList m_paths;
+  int m_index = -1;
+  QFile *m_file = nullptr;
+  qint64 m_fileSize = 0;
+  qint64 m_sent = 0;
+  bool m_dropping = false;
+};

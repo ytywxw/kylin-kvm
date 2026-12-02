@@ -42,10 +42,6 @@ add_library(${target} STATIC
   core/NetworkMonitor.h
   dialogs/AboutDialog.cpp
   dialogs/AboutDialog.h
-  dialogs/AboutDialog.ui
-  dialogs/ComputerSettingsDialog.cpp
-  dialogs/ComputerSettingsDialog.h
-  dialogs/ComputerSettingsDialog.ui
   dialogs/FingerprintDialog.cpp
   dialogs/FingerprintDialog.h
   dialogs/ScreenLayoutDialog.cpp
@@ -86,6 +82,8 @@ add_library(${target} STATIC
   widgets/FingerprintPreview.h
   widgets/KeySequenceWidget.cpp
   widgets/KeySequenceWidget.h
+  widgets/DropGhost.cpp
+  widgets/DropGhost.h
   widgets/LogWidget.h
   widgets/LogWidget.cpp
   widgets/NewComputerWidget.cpp
@@ -94,6 +92,14 @@ add_library(${target} STATIC
   widgets/RemoveComputerWidget.h
   widgets/StatusBar.cpp
   widgets/StatusBar.h
+  widgets/TitleBar.cpp
+  widgets/TitleBar.h
+  transfer/FileTransferClient.cpp
+  transfer/FileTransferClient.h
+  transfer/FileTransferServer.cpp
+  transfer/FileTransferServer.h
+  widgets/KylinMenu.cpp
+  widgets/KylinMenu.h
 )
 
 target_link_libraries(${target}

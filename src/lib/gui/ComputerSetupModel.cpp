@@ -53,13 +53,16 @@ QVariant ComputerSetupModel::data(const QModelIndex &index, int role) const
     return computer(index).pixmap();
 
   case Qt::ToolTipRole:
-    return QString(tr("<center>Computer: <b>%1</b></center>"
-                      "<br>Double click to edit settings"
-                      "<br>Drag computer to the trashcan to remove it"))
+    return QString(tr("<center>计算机：<b>%1</b></center>"
+                      "<br>按住拖动可以调整位置"))
         .arg(computer(index).name());
 
   case Qt::DisplayRole:
     return computer(index).name();
+
+  case Qt::UserRole:
+    // 供色块委托区分本机（服务端）与其它机器
+    return computer(index).isServer();
 
   default:
     break;

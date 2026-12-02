@@ -25,11 +25,7 @@ public:
   void setModel(QAbstractItemModel *model) override;
   ComputerSetupModel *model() const;
 
-private:
-  void showComputerConfig(int col, int row);
-
 protected:
-  void mouseDoubleClickEvent(QMouseEvent *) override;
   void setTableSize();
   void resizeEvent(QResizeEvent *) override;
   void dragEnterEvent(QDragEnterEvent *event) override;

@@ -7,6 +7,7 @@
         <file>icons/kylin-kvm-dark/actions/16/document-open.svg</file>
         <file>icons/kylin-kvm-dark/actions/16/document-save-as.svg</file>
         <file>icons/kylin-kvm-dark/actions/16/go-down.svg</file>
+        <file>icons/kylin-kvm-dark/actions/16/go-next.svg</file>
         <file>icons/kylin-kvm-dark/actions/16/go-up.svg</file>
         <file>icons/kylin-kvm-dark/actions/16/help-about.svg</file>
         <file>icons/kylin-kvm-dark/actions/16/network-connect.svg</file>
@@ -91,6 +92,7 @@
         <file>icons/kylin-kvm-light/actions/16/document-open.svg</file>
         <file>icons/kylin-kvm-light/actions/16/document-save-as.svg</file>
         <file>icons/kylin-kvm-light/actions/16/go-down.svg</file>
+        <file>icons/kylin-kvm-light/actions/16/go-next.svg</file>
         <file>icons/kylin-kvm-light/actions/16/go-up.svg</file>
         <file>icons/kylin-kvm-light/actions/16/help-about.svg</file>
         <file>icons/kylin-kvm-light/actions/16/network-connect.svg</file>

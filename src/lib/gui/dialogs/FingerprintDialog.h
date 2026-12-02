@@ -9,9 +9,9 @@
 #include "net/Fingerprint.h"
 
 #include <QDialog>
-#include <QDialogButtonBox>
 
 class QLabel;
+class QPushButton;
 class FingerprintPreview;
 
 enum class FingerprintDialogMode
@@ -38,8 +38,9 @@ private:
       const Fingerprint &localFingerprint = {}, bool isServer = true, const Fingerprint &remoteFingerprint = {}
   );
   void togglePreviewMode(bool hashMode);
-  void updateModeButton(bool hashMode) const;
+  void updateModeButton(bool hashMode);
   FingerprintPreview *m_localPreview = nullptr;
   FingerprintPreview *m_remotePreview = nullptr;
-  QDialogButtonBox *m_buttonBox = nullptr;
+  QPushButton *m_previewButton = nullptr;
+  bool m_hashMode = false;
 };

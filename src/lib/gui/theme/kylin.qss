@@ -4,7 +4,12 @@
  * 所有窗口（主界面与各级弹窗）共用这套取值，避免主界面和弹窗两种观感。
  */
 
-QMainWindow,
+QMainWindow {
+    background-color: #FFFFFF;
+    /* 无边框窗口，自己补一圈浅边，不然和桌面糊在一起 */
+    border: 1px solid #E1E6EE;
+}
+
 QDialog {
     background-color: #FFFFFF;
 }
@@ -382,9 +387,32 @@ QMenuBar::item:selected {
 
 QMenu {
     background-color: #FFFFFF;
-    border: 1px solid #D6DBE4;
+    border: 1px solid #DCE2EA;
     border-radius: 10px;
     padding: 6px;
+}
+
+QMenu::item:disabled {
+    color: #A6AEBB;
+}
+
+QMenu::right-arrow {
+    image: url(:/icons/kylin-kvm-light/actions/16/go-next.svg);
+    width: 10px;
+    height: 10px;
+    subcontrol-origin: padding;
+    subcontrol-position: center right;
+    right: 8px;
+}
+
+QMenu::indicator {
+    width: 14px;
+    height: 14px;
+    left: 8px;
+}
+
+QMenu::indicator:checked {
+    image: url(:/icons/kylin-kvm-light/actions/16/check.svg);
 }
 
 QMenu::item {
@@ -528,13 +556,9 @@ QPushButton[class="ghostBtn"]:pressed {
     background-color: #E9EEF6;
 }
 
-/* 本机 IP：蓝色可点，悬停加深 */
+/* 本机 IP：普通次要文字（设置入口移到标题栏菜单里了） */
 QLabel[class="ipSub"] {
-    color: #2E6BE6;
-}
-
-QLabel[class="ipSub"]:hover {
-    color: #1E4AAB;
+    color: #7B8595;
 }
 
 /* ---- 弹窗：标题 / 说明 ---- */

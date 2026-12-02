@@ -76,12 +76,15 @@ QLayout *FingerprintPreview::sha256Layout(const Fingerprint &fingerprint, const 
   m_lblHash = new QLabel(deskflow::formatSSLFingerprintColumns(fingerprint.data), this);
   m_lblHash->setAlignment(Qt::AlignVCenter | Qt::AlignHCenter);
   m_lblHash->setTextInteractionFlags(Qt::TextSelectableByMouse);
+  // 指纹窗口不提供右键菜单（可选中的 QLabel 默认会弹"复制/全选"）
+  m_lblHash->setContextMenuPolicy(Qt::NoContextMenu);
   m_lblHash->setVisible(hashMode);
   m_lblHash->setFont(fixedFont());
 
   m_lblArt = new QLabel(deskflow::generateFingerprintArt(fingerprint.data), this);
   m_lblArt->setAlignment(Qt::AlignVCenter | Qt::AlignHCenter);
   m_lblArt->setTextInteractionFlags(Qt::TextSelectableByMouse);
+  m_lblArt->setContextMenuPolicy(Qt::NoContextMenu);
   m_lblArt->setVisible(!hashMode);
   m_lblArt->setFont(fixedFont());
 
@@ -92,8 +95,8 @@ QLayout *FingerprintPreview::sha256Layout(const Fingerprint &fingerprint, const 
   sha256Layout->addWidget(m_lblArt);
 
   auto frameSha256 = new QFrame(this);
-  frameSha256->setFrameShape(QFrame::StyledPanel);
-  frameSha256->setFrameStyle(QFrame::Sunken);
+  // 外层已经是白底卡片，里面不要再套一层凹陷边框
+  frameSha256->setFrameShape(QFrame::NoFrame);
   frameSha256->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);
   frameSha256->setLayout(sha256Layout);
 

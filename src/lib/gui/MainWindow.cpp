@@ -29,11 +29,16 @@
 #include "gui/ipc/DaemonIpcClient.h"
 #include "gui/pages/LogPage.h"
 #include "net/FingerprintDatabase.h"
+#include "widgets/DropGhost.h"
 #include "widgets/StatusBar.h"
+#include "widgets/TitleBar.h"
+#include "transfer/FileTransferClient.h"
+#include "transfer/FileTransferServer.h"
 
 #include <QAbstractItemView>
 #include <QButtonGroup>
 #include <QCheckBox>
+#include <QClipboard>
 #include <QCloseEvent>
 #include <QComboBox>
 #include <QLineEdit>
@@ -42,7 +47,9 @@
 #include <QListWidget>
 #include <QMenu>
 #include <QMenuBar>
+#include <QMimeData>
 #include <QMessageBox>
+#include <QMouseEvent>
 #include <QNetworkAccessManager>
 #include <QNetworkInterface>
 #include <QPushButton>
@@ -50,11 +57,14 @@
 #include <QRegularExpressionValidator>
 #include <QScreen>
 #include <QScrollBar>
+#include <QResizeEvent>
 #include <QSignalBlocker>
 #include <QGraphicsDropShadowEffect>
 #include <QGuiApplication>
 #include <QPainter>
 #include <QStyle>
+#include <QTimer>
+#include <QWindow>
 
 #include <memory>
 
@@ -62,7 +72,120 @@
 #include <ApplicationServices/ApplicationServices.h>
 #endif
 
+#if defined(Q_OS_LINUX) || defined(Q_OS_FREEBSD)
+#include <X11/Xlib.h>
+// X11 用宏定义了 None / Status 这些名字，会把 Qt 里的枚举（CoreMode::None）打断
+#undef None
+#undef Status
+#undef Bool
+#endif
+
 using namespace deskflow::gui;
+
+namespace {
+
+/// 文件传输通道：GUI 自己的端口，和 core 的 24800 互不影响
+constexpr quint16 kTransferPort = 24801;
+
+/**
+ * @brief 读全局鼠标左键状态。
+ *
+ * 用户拖的是文件管理器里的文件，拖拽过程中我们收不到任何事件，
+ * 只能直接问 X server「左键现在还按着吗」。
+ */
+bool primaryButtonDown()
+{
+#if defined(Q_OS_LINUX) || defined(Q_OS_FREEBSD)
+  static Display *display = XOpenDisplay(nullptr);
+  if (!display)
+    return false;
+
+  Window root = DefaultRootWindow(display);
+  Window rootReturn, childReturn;
+  int rootX, rootY, winX, winY;
+  unsigned int mask = 0;
+  if (!XQueryPointer(display, root, &rootReturn, &childReturn, &rootX, &rootY, &winX, &winY, &mask))
+    return false;
+  return (mask & Button1Mask) != 0;
+#else
+  return false;
+#endif
+}
+
+/// @brief 指针是否贴在屏幕任意一条边上（拖到边缘才认为"要送到对面"）
+bool pointerAtScreenEdge(int margin = 2)
+{
+  const auto pos = QCursor::pos();
+  const auto *screen = QGuiApplication::screenAt(pos);
+  if (!screen)
+    return false;
+  const auto area = screen->geometry();
+  return pos.x() - area.left() <= margin || area.right() - pos.x() <= margin ||
+         pos.y() - area.top() <= margin || area.bottom() - pos.y() <= margin;
+}
+
+/// @brief 剪贴板里是不是拖着一批文件
+QStringList draggedFiles()
+{
+  const auto *mime = QGuiApplication::clipboard()->mimeData();
+  if (!mime || !mime->hasUrls())
+    return {};
+
+  QStringList files;
+  const auto urls = mime->urls();
+  for (const auto &url : urls) {
+    if (url.isLocalFile())
+      files << url.toLocalFile();
+  }
+  return files;
+}
+
+
+/**
+ * @brief 无边框窗口的边缘缩放条。
+ *
+ * 去掉系统标题栏后，窗口管理器不再提供边框拖拽，只能在窗口四周铺一层很薄的
+ * 透明控件，按下时把缩放请求交回窗口管理器（startSystemResize）。
+ */
+class ResizeHandle : public QWidget
+{
+public:
+  ResizeHandle(QWidget *parent, Qt::Edges edges) : QWidget(parent), m_edges(edges)
+  {
+    const bool left = edges & Qt::LeftEdge;
+    const bool right = edges & Qt::RightEdge;
+    const bool top = edges & Qt::TopEdge;
+    const bool bottom = edges & Qt::BottomEdge;
+
+    if ((left && top) || (right && bottom))
+      setCursor(Qt::SizeFDiagCursor);
+    else if ((right && top) || (left && bottom))
+      setCursor(Qt::SizeBDiagCursor);
+    else if (left || right)
+      setCursor(Qt::SizeHorCursor);
+    else
+      setCursor(Qt::SizeVerCursor);
+  }
+
+protected:
+  void mousePressEvent(QMouseEvent *event) override
+  {
+    if (event->button() == Qt::LeftButton) {
+      if (auto *w = window(); w && w->windowHandle()) {
+        w->windowHandle()->startSystemResize(m_edges);
+        event->accept();
+        return;
+      }
+    }
+    QWidget::mousePressEvent(event);
+  }
+
+private:
+  Qt::Edges m_edges;
+};
+
+} // namespace
+
 
 MainWindow::MainWindow()
     : ui{std::make_unique<Ui::MainWindow>()},
@@ -81,6 +204,17 @@ MainWindow::MainWindow()
 
   setWindowIcon(QApplication::windowIcon());
 
+  // 系统窗口装饰不画应用图标、也没法加自定义按钮，改成无边框 + 自绘标题栏
+  setWindowFlag(Qt::FramelessWindowHint, true);
+  m_titleBar = new TitleBar(this);
+  m_titleBar->setTitle(windowTitle());
+  setMenuWidget(m_titleBar);
+  setupResizeHandles();
+
+  connect(m_titleBar, &TitleBar::settingsRequested, this, &MainWindow::openSettings);
+  connect(m_titleBar, &TitleBar::aboutRequested, this, &MainWindow::showAbout);
+  connect(m_titleBar, &TitleBar::quitRequested, this, &MainWindow::quitApplication);
+
   // 托盘菜单只保留「启动/停止」和「退出」，不带图标、不带快捷键
   m_actionStartCore->setMenuRole(QAction::NoRole);
   m_actionStopCore->setMenuRole(QAction::NoRole);
@@ -93,6 +227,7 @@ MainWindow::MainWindow()
 
   setupControls();
   setupUiWiring();
+  setupFileTransfer();
   updateText();
   connectSlots();
   setupTrayIcon();
@@ -212,7 +347,7 @@ void MainWindow::connectSlots()
   );
   connect(&m_coreProcess, &CoreProcess::securityLevelChanged, m_statusBar, &StatusBar::setSecurityLevel);
 
-  connect(m_actionTrayQuit, &QAction::triggered, this, &MainWindow::close);
+  connect(m_actionTrayQuit, &QAction::triggered, this, &MainWindow::quitApplication);
   connect(m_actionStartCore, &QAction::triggered, this, &MainWindow::startCore);
   connect(m_actionStopCore, &QAction::triggered, this, &MainWindow::stopCore);
 
@@ -280,9 +415,6 @@ void MainWindow::setupUiWiring()
   ui->cardClient->installEventFilter(this);
   ui->lineServerHost->installEventFilter(this);
 
-  // 本机 IP 可点：直接进网络设置
-  ui->lblIpAddresses->installEventFilter(this);
-  ui->lblIpAddresses->setCursor(Qt::PointingHandCursor);
   connect(ui->btnConfigureServer, &QPushButton::clicked, this, [this] {
     selectMode(true);
     openScreenLayout();
@@ -431,6 +563,164 @@ void MainWindow::openSettings()
   dialog.exec();
 }
 
+void MainWindow::setupFileTransfer()
+{
+  m_transferServer = new FileTransferServer(this);
+  m_transferClient = new FileTransferClient(this);
+  m_dropGhost = new DropGhost(this);
+
+  connect(m_transferServer, &FileTransferServer::logMessage, this, &MainWindow::handleLogLine);
+  connect(m_transferClient, &FileTransferClient::logMessage, this, &MainWindow::handleLogLine);
+
+  connect(m_transferClient, &FileTransferClient::offerReceived, this, &MainWindow::handleTransferOffer);
+  connect(m_transferClient, &FileTransferClient::offerCanceled, m_dropGhost, &DropGhost::hideGhost);
+  connect(m_transferClient, &FileTransferClient::filesSaved, this, [this](const QStringList &paths) {
+    m_dropGhost->hideGhost();
+    handleLogLine(tr("[信息] 已接收 %1 个文件到桌面").arg(paths.size()));
+    if (m_trayIcon) {
+      m_trayIcon->showMessage(
+          tr("文件已接收"), tr("已复制 %1 个文件到桌面").arg(paths.size()), QSystemTrayIcon::Information, 4000
+      );
+    }
+  });
+
+  m_dragTimer = new QTimer(this);
+  m_dragTimer->setInterval(40);
+  connect(m_dragTimer, &QTimer::timeout, this, &MainWindow::pollDragState);
+  m_dragTimer->start();
+}
+
+void MainWindow::updateFileTransfer()
+{
+  if (!m_transferServer || !m_transferClient)
+    return;
+
+  const bool running = m_coreProcess.isStarted();
+  const auto mode = m_coreProcess.mode();
+
+  if (running && mode == CoreMode::Server) {
+    if (!m_transferServer->isListening())
+      m_transferServer->start(kTransferPort);
+    m_transferClient->stop();
+  } else if (running && mode == CoreMode::Client) {
+    m_transferServer->stop();
+    if (!m_transferClient->isConnected())
+      m_transferClient->start(Settings::value(Settings::Client::RemoteHost).toString(), kTransferPort);
+  } else {
+    m_transferServer->stop();
+    m_transferClient->stop();
+  }
+}
+
+void MainWindow::pollDragState()
+{
+  if (!m_transferServer || !m_dropGhost)
+    return;
+
+  const bool canSend = m_coreProcess.isStarted() && m_coreProcess.mode() == CoreMode::Server;
+
+  const bool pressed = primaryButtonDown();
+
+  if (!canSend) {
+    if (m_dragOffered) {
+      m_transferServer->cancel();
+      m_dragOffered = false;
+    }
+    m_dragArmed = !pressed;
+    return;
+  }
+
+  if (!pressed) {
+    // 松手：如果刚才是"拖到边缘"，这一刻才真正开始传文件
+    if (m_dragOffered) {
+      m_transferServer->commitDrop();
+      m_dragOffered = false;
+    }
+    m_dragArmed = true;
+    return;
+  }
+
+  if (!m_dragArmed || m_dragOffered)
+    return;
+
+  // 左键按下 + 指针贴在屏幕边缘 + 剪贴板里是文件 → 认为用户在把文件拖向对面
+  if (!pointerAtScreenEdge())
+    return;
+
+  const auto files = draggedFiles();
+  if (files.isEmpty() || !m_transferServer->hasPeer())
+    return;
+
+  m_transferServer->offer(files);
+  m_dragOffered = true;
+  m_dragArmed = false;
+}
+
+void MainWindow::handleTransferOffer(const QStringList &names, qint64 totalBytes)
+{
+  m_dropGhost->showFiles(names, totalBytes);
+}
+
+void MainWindow::showAbout()
+{
+  AboutDialog dialog(this);
+  dialog.exec();
+}
+
+void MainWindow::quitApplication()
+{
+  m_forceQuit = true;
+  close();
+}
+
+void MainWindow::setupResizeHandles()
+{
+  const Qt::Edges edges[] = {
+      Qt::LeftEdge | Qt::TopEdge,    Qt::TopEdge,    Qt::RightEdge | Qt::TopEdge,
+      Qt::LeftEdge,                  Qt::RightEdge,  Qt::LeftEdge | Qt::BottomEdge,
+      Qt::BottomEdge,                Qt::RightEdge | Qt::BottomEdge,
+  };
+  for (auto edge : edges)
+    m_resizeHandles << new ResizeHandle(this, edge);
+}
+
+void MainWindow::layoutResizeHandles()
+{
+  if (m_resizeHandles.size() != 8)
+    return;
+
+  const bool maximized = isMaximized() || isFullScreen();
+  const int t = 5;
+  const int w = width();
+  const int h = height();
+
+  const QRect rects[8] = {
+      QRect(0, 0, t, t),
+      QRect(t, 0, w - 2 * t, t),
+      QRect(w - t, 0, t, t),
+      QRect(0, t, t, h - 2 * t),
+      QRect(w - t, t, t, h - 2 * t),
+      QRect(0, h - t, t, t),
+      QRect(t, h - t, w - 2 * t, t),
+      QRect(w - t, h - t, t, t),
+  };
+
+  for (int i = 0; i < 8; ++i) {
+    auto *handle = m_resizeHandles.at(i);
+    handle->setVisible(!maximized);
+    if (!maximized) {
+      handle->setGeometry(rects[i]);
+      handle->raise();
+    }
+  }
+}
+
+void MainWindow::resizeEvent(QResizeEvent *event)
+{
+  QMainWindow::resizeEvent(event);
+  layoutResizeHandles();
+}
+
 void MainWindow::showMyFingerprint()
 {
   FingerprintDialog fingerprintDialog(this, m_fingerprint);
@@ -503,6 +793,7 @@ void MainWindow::updateModeControls()
 
   if (isServer || isClient)
     updateModeControlLabels();
+  updateFileTransfer();
 }
 
 void MainWindow::updateModeControlLabels()
@@ -677,22 +968,10 @@ void MainWindow::handleMissingKeyboardLayouts(const QString &layouts)
   if (Settings::value(Settings::Gui::IgnoreMissingKeyboardLayouts).toBool())
     return;
 
-  QMessageBox msgBox(this);
-  msgBox.setIcon(QMessageBox::Warning);
-  msgBox.setWindowTitle(tr("缺少键盘布局"));
-  msgBox.setText(tr("<p>Keyboard layout support requires matching layouts on all computers. "
-                    "The following layouts from the other computer are not installed on this computer:</p>"
-                    "<p><b>%1</b></p>"
-                    "<p>Please install them to enable support for these layouts.</p>")
-                     .arg(layouts));
-
-  auto *checkBox = new QCheckBox(tr("不再显示"), &msgBox);
-  msgBox.setCheckBox(checkBox);
-  msgBox.exec();
-
-  if (checkBox->isChecked()) {
-    Settings::setValue(Settings::Gui::IgnoreMissingKeyboardLayouts, true);
-  }
+  // 只写进日志，不再弹框打断操作
+  handleLogLine(
+      tr("[警告] 缺少键盘布局：%1。请在两端安装相同的键盘布局后再连接。").arg(layouts)
+  );
 }
 
 void MainWindow::handlePeerFingerprint(const QString &fingerprint)
@@ -751,7 +1030,9 @@ bool MainWindow::maybeHideToTray()
 
 void MainWindow::closeEvent(QCloseEvent *event)
 {
-  if (event->spontaneous() && maybeHideToTray()) {
+  // 关窗口 = 收进托盘；只有菜单里的「退出」才真正结束进程
+  if (!m_forceQuit) {
+    maybeHideToTray();
     event->ignore();
     return;
   }
@@ -808,6 +1089,7 @@ void MainWindow::coreProcessStateChanged(ProcessState state)
     m_actionStopCore->setEnabled(false);
   }
   updateModeControlLabels();
+  updateFileTransfer();
 }
 
 void MainWindow::coreConnectionStateChanged(ConnectionState state)
@@ -882,12 +1164,6 @@ bool MainWindow::eventFilter(QObject *obj, QEvent *event)
       ui->lineServerHost->setFocus();
     }
     return false;
-  }
-
-  // 点本机 IP：打开网络设置
-  if (obj == ui->lblIpAddresses && event->type() == QEvent::MouseButtonRelease) {
-    openSettings();
-    return true;
   }
 
   // 模式卡片：点整块区域即切换服务端/客户端
@@ -1020,7 +1296,7 @@ void MainWindow::updateIpLabel(const QStringList &addresses)
 
   if (!fixedIP && addresses.isEmpty() && !serverStarted || (serverStarted && m_serverStartSuggestedIP.isEmpty())) {
     ui->lblIpAddresses->setText(QStringLiteral("未检测到 IP"));
-    ui->lblIpAddresses->setToolTip(tr("无法检测到 IP 地址，请检查网络连接。<br/>点击可打开网络设置。"));
+    ui->lblIpAddresses->setToolTip(tr("无法检测到 IP 地址，请检查网络连接。"));
     return;
   }
 
@@ -1050,7 +1326,6 @@ void MainWindow::updateIpLabel(const QStringList &addresses)
     toolTipText = toolTipText.arg(tr("以下 IP 地址之一：<br/>%1").arg(ipList.join("<br/>")));
   }
 
-  toolTipText = tr("<p>点击可打开网络设置。</p>") + toolTipText;
   ui->lblIpAddresses->setText(labelText);
   ui->lblIpAddresses->setToolTip(mode == CoreMode::Server ? toolTipText : QString());
 }

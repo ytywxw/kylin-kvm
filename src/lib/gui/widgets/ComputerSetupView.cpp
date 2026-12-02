@@ -9,18 +9,104 @@
 #include "ComputerSetupView.h"
 
 #include "ComputerSetupModel.h"
-#include "dialogs/ComputerSettingsDialog.h"
 
 #include <QDrag>
 #include <QDragEnterEvent>
 #include <QDragMoveEvent>
+#include <QFontMetrics>
 #include <QHeaderView>
 #include <QMimeData>
 #include <QMouseEvent>
+#include <QPainter>
 #include <QResizeEvent>
+#include <QStyledItemDelegate>
+
+namespace {
+
+// 与本机应用图标的两个主色一致：本机取左上角的蓝，其它机器取右下角的青
+constexpr auto kServerBlockColor = "#3B77F1";
+constexpr auto kClientBlockColor = "#64ECE7";
+
+QColor blockColor(bool isServer)
+{
+  return QColor(isServer ? kServerBlockColor : kClientBlockColor);
+}
+
+QColor blockTextColor(bool isServer)
+{
+  // 青色块上白字看不清，改用深青；蓝色块上用白字
+  return isServer ? QColor(Qt::white) : QColor(0x06, 0x41, 0x4A);
+}
+
+void paintBlock(QPainter *painter, const QRectF &rect, const QString &name, bool isServer, bool selected)
+{
+  painter->save();
+  painter->setRenderHint(QPainter::Antialiasing, true);
+
+  painter->setPen(Qt::NoPen);
+  painter->setBrush(blockColor(isServer));
+  painter->drawRoundedRect(rect, 10, 10);
+
+  if (selected) {
+    painter->setBrush(Qt::NoBrush);
+    painter->setPen(QPen(QColor(QStringLiteral("#1E4AAB")), 2));
+    painter->drawRoundedRect(rect.adjusted(1, 1, -1, -1), 9, 9);
+  }
+
+  QFont font = painter->font();
+  font.setBold(true);
+  font.setPixelSize(qBound(11, static_cast<int>(rect.height() * 0.26), 14));
+  painter->setFont(font);
+  painter->setPen(blockTextColor(isServer));
+
+  const QFontMetrics metrics(font);
+  const int padding = 10;
+  const auto elided = metrics.elidedText(name, Qt::ElideMiddle, static_cast<int>(rect.width()) - padding * 2);
+  painter->drawText(rect, Qt::AlignCenter, elided);
+
+  painter->restore();
+}
+
+QPixmap blockPixmap(const QString &name, bool isServer, const QSize &size)
+{
+  QPixmap pixmap(size);
+  pixmap.fill(Qt::transparent);
+  QPainter painter(&pixmap);
+  paintBlock(&painter, QRectF(pixmap.rect()).adjusted(2, 2, -2, -2), name, isServer, false);
+  return pixmap;
+}
+
+/// @brief 屏幕布局里用色块代替显示器图标，机器名直接写在色块中心。
+class ComputerItemDelegate : public QStyledItemDelegate
+{
+public:
+  using QStyledItemDelegate::QStyledItemDelegate;
+
+  void paint(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const override
+  {
+    if (!index.isValid())
+      return;
+
+    const auto name = index.data(Qt::DisplayRole).toString();
+    if (name.isEmpty())
+      return;
+
+    const bool isServer = index.data(Qt::UserRole).toBool();
+    const bool selected = option.state & QStyle::State_Selected;
+    paintBlock(painter, QRectF(option.rect).adjusted(6, 4, -6, -4), name, isServer, selected);
+  }
+
+  QSize sizeHint(const QStyleOptionViewItem &, const QModelIndex &) const override
+  {
+    return QSize(120, 78);
+  }
+};
+
+} // namespace
 
 ComputerSetupView::ComputerSetupView(QWidget *parent) : QTableView(parent)
 {
+  setItemDelegate(new ComputerItemDelegate(this));
   setDropIndicatorShown(true);
   setDragDropMode(DragDrop);
   setSelectionMode(SingleSelection);
@@ -45,13 +131,6 @@ ComputerSetupModel *ComputerSetupView::model() const
   return qobject_cast<ComputerSetupModel *>(QTableView::model());
 }
 
-void ComputerSetupView::showComputerConfig(int col, int row)
-{
-  ComputerSettingsDialog dlg(this, &model()->computer(col, row), &model()->m_computers);
-  dlg.exec();
-  Q_EMIT model()->computersChanged();
-}
-
 void ComputerSetupView::setTableSize()
 {
   for (int i = 0; i < model()->columnCount(); i++)
@@ -65,19 +144,6 @@ void ComputerSetupView::resizeEvent(QResizeEvent *event)
 {
   setTableSize();
   event->ignore();
-}
-
-void ComputerSetupView::mouseDoubleClickEvent(QMouseEvent *event)
-{
-  if (event->buttons() & Qt::LeftButton) {
-    int col = columnAt(event->pos().x());
-    int row = rowAt(event->pos().y());
-
-    if (!model()->computer(col, row).isNull()) {
-      showComputerConfig(col, row);
-    }
-  } else
-    event->ignore();
 }
 
 void ComputerSetupView::dragEnterEvent(QDragEnterEvent *event)
@@ -126,9 +192,9 @@ void ComputerSetupView::startDrag(Qt::DropActions)
   if (pData == nullptr)
     return;
 
-  const QPixmap &pixmap = model()->computer(indexes[0]).pixmap();
+  const auto &computer = model()->computer(indexes[0]);
   auto *pDrag = new QDrag(this);
-  pDrag->setPixmap(pixmap);
+  pDrag->setPixmap(blockPixmap(computer.name(), computer.isServer(), QSize(140, 84)));
   pDrag->setMimeData(pData);
   pDrag->setHotSpot(QPoint(iconSize().width() / 2, iconSize().height() / 2));
 

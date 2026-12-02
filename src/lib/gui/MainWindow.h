@@ -9,6 +9,7 @@
 
 #pragma once
 
+#include <QList>
 #include <QMainWindow>
 #include <QProcess>
 #include <QRegularExpression>
@@ -22,12 +23,17 @@
 class QAction;
 class QButtonGroup;
 class QMenu;
+class QTimer;
 class QLocalServer;
 
 class DeskflowApplication;
+class DropGhost;
+class FileTransferClient;
+class FileTransferServer;
 class LogPage;
 class SettingsDialog;
 class StatusBar;
+class TitleBar;
 
 namespace Ui {
 class MainWindow;
@@ -73,6 +79,7 @@ public:
 protected:
   void changeEvent(QEvent *e) override;
   bool eventFilter(QObject *obj, QEvent *event) override;
+  void resizeEvent(QResizeEvent *event) override;
 
 private:
   /**
@@ -89,6 +96,14 @@ private:
   void trayIconActivated(QSystemTrayIcon::ActivationReason reason);
 
   void openSettings();
+  void showAbout();
+  void setupFileTransfer();
+  void updateFileTransfer();
+  void pollDragState();
+  void handleTransferOffer(const QStringList &names, qint64 totalBytes);
+  void quitApplication();
+  void setupResizeHandles();
+  void layoutResizeHandles();
   void startCore();
   void stopCore();
 
@@ -165,6 +180,17 @@ private:
 
   LogPage *m_logPage;
   StatusBar *m_statusBar = nullptr;
+  TitleBar *m_titleBar = nullptr;
+  QList<QWidget *> m_resizeHandles;
+  bool m_forceQuit = false;
+
+  // 文件拖拽传输（24801，GUI 自己的通道，不碰键鼠链路）
+  FileTransferServer *m_transferServer = nullptr;
+  FileTransferClient *m_transferClient = nullptr;
+  DropGhost *m_dropGhost = nullptr;
+  QTimer *m_dragTimer = nullptr;
+  bool m_dragOffered = false;
+  bool m_dragArmed = true;
 
   // Actions：主界面无菜单栏，只剩托盘菜单用得到的三项
   QAction *m_actionStartCore = nullptr;

@@ -7,48 +7,58 @@
  */
 
 #include "AboutDialog.h"
-#include "ui_AboutDialog.h"
 
 #include "common/Constants.h"
-#include "common/Settings.h"
 #include "common/VersionInfo.h"
 
-#include <QClipboard>
+#include <QApplication>
+#include <QLabel>
+#include <QVBoxLayout>
 
-AboutDialog::AboutDialog(QWidget *parent) : QDialog(parent), ui{std::make_unique<Ui::AboutDialog>()}
+AboutDialog::AboutDialog(QWidget *parent) : QDialog(parent)
 {
-  ui->setupUi(this);
+  // 参考系统「设置-关于」：图标 + 名称 + 版本 + 支持邮箱，不放大段版权文字
+  setWindowTitle(tr("关于"));
+  setWindowIcon(QApplication::windowIcon());
+  setWindowFlags(windowFlags() & ~Qt::WindowContextHelpButtonHint);
+  setModal(true);
+  setFixedWidth(380);
 
-  const int px = (fontMetrics().height() * 6);
-  const QSize pixmapSize(px, px);
-  ui->lblIcon->setFixedSize(pixmapSize);
+  auto *layout = new QVBoxLayout(this);
+  layout->setContentsMargins(28, 30, 28, 30);
+  layout->setSpacing(0);
 
-  ui->lblIcon->setPixmap(QPixmap(QIcon::fromTheme(kRevFqdnName).pixmap(QSize().scaled(pixmapSize, Qt::KeepAspectRatio)))
+  auto *icon = new QLabel(this);
+  icon->setPixmap(QApplication::windowIcon().pixmap(QSize(88, 88)));
+  icon->setAlignment(Qt::AlignHCenter);
+  layout->addWidget(icon);
+  layout->addSpacing(20);
+
+  auto *name = new QLabel(QString::fromUtf8(kAppDisplayName), this);
+  name->setAlignment(Qt::AlignHCenter);
+  name->setStyleSheet(QStringLiteral("font-size:19px;font-weight:600;color:#1B222C;"));
+  layout->addWidget(name);
+  layout->addSpacing(14);
+
+  // CMAKE 项目版本是四段（1.0.0.0），界面上只显示前三段
+  const auto shortVersion = QString::fromUtf8(kVersion).section(QLatin1Char('.'), 0, 2);
+  auto *version = new QLabel(tr("版本：%1").arg(shortVersion), this);
+  version->setAlignment(Qt::AlignHCenter);
+  version->setStyleSheet(QStringLiteral("font-size:13px;color:#5A6472;"));
+  layout->addWidget(version);
+  layout->addSpacing(10);
+
+  auto *support = new QLabel(
+      tr("服务与支持团队：<a href=\"mailto:support@kylin.cn\">support@kylin.cn</a>"), this
   );
+  support->setAlignment(Qt::AlignHCenter);
+  support->setTextFormat(Qt::RichText);
+  support->setOpenExternalLinks(true);
+  support->setStyleSheet(QStringLiteral("font-size:13px;color:#5A6472;"));
+  layout->addWidget(support);
 
-  ui->btnCopyVersion->setIcon(QIcon::fromTheme(QIcon::ThemeIcon::EditCopy));
-  connect(ui->btnCopyVersion, &QPushButton::clicked, this, &AboutDialog::copyVersionText);
-
-  ui->lblVersion->setText(kDisplayVersion);
-  ui->lblDescription->setText(kAppDescription);
-  ui->lblCopyright->setText(kCopyright);
-
-  ui->btnOk->setDefault(true);
-  connect(ui->btnOk, &QPushButton::clicked, this, &AboutDialog::close);
-}
-
-void AboutDialog::copyVersionText() const
-{
-  QString infoString = QStringLiteral("%1: %2 (%3)\nQt: %4\nSystem: %5")
-                           .arg(kAppDisplayName, kVersion, kVersionGitSha, qVersion(), QSysInfo::prettyProductName());
-  if (Settings::isPortableMode()) {
-    infoString.append(QStringLiteral("\nPortable Mode"));
-  }
-#ifdef Q_OS_LINUX
-  infoString.append(QStringLiteral("\nSession: %1 (%2)")
-                        .arg(qEnvironmentVariable("XDG_CURRENT_DESKTOP"), qEnvironmentVariable("XDG_SESSION_TYPE")));
-#endif
-  QGuiApplication::clipboard()->setText(infoString);
+  layout->addStretch(1);
+  adjustSize();
 }
 
 AboutDialog::~AboutDialog() = default;

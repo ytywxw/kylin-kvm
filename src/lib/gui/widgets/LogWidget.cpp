@@ -6,13 +6,14 @@
 
 #include "LogWidget.h"
 
+#include "KylinMenu.h"
+
 #include "common/LogLevel.h"
 #include <gui/Logger.h>
 #include <gui/StyleUtils.h>
 
 #include <QAction>
 #include <QContextMenuEvent>
-#include <QMenu>
 #include <QMenu>
 #include <QPlainTextEdit>
 #include <QRegularExpression>
@@ -40,7 +41,7 @@ public:
   }
 
   /// @brief 右键菜单的追加回调（用于插入「日志级别」子菜单）。
-  std::function<void(QMenu *)> menuExtender;
+  std::function<void(KylinMenu *)> menuExtender;
 
 protected:
   void wheelEvent(QWheelEvent *event) override
@@ -58,12 +59,18 @@ protected:
 
   void contextMenuEvent(QContextMenuEvent *event) override
   {
-    QMenu menu(this);
+    KylinMenu menu(this);
 
     // 只有选中了文本才允许复制
     auto *copyAction = menu.addAction(tr("复制"));
     copyAction->setEnabled(textCursor().hasSelection());
     connect(copyAction, &QAction::triggered, this, &QPlainTextEdit::copy);
+
+    // 顺序：复制 / 日志级别 / 回到底部 / 清空
+    if (menuExtender) {
+      menu.addSeparator();
+      menuExtender(&menu);
+    }
 
     menu.addSeparator();
 
@@ -74,11 +81,6 @@ protected:
 
     auto *clearAction = menu.addAction(tr("清空"));
     connect(clearAction, &QAction::triggered, this, &QPlainTextEdit::clear);
-
-    if (menuExtender) {
-      menu.addSeparator();
-      menuExtender(&menu);
-    }
 
     menu.exec(event->globalPos());
   }
@@ -101,7 +103,7 @@ LogWidget::LogWidget(QWidget *parent) : QWidget{parent}, m_textLog{new LogView(t
 
   // 右键菜单末尾追加「日志级别」二级菜单
   auto *view = static_cast<LogView *>(m_textLog);
-  view->menuExtender = [this](QMenu *menu) {
+  view->menuExtender = [this](KylinMenu *menu) {
     auto *levelMenu = menu->addMenu(tr("日志级别"));
 
     static const QStringList levelNames = {
