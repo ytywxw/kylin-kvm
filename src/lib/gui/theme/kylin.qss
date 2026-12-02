@@ -528,9 +528,13 @@ QPushButton[class="ghostBtn"]:pressed {
     background-color: #E9EEF6;
 }
 
-/* 本机 IP：可点击进网络设置 */
-QLabel[class="ipSub"]:hover {
+/* 本机 IP：蓝色可点，悬停加深 */
+QLabel[class="ipSub"] {
     color: #2E6BE6;
+}
+
+QLabel[class="ipSub"]:hover {
+    color: #1E4AAB;
 }
 
 /* ---- 弹窗：标题 / 说明 ---- */

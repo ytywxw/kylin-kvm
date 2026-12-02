@@ -19,44 +19,24 @@ FingerprintDialog::FingerprintDialog(
     const Fingerprint &remoteFingerprint
 )
     : QDialog(parent),
-      m_lblHeader{new QLabel(this)},
-      m_lblFooter{new QLabel(this)},
       m_buttonBox{new QDialogButtonBox(QDialogButtonBox::Help, this)}
 {
   setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Maximum);
-  m_lblHeader->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);
-
   const bool localMode = mode == FingerprintDialogMode::Local;
   const bool isServer = mode == FingerprintDialogMode::Server;
 
-  // 与主界面一致：大标题 + 灰色说明 + 白底卡片 + 右下按钮
-  m_lblHeader->setProperty("class", QStringLiteral("pageTitle"));
-
-  auto *subtitle = new QLabel(this);
-  subtitle->setProperty("class", QStringLiteral("pageSub"));
-  subtitle->setWordWrap(true);
-
-  m_lblFooter->setProperty("class", QStringLiteral("pageSub"));
-  m_lblFooter->setWordWrap(true);
-
+  // 窗口内只保留指纹区域和底部的显示/确认按钮
   auto layout = new QVBoxLayout(this);
-  layout->setContentsMargins(24, 20, 24, 18);
-  layout->setSpacing(10);
-  layout->addWidget(m_lblHeader);
-  layout->addWidget(subtitle);
-  layout->addSpacing(2);
+  layout->setContentsMargins(20, 18, 20, 16);
+  layout->setSpacing(0);
   layout->addLayout(
       localMode ? makeLocalLayout(localFingerprint) : makeCompareLayout(localFingerprint, isServer, remoteFingerprint)
   );
-  layout->addWidget(m_lblFooter);
   layout->addWidget(m_buttonBox);
 
   if (localMode) {
     setWindowTitle(tr("本机指纹"));
     setWindowIcon(QApplication::windowIcon());
-
-    m_lblHeader->setText(tr("本机指纹"));
-    subtitle->setText(tr("把这串指纹和对端机器上显示的内容逐字比对，一致才可信。"));
 
     m_buttonBox->addButton(QDialogButtonBox::Ok);
     connect(m_buttonBox->button(QDialogButtonBox::Ok), &QPushButton::clicked, this, &QDialog::accept);
@@ -64,15 +44,10 @@ FingerprintDialog::FingerprintDialog(
   } else {
     setWindowIcon(QApplication::windowIcon());
 
-    m_lblHeader->setText(tr("指纹比对"));
-    subtitle->setText(tr("下面分别是本机和对端的指纹，逐字比对，一致才可连接。"));
-
     if (isServer) {
       setWindowTitle(tr("新客户端正在连接"));
-      m_lblFooter->setText(tr("信任此客户端并允许连接吗？"));
     } else {
       setWindowTitle(tr("正在连接到新服务器"));
-      m_lblFooter->setText(tr("确定要连接到此服务器吗？"));
     }
 
     m_buttonBox->addButton(QDialogButtonBox::Yes);

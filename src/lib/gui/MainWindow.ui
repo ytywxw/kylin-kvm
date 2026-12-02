@@ -494,19 +494,6 @@
             </property>
            </spacer>
           </item>
-          <item>
-           <widget class="QComboBox" name="comboLogLevel">
-            <property name="minimumSize">
-             <size>
-              <width>88</width>
-              <height>28</height>
-             </size>
-            </property>
-            <property name="toolTip">
-             <string>日志级别</string>
-            </property>
-           </widget>
-          </item>
          </layout>
         </widget>
        </item>

@@ -288,29 +288,13 @@ void MainWindow::setupUiWiring()
     openScreenLayout();
   });
 
-  // 日志级别直接放在日志区
-  static const QStringList levelNames = {
-      QStringLiteral("致命"), QStringLiteral("错误"), QStringLiteral("警告"),
-      QStringLiteral("信息"), QStringLiteral("调试"), QStringLiteral("详细"),
-  };
-  // 注意：MainWindow 里有同名嵌套枚举，这里要写全局限定
-  const auto levelOptions = ::LogLevel::logLevelOptions();
-  for (int i = 0; i < levelOptions.size() && i < levelNames.size(); ++i) {
-    ui->comboLogLevel->addItem(levelNames.at(i), levelOptions.at(i));
-  }
-  ui->comboLogLevel->setCurrentIndex(
-      ui->comboLogLevel->findData(Settings::logLevelText(), Qt::UserRole, Qt::MatchFixedString)
-  );
-  // 展开时要把当前选项选中并滚到可见位置，否则默认停在第一项
-  ui->comboLogLevel->view()->installEventFilter(this);
-
-  connect(ui->comboLogLevel, &QComboBox::currentIndexChanged, this, [this](int index) {
-    if (index < 0)
-      return;
-    Settings::setValue(Settings::Log::Level, ui->comboLogLevel->itemData(index));
+  // 日志级别在日志区的右键菜单里
+  m_logPage->setLogLevel(Settings::logLevelText());
+  connect(m_logPage, &LogPage::logLevelChanged, this, [this](const QString &level) {
+    Settings::setValue(Settings::Log::Level, level);
     Settings::save();
     // 桌面模式下 core 只在启动时读一次日志级别，改完要重启才真正生效
-    if (m_coreProcess.isStarted()) {
+    if (m_coreProcess.isBusy()) {
       m_coreProcess.restart();
     }
   });
@@ -384,9 +368,7 @@ void MainWindow::trayIconActivated(QSystemTrayIcon::ActivationReason reason)
 void MainWindow::coreProcessError(CoreProcess::Error error)
 {
   if (error == CoreProcess::Error::AddressMissing) {
-    QMessageBox::warning(
-        this, tr("缺少地址"), tr("请输入另一台计算机的主机名或 IP 地址。")
-    );
+    handleLogLine(tr("[错误] 请输入另一台计算机的主机名或 IP 地址。"));
   } else if (error == CoreProcess::Error::StartFailed) {
     show();
     auto message = tr("无法启动核心程序，请检查是否有权限运行 %1。").arg(kCoreBinName);
@@ -397,7 +379,7 @@ void MainWindow::coreProcessError(CoreProcess::Error error)
       message.append(tr("另外，请检查您是否能够 %1 服务器配置文件：%2")
                          .arg(mode, Settings::serverConfigFile()));
     }
-    QMessageBox::warning(this, kAppDisplayName, message);
+    handleLogLine(QStringLiteral("[错误] ") + message);
   }
 }
 
@@ -437,13 +419,16 @@ void MainWindow::stopCore()
 void MainWindow::openSettings()
 {
   SettingsDialog dialog(this, m_serverConfig);
-  if (dialog.exec() != QDialog::Accepted)
-    return;
 
-  Settings::save();
-  applyConfig();
-  if (m_coreProcess.isStarted())
-    m_coreProcess.restart();
+  // 设置项是即时生效的：改完直接应用，运行中则重启 core
+  connect(&dialog, &SettingsDialog::settingsChanged, this, [this] {
+    applyConfig();
+    if (m_coreProcess.isBusy()) {
+      m_coreProcess.restart();
+    }
+  });
+
+  dialog.exec();
 }
 
 void MainWindow::showMyFingerprint()
@@ -676,23 +661,15 @@ void MainWindow::handleConnectionRefused(deskflow::core::ConnectionRefusal reaso
   if (reason != deskflow::core::ConnectionRefusal::AlreadyConnected)
     return;
 
-  if (!isVisible() || m_clientErrorVisible)
+  if (!isVisible())
     return;
 
-  m_clientErrorVisible = true;
   showAndActivate();
 
   const auto address = Settings::value(Settings::Client::RemoteHost).toString();
-  QMessageBox::warning(
-      this, tr("%1 连接错误").arg(kAppDisplayName),
-      tr("<p>Failed to connect to the server '%1'.</p>"
-         "<p>A Client with your name is already connected to the server.</p>"
-         "Please ensure that you're using a unique name and that only a "
-         "single instance of the client process is running.</p>")
-          .arg(address)
+  handleLogLine(
+      tr("[错误] 连接 %1 失败：服务器上已有同名客户端。请换一个本机名称，或确认没有重复运行的实例。").arg(address)
   );
-
-  m_clientErrorVisible = false;
 }
 
 void MainWindow::handleMissingKeyboardLayouts(const QString &layouts)
@@ -895,17 +872,6 @@ void MainWindow::changeEvent(QEvent *e)
 
 bool MainWindow::eventFilter(QObject *obj, QEvent *event)
 {
-  // 下拉展开时同步当前选中项
-  if (obj == ui->comboLogLevel->view() && event->type() == QEvent::Show) {
-    const int current = ui->comboLogLevel->currentIndex();
-    if (current >= 0) {
-      auto *view = ui->comboLogLevel->view();
-      view->setCurrentIndex(ui->comboLogLevel->model()->index(current, 0));
-      view->scrollTo(view->currentIndex());
-    }
-    return false;
-  }
-
   // 点服务端地址输入框：运行中不响应（不给焦点、不出现选中）；
   // 未运行且还没切到客户端时，先切过去，再让输入框自然拿到焦点
   if (obj == ui->lineServerHost && event->type() == QEvent::MouseButtonPress) {

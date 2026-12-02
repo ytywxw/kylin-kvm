@@ -7,17 +7,17 @@
  */
 
 #include "SettingsDialog.h"
-#include "common/PlatformInfo.h"
 #include "ui_SettingsDialog.h"
 
 #include "common/Settings.h"
 #include "gui/TlsUtility.h"
 #include "gui/core/NetworkMonitor.h"
-#include "gui/widgets/SettingsDialogButtonBox.h"
 
-#include <QCheckBox>
 #include <QAbstractItemView>
+#include <QCheckBox>
 #include <QComboBox>
+#include <QSpinBox>
+#include <QTimer>
 
 using namespace deskflow::gui;
 
@@ -25,40 +25,38 @@ SettingsDialog::SettingsDialog(QWidget *parent, const ServerConfig &serverConfig
     : QDialog(parent),
       ui{std::make_unique<Ui::SettingsDialog>()},
       m_serverConfig(serverConfig),
-      m_buttonBox{new SettingsDialogButtonBox(this)}
+      m_applyTimer{new QTimer(this)}
 {
   ui->setupUi(this);
-  layout()->addWidget(m_buttonBox);
+
+  // 连续改数值时不要每敲一下就重启一次 core
+  m_applyTimer->setSingleShot(true);
+  m_applyTimer->setInterval(400);
+  connect(m_applyTimer, &QTimer::timeout, this, &SettingsDialog::settingsChanged);
 
   // 第 0 项固定是「自动」：空数据即表示由程序挑选网卡
   ui->comboInterface->addItem(tr("自动"), QString());
 
-  // Populate the list of IP addresses
   const auto validAddresses = NetworkMonitor::validAddresses();
   for (const auto &address : validAddresses) {
-    QString ipString = address;
-    if (ui->comboInterface->findText(ipString) == -1) {
-      ui->comboInterface->addItem(ipString, ipString);
+    if (ui->comboInterface->findText(address) == -1) {
+      ui->comboInterface->addItem(address, address);
     }
   }
 
   if (const auto interface = Settings::value(Settings::Core::Interface).toString();
-      !interface.isEmpty() && (ui->comboInterface->findData(interface) == -1)) {
+      !interface.isEmpty() && ui->comboInterface->findData(interface) == -1) {
     ui->comboInterface->addItem(interface, interface);
   }
 
   loadFromConfig();
 
-  // 展开时把当前项滚到可见位置
   ui->comboInterface->view()->installEventFilter(this);
 
   adjustSize();
-  QApplication::processEvents();
-  setFixedHeight(height());
-
-  setButtonBoxEnabledButtons();
-  initConnections();
 }
+
+SettingsDialog::~SettingsDialog() = default;
 
 void SettingsDialog::changeEvent(QEvent *e)
 {
@@ -81,118 +79,46 @@ bool SettingsDialog::eventFilter(QObject *obj, QEvent *event)
 
 void SettingsDialog::initConnections() const
 {
-  connect(m_buttonBox, &SettingsDialogButtonBox::accepted, this, &SettingsDialog::accept);
-  connect(m_buttonBox, &SettingsDialogButtonBox::rejected, this, &QDialog::reject);
-  connect(m_buttonBox, &SettingsDialogButtonBox::restoreDefault, this, &SettingsDialog::resetToDefault);
-
+  // 没有保存按钮：任何改动立即写回
+  connect(ui->sbPort, &QSpinBox::valueChanged, this, &SettingsDialog::applyNow);
+  connect(ui->comboInterface, &QComboBox::currentIndexChanged, this, &SettingsDialog::applyNow);
+  connect(ui->groupSecurity, &QCheckBox::toggled, this, &SettingsDialog::applyNow);
   connect(ui->groupSecurity, &QCheckBox::toggled, this, &SettingsDialog::updateTlsControlsEnabled);
-
-  connect(ui->sbPort, &QSpinBox::valueChanged, this, &SettingsDialog::setButtonBoxEnabledButtons);
-  connect(ui->comboInterface, &QComboBox::currentIndexChanged, this, &SettingsDialog::setButtonBoxEnabledButtons);
-  connect(ui->cbRequireClientCert, &QCheckBox::toggled, this, &SettingsDialog::setButtonBoxEnabledButtons);
-  connect(ui->groupSecurity, &QCheckBox::toggled, this, &SettingsDialog::setButtonBoxEnabledButtons);
-  connect(Settings::instance(), &Settings::settingsWritableChanged, this, &SettingsDialog::updateControls);
+  connect(ui->cbRequireClientCert, &QCheckBox::toggled, this, &SettingsDialog::applyNow);
 }
 
-void SettingsDialog::accept()
+void SettingsDialog::loadFromConfig()
 {
-  saveSettings();
-  QDialog::accept();
+  QSignalBlocker portBlocker(ui->sbPort);
+  QSignalBlocker interfaceBlocker(ui->comboInterface);
+  QSignalBlocker tlsBlocker(ui->groupSecurity);
+  QSignalBlocker peerBlocker(ui->cbRequireClientCert);
+
+  ui->sbPort->setValue(Settings::value(Settings::Core::Port).toInt());
+
+  const auto interface = Settings::value(Settings::Core::Interface).toString();
+  const int interfaceIndex = ui->comboInterface->findData(interface);
+  ui->comboInterface->setCurrentIndex(interfaceIndex < 0 ? 0 : interfaceIndex);
+
+  ui->groupSecurity->setChecked(Settings::value(Settings::Security::TlsEnabled).toBool());
+  ui->cbRequireClientCert->setChecked(Settings::value(Settings::Security::CheckPeers).toBool());
+
+  updateTlsControlsEnabled();
+  initConnections();
 }
 
-void SettingsDialog::saveSettings()
+void SettingsDialog::applyNow()
 {
   Settings::setValue(Settings::Core::Port, ui->sbPort->value());
   Settings::setValue(Settings::Core::Interface, ui->comboInterface->currentData());
   Settings::setValue(Settings::Security::TlsEnabled, ui->groupSecurity->isChecked());
   Settings::setValue(Settings::Security::CheckPeers, ui->cbRequireClientCert->isChecked());
-}
+  Settings::save();
 
-void SettingsDialog::loadFromConfig()
-{
-  ui->sbPort->setValue(Settings::value(Settings::Core::Port).toInt());
-
-  ui->comboInterface->setCurrentText(Settings::value(Settings::Core::Interface).toString());
-  if (ui->comboInterface->currentIndex() <= 0) {
-    ui->comboInterface->setCurrentIndex(0);
-    m_interfaceSetOnLoad = false;
-  } else {
-    m_interfaceSetOnLoad = true;
-  }
-
-  updateControls();
-}
-
-void SettingsDialog::updateTlsControls()
-{
-  ui->cbRequireClientCert->setChecked(Settings::value(Settings::Security::CheckPeers).toBool());
-  ui->groupSecurity->setChecked(TlsUtility::isEnabled());
-  ui->groupSecurity->setEnabled(Settings::isWritable());
-
-  updateTlsControlsEnabled();
+  m_applyTimer->start();
 }
 
 void SettingsDialog::updateTlsControlsEnabled()
 {
-  const auto writable = Settings::isWritable();
-  const auto tlsChecked = ui->groupSecurity->isChecked();
-
-  ui->cbRequireClientCert->setEnabled(writable && tlsChecked && !isClientMode());
+  ui->cbRequireClientCert->setEnabled(ui->groupSecurity->isChecked());
 }
-
-bool SettingsDialog::isClientMode() const
-{
-  return Settings::value(Settings::Core::CoreMode) == Settings::CoreMode::Client;
-}
-
-void SettingsDialog::updateControls()
-{
-  const bool writable = Settings::isWritable();
-
-  ui->sbPort->setEnabled(writable);
-  ui->comboInterface->setEnabled(writable);
-
-  updateTlsControls();
-}
-
-bool SettingsDialog::isModified() const
-{
-  const bool ignoreInterface = !m_interfaceSetOnLoad && (ui->comboInterface->currentIndex() == 0);
-
-  bool modified = (ui->sbPort->value() != Settings::value(Settings::Core::Port).toInt()) ||
-                  (ui->groupSecurity->isChecked() != Settings::value(Settings::Security::TlsEnabled).toBool()) ||
-                  (ui->cbRequireClientCert->isChecked() != Settings::value(Settings::Security::CheckPeers).toBool());
-
-  if (!ignoreInterface)
-    modified = modified || ui->comboInterface->currentText() != Settings::value(Settings::Core::Interface).toString();
-  return modified;
-}
-
-bool SettingsDialog::isDefault() const
-{
-  return (
-      (ui->sbPort->value() == Settings::defaultValue(Settings::Core::Port).toInt()) &&
-      (ui->comboInterface->currentIndex() == 0) &&
-      (ui->groupSecurity->isChecked() == Settings::defaultValue(Settings::Security::TlsEnabled).toBool()) &&
-      (ui->cbRequireClientCert->isChecked() == Settings::defaultValue(Settings::Security::CheckPeers).toBool())
-  );
-}
-
-void SettingsDialog::resetToDefault()
-{
-  ui->sbPort->setValue(Settings::defaultValue(Settings::Core::Port).toInt());
-  ui->comboInterface->setCurrentIndex(0);
-
-  qDebug() << "reset to default values";
-  updateControls();
-  setButtonBoxEnabledButtons();
-}
-
-void SettingsDialog::setButtonBoxEnabledButtons() const
-{
-  const bool modified = isModified();
-  m_buttonBox->enableSave(modified);
-  m_buttonBox->enableRestoreDefaults(!isDefault());
-}
-
-SettingsDialog::~SettingsDialog() = default;

@@ -94,8 +94,6 @@ add_library(${target} STATIC
   widgets/RemoveComputerWidget.h
   widgets/StatusBar.cpp
   widgets/StatusBar.h
-  widgets/SettingsDialogButtonBox.cpp
-  widgets/SettingsDialogButtonBox.h
 )
 
 target_link_libraries(${target}

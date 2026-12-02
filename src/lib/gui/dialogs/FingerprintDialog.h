@@ -39,8 +39,6 @@ private:
   );
   void togglePreviewMode(bool hashMode);
   void updateModeButton(bool hashMode) const;
-  QLabel *m_lblHeader = nullptr;
-  QLabel *m_lblFooter = nullptr;
   FingerprintPreview *m_localPreview = nullptr;
   FingerprintPreview *m_remotePreview = nullptr;
   QDialogButtonBox *m_buttonBox = nullptr;

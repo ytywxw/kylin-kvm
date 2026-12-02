@@ -6,13 +6,13 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>470</width>
-    <height>400</height>
+    <width>420</width>
+    <height>240</height>
    </rect>
   </property>
   <property name="minimumSize">
    <size>
-    <width>440</width>
+    <width>400</width>
     <height>0</height>
    </size>
   </property>
@@ -24,52 +24,20 @@
   </property>
   <layout class="QVBoxLayout" name="rootLayout">
    <property name="spacing">
-    <number>12</number>
+    <number>0</number>
    </property>
    <property name="leftMargin">
-    <number>24</number>
-   </property>
-   <property name="topMargin">
     <number>20</number>
    </property>
+   <property name="topMargin">
+    <number>18</number>
+   </property>
    <property name="rightMargin">
-    <number>24</number>
+    <number>20</number>
    </property>
    <property name="bottomMargin">
     <number>18</number>
    </property>
-   <item>
-    <widget class="QLabel" name="lblTitle">
-     <property name="sizePolicy">
-      <sizepolicy hsizetype="Preferred" vsizetype="Fixed">
-       <horstretch>0</horstretch>
-       <verstretch>0</verstretch>
-      </sizepolicy>
-     </property>
-     <property name="class" stdset="0">
-      <string notr="true">pageTitle</string>
-     </property>
-     <property name="text">
-      <string>网络设置</string>
-     </property>
-    </widget>
-   </item>
-   <item>
-    <widget class="QLabel" name="lblSubtitle">
-     <property name="sizePolicy">
-      <sizepolicy hsizetype="Preferred" vsizetype="Fixed">
-       <horstretch>0</horstretch>
-       <verstretch>0</verstretch>
-      </sizepolicy>
-     </property>
-     <property name="class" stdset="0">
-      <string notr="true">pageSub</string>
-     </property>
-     <property name="text">
-      <string>修改后点保存，重新启动或连接后生效。</string>
-     </property>
-    </widget>
-   </item>
    <item>
     <widget class="QFrame" name="cardNetwork">
      <property name="class" stdset="0">
@@ -80,7 +48,7 @@
      </property>
      <layout class="QVBoxLayout" name="cardLayout">
       <property name="spacing">
-       <number>6</number>
+       <number>12</number>
       </property>
       <property name="leftMargin">
        <number>18</number>
@@ -112,46 +80,20 @@
         <item>
          <widget class="QComboBox" name="comboInterface">
           <property name="sizePolicy">
-           <sizepolicy hsizetype="Preferred" vsizetype="Fixed">
+           <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
             <horstretch>0</horstretch>
             <verstretch>0</verstretch>
            </sizepolicy>
           </property>
           <property name="minimumSize">
            <size>
-            <width>200</width>
+            <width>180</width>
             <height>30</height>
            </size>
           </property>
          </widget>
         </item>
-        <item>
-         <spacer name="interfaceSpacer">
-          <property name="orientation">
-           <enum>Qt::Orientation::Horizontal</enum>
-          </property>
-          <property name="sizeHint" stdset="0">
-           <size>
-            <width>20</width>
-            <height>20</height>
-           </size>
-          </property>
-         </spacer>
-        </item>
        </layout>
-      </item>
-      <item>
-       <widget class="QLabel" name="lblInterfaceHint">
-        <property name="class" stdset="0">
-         <string notr="true">pageSub</string>
-        </property>
-        <property name="text">
-         <string>多网卡时选择对外通信的那块网卡；只有一块网卡保持「自动」即可。</string>
-        </property>
-        <property name="wordWrap">
-         <bool>true</bool>
-        </property>
-       </widget>
       </item>
       <item>
        <layout class="QHBoxLayout" name="portRow">
@@ -170,6 +112,12 @@
         </item>
         <item>
          <widget class="QSpinBox" name="sbPort">
+          <property name="sizePolicy">
+           <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+            <horstretch>0</horstretch>
+            <verstretch>0</verstretch>
+           </sizepolicy>
+          </property>
           <property name="minimumSize">
            <size>
             <width>120</width>
@@ -184,79 +132,21 @@
           </property>
          </widget>
         </item>
-        <item>
-         <spacer name="portSpacer">
-          <property name="orientation">
-           <enum>Qt::Orientation::Horizontal</enum>
-          </property>
-          <property name="sizeHint" stdset="0">
-           <size>
-            <width>20</width>
-            <height>20</height>
-           </size>
-          </property>
-         </spacer>
-        </item>
        </layout>
       </item>
       <item>
-       <widget class="QLabel" name="lblPortHint">
-        <property name="class" stdset="0">
-         <string notr="true">pageSub</string>
-        </property>
+       <widget class="QCheckBox" name="groupSecurity">
         <property name="text">
-         <string>默认 24800。改了端口后需要同步放行防火墙，且两端要一致。</string>
-        </property>
-        <property name="wordWrap">
-         <bool>true</bool>
+         <string>启用 TLS 加密</string>
         </property>
        </widget>
       </item>
       <item>
-       <layout class="QVBoxLayout" name="securityLayout">
-        <property name="spacing">
-         <number>8</number>
+       <widget class="QCheckBox" name="cbRequireClientCert">
+        <property name="text">
+         <string>需要客户端证书</string>
         </property>
-        <property name="leftMargin">
-         <number>0</number>
-        </property>
-        <property name="topMargin">
-         <number>4</number>
-        </property>
-        <property name="rightMargin">
-         <number>0</number>
-        </property>
-        <property name="bottomMargin">
-         <number>0</number>
-        </property>
-        <item>
-         <widget class="QCheckBox" name="groupSecurity">
-          <property name="text">
-           <string>启用 TLS 加密</string>
-          </property>
-         </widget>
-        </item>
-        <item>
-         <widget class="QCheckBox" name="cbRequireClientCert">
-          <property name="text">
-           <string>需要客户端证书</string>
-          </property>
-         </widget>
-        </item>
-        <item>
-         <widget class="QLabel" name="lblTlsHint">
-          <property name="class" stdset="0">
-           <string notr="true">pageSub</string>
-          </property>
-          <property name="text">
-           <string>证书和密钥由程序自动生成，无需手动指定。两项保持默认即可。</string>
-          </property>
-          <property name="wordWrap">
-           <bool>true</bool>
-          </property>
-         </widget>
-        </item>
-       </layout>
+       </widget>
       </item>
      </layout>
     </widget>

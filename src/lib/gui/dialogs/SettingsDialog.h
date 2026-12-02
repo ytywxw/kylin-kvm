@@ -9,15 +9,15 @@
 #pragma once
 #include <QDialog>
 
-#include "gui/config/ServerConfig.h"
+class QTimer;
 
-class SettingsDialogButtonBox;
+#include "gui/config/ServerConfig.h"
 
 namespace Ui {
 class SettingsDialog;
 }
 
-/// @brief 设置：只剩「网络与安全」一页（常规页已整体下线）。
+/// @brief 网络设置：没有确定/取消按钮，任何改动立即写回并生效。
 class SettingsDialog : public QDialog
 {
   Q_OBJECT
@@ -26,43 +26,20 @@ public:
   SettingsDialog(QWidget *parent, const ServerConfig &serverConfig);
   ~SettingsDialog() override;
 
+Q_SIGNALS:
+  void settingsChanged();
+
 protected:
   void changeEvent(QEvent *e) override;
   bool eventFilter(QObject *obj, QEvent *event) override;
 
 private:
   void initConnections() const;
-  void accept() override;
-  void saveSettings();
-  bool isClientMode() const;
-  void updateTlsControls();
+  void loadFromConfig();
+  void applyNow();
   void updateTlsControlsEnabled();
 
-  /// @brief Load all settings.
-  void loadFromConfig();
-
-  /// @brief Enables controls when they should be.
-  void updateControls();
-
-  /**
-   * @brief isModified
-   * @return true when any client settings in the gui do not match the stored settings values.
-   */
-  bool isModified() const;
-
-  /**
-   * @brief isDefault
-   * @return true if all client settings match the default values
-   */
-  bool isDefault() const;
-
-  /// @brief Set the gui values to the defalut values for all client settings
-  void resetToDefault();
-
-  void setButtonBoxEnabledButtons() const;
-
-  bool m_interfaceSetOnLoad = false;
   std::unique_ptr<Ui::SettingsDialog> ui;
   const ServerConfig &m_serverConfig;
-  SettingsDialogButtonBox *m_buttonBox = nullptr;
+  QTimer *m_applyTimer = nullptr;
 };

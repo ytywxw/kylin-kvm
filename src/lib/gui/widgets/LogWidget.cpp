@@ -6,14 +6,18 @@
 
 #include "LogWidget.h"
 
+#include "common/LogLevel.h"
 #include <gui/Logger.h>
 #include <gui/StyleUtils.h>
 
 #include <QAction>
 #include <QContextMenuEvent>
 #include <QMenu>
+#include <QMenu>
 #include <QPlainTextEdit>
 #include <QRegularExpression>
+
+#include <functional>
 #include <QScrollBar>
 #include <QVBoxLayout>
 #include <QWheelEvent>
@@ -34,6 +38,9 @@ public:
     setFrameShape(QFrame::NoFrame);
     setObjectName(QStringLiteral("logText"));
   }
+
+  /// @brief 右键菜单的追加回调（用于插入「日志级别」子菜单）。
+  std::function<void(QMenu *)> menuExtender;
 
 protected:
   void wheelEvent(QWheelEvent *event) override
@@ -68,6 +75,11 @@ protected:
     auto *clearAction = menu.addAction(tr("清空"));
     connect(clearAction, &QAction::triggered, this, &QPlainTextEdit::clear);
 
+    if (menuExtender) {
+      menu.addSeparator();
+      menuExtender(&menu);
+    }
+
     menu.exec(event->globalPos());
   }
 };
@@ -86,6 +98,33 @@ LogWidget::LogWidget(QWidget *parent) : QWidget{parent}, m_textLog{new LogView(t
   setLayout(layout);
 
   connect(deskflow::gui::Logger::instance(), &deskflow::gui::Logger::newLine, this, &LogWidget::appendLine);
+
+  // 右键菜单末尾追加「日志级别」二级菜单
+  auto *view = static_cast<LogView *>(m_textLog);
+  view->menuExtender = [this](QMenu *menu) {
+    auto *levelMenu = menu->addMenu(tr("日志级别"));
+
+    static const QStringList levelNames = {
+        tr("致命"), tr("错误"), tr("警告"), tr("信息"), tr("调试"), tr("详细"),
+    };
+    const auto options = ::LogLevel::logLevelOptions();
+
+    for (int i = 0; i < options.size() && i < levelNames.size(); ++i) {
+      auto *action = levelMenu->addAction(levelNames.at(i));
+      action->setCheckable(true);
+      action->setChecked(QString::compare(options.at(i), m_logLevel, Qt::CaseInsensitive) == 0);
+      const auto level = options.at(i);
+      connect(action, &QAction::triggered, this, [this, level] {
+        m_logLevel = level;
+        Q_EMIT logLevelChanged(level);
+      });
+    }
+  };
+}
+
+void LogWidget::setLogLevel(const QString &level)
+{
+  m_logLevel = level;
 }
 
 void LogWidget::clear()

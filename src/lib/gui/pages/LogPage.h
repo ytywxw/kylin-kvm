@@ -19,6 +19,10 @@ public:
   void appendLine(const QString &msg);
   void clear();
   void scrollToBottom();
+  void setLogLevel(const QString &level);
+
+Q_SIGNALS:
+  void logLevelChanged(const QString &level);
 
 private:
   LogWidget *m_textLog = nullptr;
