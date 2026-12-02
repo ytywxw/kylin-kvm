@@ -82,8 +82,8 @@
          </property>
          <property name="iconSize">
           <size>
-           <width>26</width>
-           <height>26</height>
+           <width>30</width>
+           <height>30</height>
           </size>
          </property>
          <property name="flat">
@@ -267,19 +267,6 @@
           <item>
            <layout class="QHBoxLayout" name="cardServerButtons">
             <item>
-             <spacer name="cardServerButtonSpacer">
-              <property name="orientation">
-               <enum>Qt::Orientation::Horizontal</enum>
-              </property>
-              <property name="sizeHint" stdset="0">
-               <size>
-                <width>20</width>
-                <height>20</height>
-               </size>
-              </property>
-             </spacer>
-            </item>
-            <item>
              <widget class="QPushButton" name="btnConfigureServer">
               <property name="sizePolicy">
                <sizepolicy hsizetype="Maximum" vsizetype="Fixed">
@@ -298,7 +285,22 @@
               </property>
              </widget>
             </item>
-            
+            <item>
+             <spacer name="cardServerButtonSpacer">
+              <property name="orientation">
+               <enum>Qt::Orientation::Horizontal</enum>
+              </property>
+              <property name="sizeType">
+               <enum>QSizePolicy::Policy::Expanding</enum>
+              </property>
+              <property name="sizeHint" stdset="0">
+               <size>
+                <width>20</width>
+                <height>20</height>
+               </size>
+              </property>
+             </spacer>
+            </item>
            </layout>
           </item>
           <item>
@@ -387,7 +389,7 @@
            </spacer>
           </item>
           <item>
-           <widget class="QComboBox" name="cbHostname">
+           <widget class="QLineEdit" name="lineServerHost">
             <property name="sizePolicy">
              <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
               <horstretch>0</horstretch>
@@ -402,12 +404,6 @@
             </property>
             <property name="toolTip">
              <string>&lt;html&gt;服务器电脑的主机名或 IP 地址。&lt;br/&gt;可填写以逗号分隔的多个地址。&lt;/html&gt;</string>
-            </property>
-            <property name="editable">
-             <bool>true</bool>
-            </property>
-            <property name="insertPolicy">
-             <enum>QComboBox::NoInsert</enum>
             </property>
            </widget>
           </item>
@@ -497,6 +493,45 @@
              </size>
             </property>
            </spacer>
+          </item>
+          <item>
+           <widget class="QPushButton" name="btnLogBottom">
+            <property name="class" stdset="0">
+             <string notr="true">ghostBtn</string>
+            </property>
+            <property name="toolTip">
+             <string>跳到最新一行</string>
+            </property>
+            <property name="text">
+             <string>回到底部</string>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QPushButton" name="btnLogClear">
+            <property name="class" stdset="0">
+             <string notr="true">ghostBtn</string>
+            </property>
+            <property name="toolTip">
+             <string>清空当前日志</string>
+            </property>
+            <property name="text">
+             <string>清空</string>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QComboBox" name="comboLogLevel">
+            <property name="minimumSize">
+             <size>
+              <width>88</width>
+              <height>28</height>
+             </size>
+            </property>
+            <property name="toolTip">
+             <string>日志级别</string>
+            </property>
+           </widget>
           </item>
          </layout>
         </widget>
@@ -597,39 +632,6 @@
           </size>
          </property>
         </spacer>
-       </item>
-       <item>
-        <widget class="QLabel" name="lblLogLevel">
-         <property name="text">
-          <string>日志级别</string>
-         </property>
-        </widget>
-       </item>
-       <item>
-        <widget class="QComboBox" name="comboLogLevel">
-         <property name="minimumSize">
-          <size>
-           <width>92</width>
-           <height>30</height>
-          </size>
-         </property>
-         <property name="toolTip">
-          <string>日志级别</string>
-         </property>
-        </widget>
-       </item>
-       <item>
-        <widget class="QPushButton" name="btnSettings">
-         <property name="minimumSize">
-          <size>
-           <width>0</width>
-           <height>32</height>
-          </size>
-         </property>
-         <property name="text">
-          <string>设置</string>
-         </property>
-        </widget>
        </item>
       </layout>
      </widget>

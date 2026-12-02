@@ -66,6 +66,16 @@ LogWidget::LogWidget(QWidget *parent) : QWidget{parent}, m_textLog{new LogView(t
   connect(deskflow::gui::Logger::instance(), &deskflow::gui::Logger::newLine, this, &LogWidget::appendLine);
 }
 
+void LogWidget::clear()
+{
+  m_textLog->clear();
+}
+
+void LogWidget::scrollToBottom()
+{
+  m_textLog->verticalScrollBar()->setValue(m_textLog->verticalScrollBar()->maximum());
+}
+
 void LogWidget::appendLine(const QString &msg)
 {
   // 行内着色：时间戳灰、ERROR 红、WARNING 橙，其余用正文色

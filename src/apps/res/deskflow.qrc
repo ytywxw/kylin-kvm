@@ -1,6 +1,7 @@
 <RCC>
     <qresource prefix="/">
         <file>icons/kylin-kvm-dark/actions/16/configure.svg</file>
+        <file>icons/kylin-kvm-dark/actions/16/check.svg</file>
         <file>icons/kylin-kvm-dark/actions/16/edit-copy.svg</file>
         <file>icons/kylin-kvm-dark/actions/16/document-edit.svg</file>
         <file>icons/kylin-kvm-dark/actions/16/document-open.svg</file>
@@ -83,6 +84,7 @@
         <file>icons/kylin-kvm-dark/status/64/security-medium.svg</file>
         <file>icons/kylin-kvm-dark/index.theme</file>
         <file>icons/kylin-kvm-light/actions/16/configure.svg</file>
+        <file>icons/kylin-kvm-light/actions/16/check.svg</file>
         <file>icons/kylin-kvm-light/actions/16/edit-clear-all.svg</file>
         <file>icons/kylin-kvm-light/actions/16/edit-copy.svg</file>
         <file>icons/kylin-kvm-light/actions/16/document-edit.svg</file>

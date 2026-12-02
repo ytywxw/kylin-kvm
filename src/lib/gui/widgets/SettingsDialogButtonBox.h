@@ -17,12 +17,10 @@ class SettingsDialogButtonBox : public QWidget
 public:
   explicit SettingsDialogButtonBox(QWidget *parent = nullptr);
   void enableSave(bool enable) const;
-  void enableReset(bool enable) const;
   void enableRestoreDefaults(bool enable) const;
 Q_SIGNALS:
   void accepted();
   void rejected();
-  void reset();
   void restoreDefault();
 
 protected:

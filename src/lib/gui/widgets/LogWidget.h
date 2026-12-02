@@ -17,6 +17,8 @@ class LogWidget : public QWidget
 public:
   explicit LogWidget(QWidget *parent = nullptr);
   void appendLine(const QString &msg);
+  void clear();
+  void scrollToBottom();
 
 private:
   QPlainTextEdit *m_textLog = nullptr;

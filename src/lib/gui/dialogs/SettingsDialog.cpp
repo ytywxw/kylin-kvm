@@ -15,8 +15,8 @@
 #include "gui/core/NetworkMonitor.h"
 #include "gui/widgets/SettingsDialogButtonBox.h"
 
+#include <QCheckBox>
 #include <QComboBox>
-#include <QTabBar>
 
 using namespace deskflow::gui;
 
@@ -28,10 +28,6 @@ SettingsDialog::SettingsDialog(QWidget *parent, const ServerConfig &serverConfig
 {
   ui->setupUi(this);
   layout()->addWidget(m_buttonBox);
-
-  // 只剩网络与安全一页，页签条常藏
-  ui->tabWidget->tabBar()->hide();
-  ui->tabWidget->setCurrentIndex(0);
 
   // Populate the list of IP addresses
   const auto validAddresses = NetworkMonitor::validAddresses();
@@ -66,15 +62,14 @@ void SettingsDialog::initConnections() const
 {
   connect(m_buttonBox, &SettingsDialogButtonBox::accepted, this, &SettingsDialog::accept);
   connect(m_buttonBox, &SettingsDialogButtonBox::rejected, this, &QDialog::reject);
-  connect(m_buttonBox, &SettingsDialogButtonBox::reset, this, &SettingsDialog::loadFromConfig);
   connect(m_buttonBox, &SettingsDialogButtonBox::restoreDefault, this, &SettingsDialog::resetToDefault);
 
-  connect(ui->groupSecurity, &QGroupBox::toggled, this, &SettingsDialog::updateTlsControlsEnabled);
+  connect(ui->groupSecurity, &QCheckBox::toggled, this, &SettingsDialog::updateTlsControlsEnabled);
 
   connect(ui->sbPort, &QSpinBox::valueChanged, this, &SettingsDialog::setButtonBoxEnabledButtons);
   connect(ui->comboInterface, &QComboBox::currentIndexChanged, this, &SettingsDialog::setButtonBoxEnabledButtons);
   connect(ui->cbRequireClientCert, &QCheckBox::toggled, this, &SettingsDialog::setButtonBoxEnabledButtons);
-  connect(ui->groupSecurity, &QGroupBox::toggled, this, &SettingsDialog::setButtonBoxEnabledButtons);
+  connect(ui->groupSecurity, &QCheckBox::toggled, this, &SettingsDialog::setButtonBoxEnabledButtons);
   connect(Settings::instance(), &Settings::settingsWritableChanged, this, &SettingsDialog::updateControls);
 }
 
@@ -176,7 +171,6 @@ void SettingsDialog::setButtonBoxEnabledButtons() const
 {
   const bool modified = isModified();
   m_buttonBox->enableSave(modified);
-  m_buttonBox->enableReset(modified);
   m_buttonBox->enableRestoreDefaults(!isDefault());
 }
 

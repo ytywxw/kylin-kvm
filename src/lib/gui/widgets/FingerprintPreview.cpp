@@ -20,8 +20,9 @@ FingerprintPreview::FingerprintPreview(
 )
     : QFrame(parent)
 {
-  setFrameShape(QFrame::StyledPanel);
-  setFrameStyle(QFrame::Sunken);
+  // 外观交给 QSS（白底 + 圆角描边），不再用系统凹凸边框
+  setObjectName(QStringLiteral("fingerprintPreview"));
+  setFrameShape(QFrame::NoFrame);
   setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Maximum);
 
   if (fingerprint.type == QCryptographicHash::Sha256) {

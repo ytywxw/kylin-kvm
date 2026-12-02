@@ -23,7 +23,6 @@ SettingsDialogButtonBox::SettingsDialogButtonBox(QWidget *parent)
   m_lblIcon->setPixmap(QIcon::fromTheme(QIcon::ThemeIcon::DialogWarning).pixmap(24, 24));
   m_buttonBox->addButton(QDialogButtonBox::Save);
   m_buttonBox->addButton(QDialogButtonBox::Cancel);
-  m_buttonBox->addButton(QDialogButtonBox::Reset);
   m_buttonBox->addButton(QDialogButtonBox::RestoreDefaults);
   settingsWritableChanged(Settings::isWritable());
 
@@ -37,7 +36,6 @@ SettingsDialogButtonBox::SettingsDialogButtonBox(QWidget *parent)
 
   connect(m_buttonBox, &QDialogButtonBox::accepted, this, &SettingsDialogButtonBox::accepted);
   connect(m_buttonBox, &QDialogButtonBox::rejected, this, &SettingsDialogButtonBox::rejected);
-  connect(m_buttonBox->button(QDialogButtonBox::Reset), &QPushButton::clicked, this, &SettingsDialogButtonBox::reset);
   connect(
       m_buttonBox->button(QDialogButtonBox::RestoreDefaults), &QPushButton::clicked, this,
       &SettingsDialogButtonBox::restoreDefault
@@ -50,11 +48,6 @@ SettingsDialogButtonBox::SettingsDialogButtonBox(QWidget *parent)
 void SettingsDialogButtonBox::enableSave(bool enable) const
 {
   m_buttonBox->button(QDialogButtonBox::Save)->setEnabled(enable);
-}
-
-void SettingsDialogButtonBox::enableReset(bool enable) const
-{
-  m_buttonBox->button(QDialogButtonBox::Reset)->setEnabled(enable);
 }
 
 void SettingsDialogButtonBox::enableRestoreDefaults(bool enable) const
@@ -76,7 +69,6 @@ void SettingsDialogButtonBox::updateText()
 
   m_buttonBox->button(QDialogButtonBox::Save)->setToolTip(tr("关闭并保存更改"));
   m_buttonBox->button(QDialogButtonBox::Cancel)->setToolTip(tr("关闭并放弃更改"));
-  m_buttonBox->button(QDialogButtonBox::Reset)->setToolTip(tr("恢复为已保存的值"));
   m_buttonBox->button(QDialogButtonBox::RestoreDefaults)->setToolTip(tr("恢复为默认值"));
 }
 
@@ -86,12 +78,10 @@ void SettingsDialogButtonBox::settingsWritableChanged(bool writable)
   m_lblIcon->setVisible(false);
   m_lblText->setVisible(false);
   m_buttonBox->button(QDialogButtonBox::Save)->setVisible(false);
-  m_buttonBox->button(QDialogButtonBox::Reset)->setVisible(false);
   m_buttonBox->button(QDialogButtonBox::RestoreDefaults)->setVisible(false);
 
   m_lblIcon->setVisible(!writable);
   m_lblText->setVisible(!writable);
   m_buttonBox->button(QDialogButtonBox::Save)->setVisible(writable);
-  m_buttonBox->button(QDialogButtonBox::Reset)->setVisible(writable);
   m_buttonBox->button(QDialogButtonBox::RestoreDefaults)->setVisible(writable);
 }

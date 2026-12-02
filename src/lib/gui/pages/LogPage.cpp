@@ -20,3 +20,13 @@ void LogPage::appendLine(const QString &msg)
 {
   m_textLog->appendLine(msg);
 }
+
+void LogPage::clear()
+{
+  m_textLog->clear();
+}
+
+void LogPage::scrollToBottom()
+{
+  m_textLog->scrollToBottom();
+}

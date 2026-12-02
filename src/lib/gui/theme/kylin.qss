@@ -52,24 +52,26 @@ QLabel[class="fieldLabel"] {
 }
 
 /* ---- 卡片 ---- */
-QGroupBox,
 QFrame[class="card"] {
     background-color: #FFFFFF;
     border: 1px solid #EBEEF3;
     border-radius: 12px;
 }
 
+/* 分组框只做分组，不再自带一层白框（否则卡片里会套一个框） */
 QGroupBox {
-    margin-top: 14px;
-    padding: 16px 14px 14px 14px;
+    background: transparent;
+    border: none;
+    margin-top: 10px;
+    padding: 0;
 }
 
 QGroupBox::title {
     subcontrol-origin: margin;
     subcontrol-position: top left;
-    left: 14px;
-    padding: 0 4px;
-    color: #4C5A6B;
+    left: 0;
+    padding: 0;
+    color: #1D2430;
     font-weight: 500;
 }
 
@@ -195,17 +197,23 @@ QComboBox:disabled {
 
 QComboBox::drop-down {
     border: none;
-    width: 22px;
+    background: transparent;
+    width: 20px;
 }
 
 QComboBox QAbstractItemView {
     background-color: #FFFFFF;
-    border: 1px solid #D6DBE4;
-    border-radius: 8px;
+    border: none;
     padding: 4px;
+    outline: none;
     selection-background-color: #EAF1FE;
     selection-color: #16202C;
-    outline: none;
+}
+
+QComboBox QAbstractItemView::item {
+    min-height: 26px;
+    padding-left: 6px;
+    border-radius: 6px;
 }
 
 /* ---- 单选 / 复选 ---- */
@@ -216,9 +224,42 @@ QCheckBox {
 }
 
 QRadioButton::indicator,
-QCheckBox::indicator {
+QCheckBox::indicator,
+QGroupBox::indicator {
     width: 16px;
     height: 16px;
+    border: 1px solid #C9D3E0;
+    border-radius: 4px;
+    background-color: #FFFFFF;
+}
+
+QRadioButton::indicator {
+    border-radius: 8px;
+}
+
+QCheckBox::indicator:hover,
+QRadioButton::indicator:hover,
+QGroupBox::indicator:hover {
+    border-color: #8FA6C4;
+}
+
+QCheckBox::indicator:checked,
+QGroupBox::indicator:checked {
+    background-color: #2E6BE6;
+    border-color: #2E6BE6;
+    image: url(:/icons/kylin-kvm-light/actions/16/check.svg);
+}
+
+QRadioButton::indicator:checked {
+    background-color: #2E6BE6;
+    border-color: #2E6BE6;
+}
+
+QCheckBox::indicator:disabled,
+QRadioButton::indicator:disabled,
+QGroupBox::indicator:disabled {
+    background-color: #F3F5F8;
+    border-color: #E1E6EE;
 }
 
 /* ---- 选项卡（设置页仍在用） ---- */
@@ -369,20 +410,8 @@ QStatusBar::item {
 }
 
 QStatusBar QLabel {
-    color: #6B7684;
+    color: #4B5563;
     font-size: 12px;
-}
-
-QStatusBar QLabel[state="running"] {
-    color: #1F8A54;
-}
-
-QStatusBar QLabel[state="warn"] {
-    color: #B9770E;
-}
-
-QStatusBar QLabel[state="error"] {
-    color: #C0392B;
 }
 
 /* ---- 滚动条：默认隐藏，悬停时淡淡出现 ---- */
@@ -458,12 +487,7 @@ QComboBox::down-arrow {
     height: 12px;
 }
 
-/* ---- 底部：日志级别 ---- */
-QLabel#lblLogLevel {
-    color: #7B8595;
-    font-size: 12px;
-}
-
+/* ---- 日志卡片头部：级别下拉 + 两个小按钮 ---- */
 QComboBox#comboLogLevel {
     min-height: 20px;
     padding: 3px 8px;
@@ -479,4 +503,90 @@ QComboBox#comboLogLevel:hover {
 
 QComboBox#comboLogLevel::drop-down {
     width: 18px;
+}
+
+QPushButton[class="ghostBtn"] {
+    background-color: transparent;
+    border: 1px solid #E3E8EF;
+    border-radius: 7px;
+    padding: 3px 10px;
+    color: #4B5563;
+    font-size: 12px;
+}
+
+QPushButton[class="ghostBtn"]:hover {
+    background-color: #F3F6FA;
+    border-color: #CFD8E4;
+    color: #2E6BE6;
+}
+
+QPushButton[class="ghostBtn"]:pressed {
+    background-color: #E9EEF6;
+}
+
+/* 本机 IP：可点击进网络设置 */
+QLabel[class="ipSub"]:hover {
+    color: #2E6BE6;
+}
+
+/* ---- 弹窗：标题 / 说明 ---- */
+QLabel[class="pageTitle"] {
+    font-size: 17px;
+    font-weight: 600;
+    color: #16202C;
+}
+
+QLabel[class="pageSub"] {
+    font-size: 12px;
+    color: #7B8595;
+}
+
+/* ---- 指纹卡片 ---- */
+QFrame#fingerprintPreview {
+    background-color: #FFFFFF;
+    border: 1px solid #EBEEF3;
+    border-radius: 12px;
+}
+
+/* ---- 弹窗按钮统一尺寸 ---- */
+QDialogButtonBox QPushButton {
+    min-width: 78px;
+    min-height: 28px;
+}
+
+/* ---- 数字输入框的上下箭头 ---- */
+QSpinBox::up-button,
+QDoubleSpinBox::up-button {
+    subcontrol-origin: border;
+    subcontrol-position: top right;
+    width: 18px;
+    border: none;
+    border-left: 1px solid #E3E8EF;
+    border-top-right-radius: 8px;
+    background: transparent;
+}
+
+QSpinBox::down-button,
+QDoubleSpinBox::down-button {
+    subcontrol-origin: border;
+    subcontrol-position: bottom right;
+    width: 18px;
+    border: none;
+    border-left: 1px solid #E3E8EF;
+    border-bottom-right-radius: 8px;
+    background: transparent;
+}
+
+QSpinBox::up-arrow,
+QDoubleSpinBox::up-arrow {
+    image: url(:/icons/kylin-kvm-light/actions/16/go-up.svg);
+    width: 10px;
+    height: 10px;
+}
+
+QSpinBox::down-arrow,
+QDoubleSpinBox::down-arrow {
+    image: url(:/icons/kylin-kvm-light/actions/16/go-down.svg);
+    width: 10px;
+    height: 10px;
 }

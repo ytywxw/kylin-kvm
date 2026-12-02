@@ -17,6 +17,8 @@ public:
   explicit LogPage(QWidget *parent = nullptr);
 
   void appendLine(const QString &msg);
+  void clear();
+  void scrollToBottom();
 
 private:
   LogWidget *m_textLog = nullptr;

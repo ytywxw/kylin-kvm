@@ -170,16 +170,12 @@ void MainWindow::setupControls()
     ui->rbModeServer->setChecked(true);
   }
 
-  ui->cbHostname->setVisible(false);
-
-  // QComboBox 的 placeholderText 在可编辑模式下不生效，必须设到内部 QLineEdit 上
-  if (auto *edit = ui->cbHostname->lineEdit()) {
-    edit->setPlaceholderText(tr("输入服务端 IP 地址"));
-    edit->setClearButtonEnabled(true);
-  }
+  ui->lineServerHost->setVisible(false);
+  ui->lineServerHost->setPlaceholderText(tr("输入服务端 IP 地址"));
+  ui->lineServerHost->setClearButtonEnabled(true);
 
   // 指纹按钮放在顶部，图标放大到与两行文字相称
-  ui->btnFingerprint->setIconSize(QSize(26, 26));
+  ui->btnFingerprint->setIconSize(QSize(30, 30));
   ui->btnFingerprint->setIcon(QIcon::fromTheme(QStringLiteral("fingerprint")));
   m_statusBar->setBtnFingerprintVisible(false);
 }
@@ -226,8 +222,8 @@ void MainWindow::connectSlots()
 
   connect(ui->btnToggleCore, &QPushButton::clicked, m_actionStartCore, &QAction::trigger, Qt::UniqueConnection);
 
-  connect(ui->cbHostname->lineEdit(), &QLineEdit::returnPressed, ui->btnToggleCore, &QPushButton::click);
-  connect(ui->cbHostname, &QComboBox::editTextChanged, this, &MainWindow::remoteHostChanged);
+  connect(ui->lineServerHost, &QLineEdit::returnPressed, ui->btnToggleCore, &QPushButton::click);
+  connect(ui->lineServerHost, &QLineEdit::textChanged, this, &MainWindow::remoteHostChanged);
 
 
   connect(ui->rbModeServer, &QRadioButton::toggled, this, &MainWindow::coreModeToggled);
@@ -275,12 +271,18 @@ void MainWindow::setupUiWiring()
   // 两张模式卡片：整块可点，选中态由 QSS 的 selected 属性渲染
   ui->cardServer->installEventFilter(this);
   ui->cardClient->installEventFilter(this);
+  ui->lineServerHost->installEventFilter(this);
+
+  // 本机 IP 可点：直接进网络设置
+  ui->lblIpAddresses->installEventFilter(this);
+  ui->lblIpAddresses->setCursor(Qt::PointingHandCursor);
   connect(ui->btnConfigureServer, &QPushButton::clicked, this, [this] {
     selectMode(true);
     openScreenLayout();
   });
 
-  connect(ui->btnSettings, &QPushButton::clicked, this, &MainWindow::openSettings);
+  connect(ui->btnLogBottom, &QPushButton::clicked, this, [this] { m_logPage->scrollToBottom(); });
+  connect(ui->btnLogClear, &QPushButton::clicked, this, [this] { m_logPage->clear(); });
 
   // 日志级别直接放在日志区
   static const QStringList levelNames = {
@@ -476,11 +478,11 @@ void MainWindow::updateModeControls()
   const bool isServer = mode == Settings::CoreMode::Server;
   const bool isClient = mode == Settings::CoreMode::Client;
 
-  // 顶部始终显示本机信息；服务端地址输入框常显，但只在客户端且未运行时可编辑
+  // 顶部始终显示本机信息；服务端地址输入框常显
   ui->lblIpAddresses->setVisible(true);
-  ui->cbHostname->setVisible(true);
-  ui->cbHostname->setEnabled(isClient && !m_coreProcess.isStarted());
-  ui->btnConfigureServer->setVisible(true);
+  ui->lineServerHost->setVisible(true);
+  // 只有「客户端 + 未运行」才能真正编辑；其它情况允许点击（点了会切到客户端）
+  ui->lineServerHost->setReadOnly(!isClient || m_coreProcess.isStarted());
 
   updateModeCards();
   toggleCanRunCore(canRunCore());
@@ -596,11 +598,8 @@ void MainWindow::applyConfig()
   setWindowTitle(kAppDisplayName);
 
   const auto host = Settings::value(Settings::Client::RemoteHost).toString();
-  QSignalBlocker hostnameBlocker(ui->cbHostname);
-  ui->cbHostname->clear();
-  ui->cbHostname->addItems(Settings::value(Settings::Client::RecentRemoteHosts).toStringList());
-  if (!host.isEmpty())
-    ui->cbHostname->setCurrentText(host);
+  QSignalBlocker hostnameBlocker(ui->lineServerHost);
+  ui->lineServerHost->setText(host);
 
   updateFingerprintButton();
   setTrayIcon();
@@ -620,8 +619,8 @@ void MainWindow::saveSettings() const
   } else if (ui->rbModeServer->isChecked()) {
     Settings::setValue(Settings::Core::CoreMode, Settings::CoreMode::Server);
   }
-  if (!ui->cbHostname->currentText().isEmpty()) {
-    Settings::setValue(Settings::Client::RemoteHost, ui->cbHostname->currentText());
+  if (!ui->lineServerHost->text().isEmpty()) {
+    Settings::setValue(Settings::Client::RemoteHost, ui->lineServerHost->text());
   }
   Settings::save();
 }
@@ -860,7 +859,7 @@ void MainWindow::coreConnectionStateChanged(ConnectionState state)
     secureSocket(false);
   } else {
     if (m_coreProcess.mode() == CoreMode::Client) {
-      if (const auto host = ui->cbHostname->currentText(); !host.isEmpty()) {
+      if (const auto host = ui->lineServerHost->text(); !host.isEmpty()) {
         QStringList recentHosts = Settings::value(Settings::Client::RecentRemoteHosts).toStringList();
         if (recentHosts.isEmpty() || recentHosts.first() != host) {
           recentHosts.removeAll(host);
@@ -869,10 +868,6 @@ void MainWindow::coreConnectionStateChanged(ConnectionState state)
             recentHosts.removeLast();
           }
           Settings::setValue(Settings::Client::RecentRemoteHosts, recentHosts);
-          QSignalBlocker hostnameBlocker(ui->cbHostname);
-          ui->cbHostname->clear();
-          ui->cbHostname->addItems(recentHosts);
-          ui->cbHostname->setCurrentText(host);
         }
       }
     }
@@ -913,6 +908,19 @@ void MainWindow::changeEvent(QEvent *e)
 
 bool MainWindow::eventFilter(QObject *obj, QEvent *event)
 {
+  // 点服务端地址输入框：不在客户端模式就先切过去，再让输入框自然拿到焦点
+  if (obj == ui->lineServerHost && event->type() == QEvent::MouseButtonPress) {
+    if (m_coreProcess.mode() != Settings::CoreMode::Client)
+      selectMode(false);
+    return false;
+  }
+
+  // 点本机 IP：打开网络设置
+  if (obj == ui->lblIpAddresses && event->type() == QEvent::MouseButtonRelease) {
+    openSettings();
+    return true;
+  }
+
   // 模式卡片：点整块区域即切换服务端/客户端
   if (event->type() == QEvent::MouseButtonPress) {
     if (obj == ui->cardServer) {
@@ -1042,12 +1050,12 @@ void MainWindow::updateIpLabel(const QStringList &addresses)
   const bool fixedIP = !Settings::value(Settings::Core::Interface).toString().isEmpty();
 
   if (!fixedIP && addresses.isEmpty() && !serverStarted || (serverStarted && m_serverStartSuggestedIP.isEmpty())) {
-    ui->lblIpAddresses->setText(QStringLiteral("本机 IP：未检测到"));
-    ui->lblIpAddresses->setToolTip(tr("无法检测到 IP 地址。请检查您的网络连接是否正常。"));
+    ui->lblIpAddresses->setText(QStringLiteral("未检测到 IP"));
+    ui->lblIpAddresses->setToolTip(tr("无法检测到 IP 地址，请检查网络连接。<br/>点击可打开网络设置。"));
     return;
   }
 
-  QString labelText = QStringLiteral("本机 IP：");
+  QString labelText;
   QString toolTipText = tr("<p>如果通过主机名连接失败，请尝试 %1</p>");
 
   const bool filterIpList = (serverStarted || fixedIP);
@@ -1073,6 +1081,7 @@ void MainWindow::updateIpLabel(const QStringList &addresses)
     toolTipText = toolTipText.arg(tr("以下 IP 地址之一：<br/>%1").arg(ipList.join("<br/>")));
   }
 
+  toolTipText = tr("<p>点击可打开网络设置。</p>") + toolTipText;
   ui->lblIpAddresses->setText(labelText);
   ui->lblIpAddresses->setToolTip(mode == CoreMode::Server ? toolTipText : QString());
 }
@@ -1087,5 +1096,5 @@ bool MainWindow::canRunCore() const
   const auto mode = m_coreProcess.mode();
   const bool isServer = mode == Settings::CoreMode::Server;
   const bool isClient = mode == Settings::CoreMode::Client;
-  return ((isServer || isClient) && (isClient && !ui->cbHostname->currentText().isEmpty()) || isServer);
+  return ((isServer || isClient) && (isClient && !ui->lineServerHost->text().isEmpty()) || isServer);
 }
