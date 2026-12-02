@@ -16,6 +16,7 @@
 #include "gui/widgets/SettingsDialogButtonBox.h"
 
 #include <QCheckBox>
+#include <QAbstractItemView>
 #include <QComboBox>
 
 using namespace deskflow::gui;
@@ -48,6 +49,9 @@ SettingsDialog::SettingsDialog(QWidget *parent, const ServerConfig &serverConfig
 
   loadFromConfig();
 
+  // 展开时把当前项滚到可见位置
+  ui->comboInterface->view()->installEventFilter(this);
+
   adjustSize();
   QApplication::processEvents();
   setFixedHeight(height());
@@ -59,6 +63,20 @@ SettingsDialog::SettingsDialog(QWidget *parent, const ServerConfig &serverConfig
 void SettingsDialog::changeEvent(QEvent *e)
 {
   QDialog::changeEvent(e);
+}
+
+bool SettingsDialog::eventFilter(QObject *obj, QEvent *event)
+{
+  if (obj == ui->comboInterface->view() && event->type() == QEvent::Show) {
+    const int current = ui->comboInterface->currentIndex();
+    if (current >= 0) {
+      auto *view = ui->comboInterface->view();
+      view->setCurrentIndex(ui->comboInterface->model()->index(current, 0));
+      view->scrollTo(view->currentIndex());
+    }
+    return false;
+  }
+  return QDialog::eventFilter(obj, event);
 }
 
 void SettingsDialog::initConnections() const

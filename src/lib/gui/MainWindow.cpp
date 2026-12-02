@@ -31,6 +31,7 @@
 #include "net/FingerprintDatabase.h"
 #include "widgets/StatusBar.h"
 
+#include <QAbstractItemView>
 #include <QButtonGroup>
 #include <QCheckBox>
 #include <QCloseEvent>
@@ -176,9 +177,13 @@ void MainWindow::setupControls()
   ui->lineServerHost->setPlaceholderText(tr("输入服务端 IP 地址"));
   ui->lineServerHost->setClearButtonEnabled(true);
 
-  // 指纹按钮放在顶部，图标放大到与两行文字相称
+  // 指纹按钮放在顶部，图标放大到与两行文字相称；
+  // 图标主题里不一定有 fingerprint，优先用内置资源，保证一定画得出来
+  QIcon fingerprintIcon(QStringLiteral(":/icons/kylin-kvm-light/actions/22/fingerprint.svg"));
+  if (fingerprintIcon.isNull())
+    fingerprintIcon = QIcon::fromTheme(QStringLiteral("fingerprint"));
   ui->btnFingerprint->setIconSize(QSize(30, 30));
-  ui->btnFingerprint->setIcon(QIcon::fromTheme(QStringLiteral("fingerprint")));
+  ui->btnFingerprint->setIcon(fingerprintIcon);
   m_statusBar->setBtnFingerprintVisible(false);
 }
 
@@ -283,9 +288,6 @@ void MainWindow::setupUiWiring()
     openScreenLayout();
   });
 
-  connect(ui->btnLogBottom, &QPushButton::clicked, this, [this] { m_logPage->scrollToBottom(); });
-  connect(ui->btnLogClear, &QPushButton::clicked, this, [this] { m_logPage->clear(); });
-
   // 日志级别直接放在日志区
   static const QStringList levelNames = {
       QStringLiteral("致命"), QStringLiteral("错误"), QStringLiteral("警告"),
@@ -299,6 +301,9 @@ void MainWindow::setupUiWiring()
   ui->comboLogLevel->setCurrentIndex(
       ui->comboLogLevel->findData(Settings::logLevelText(), Qt::UserRole, Qt::MatchFixedString)
   );
+  // 展开时要把当前选项选中并滚到可见位置，否则默认停在第一项
+  ui->comboLogLevel->view()->installEventFilter(this);
+
   connect(ui->comboLogLevel, &QComboBox::currentIndexChanged, this, [this](int index) {
     if (index < 0)
       return;
@@ -561,10 +566,8 @@ void MainWindow::updateNetworkInfo()
     return;
   }
 
-  if (mode == CoreMode::Server)
-    updateIpLabel(NetworkMonitor::validAddresses());
-  else
-    updateIpLabel({Settings::value(Settings::Core::Interface).toString()});
+  // 服务端和客户端都显示本机实际地址（客户端也要看到自己是哪个 IP）
+  updateIpLabel(NetworkMonitor::validAddresses());
 }
 
 void MainWindow::open()
@@ -636,27 +639,8 @@ void MainWindow::saveSettings() const
 
 void MainWindow::setTrayIcon()
 {
-  // 托盘只放单色剪影，按系统主题明暗着色：浅色面板用黑、深色面板用白，
-  // 与系统自带的网络 / 蓝牙图标一致；窗口和任务栏仍用彩色应用图标。
-  QImage silhouette(QStringLiteral(":/icons/kylin-kvm-light/apps/64/kylin-kvm-symbolic.svg"));
-  if (silhouette.isNull()) {
-    m_trayIcon->setIcon(QIcon(QStringLiteral(":/icons/kylin-kvm-light/apps/64/kylin-kvm.png")));
-    return;
-  }
-
-  const bool darkTheme = QGuiApplication::palette().color(QPalette::Window).lightness() < 128;
-  const QColor tint = darkTheme ? QColor(Qt::white) : QColor(Qt::black);
-
-  QImage colored(silhouette.size(), QImage::Format_ARGB32_Premultiplied);
-  colored.fill(Qt::transparent);
-  {
-    QPainter painter(&colored);
-    painter.drawImage(0, 0, silhouette);
-    painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
-    painter.fillRect(colored.rect(), tint);
-  }
-
-  m_trayIcon->setIcon(QIcon(QPixmap::fromImage(colored)));
+  // 托盘直接用带圆角白底的应用图标（不再做深浅色适配）
+  m_trayIcon->setIcon(QIcon(QStringLiteral(":/icons/kylin-kvm-light/apps/64/kylin-kvm.png")));
 }
 
 void MainWindow::handleLogLine(const QString &line)
@@ -911,6 +895,17 @@ void MainWindow::changeEvent(QEvent *e)
 
 bool MainWindow::eventFilter(QObject *obj, QEvent *event)
 {
+  // 下拉展开时同步当前选中项
+  if (obj == ui->comboLogLevel->view() && event->type() == QEvent::Show) {
+    const int current = ui->comboLogLevel->currentIndex();
+    if (current >= 0) {
+      auto *view = ui->comboLogLevel->view();
+      view->setCurrentIndex(ui->comboLogLevel->model()->index(current, 0));
+      view->scrollTo(view->currentIndex());
+    }
+    return false;
+  }
+
   // 点服务端地址输入框：运行中不响应（不给焦点、不出现选中）；
   // 未运行且还没切到客户端时，先切过去，再让输入框自然拿到焦点
   if (obj == ui->lineServerHost && event->type() == QEvent::MouseButtonPress) {

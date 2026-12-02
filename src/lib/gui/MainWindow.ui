@@ -495,32 +495,6 @@
            </spacer>
           </item>
           <item>
-           <widget class="QPushButton" name="btnLogBottom">
-            <property name="class" stdset="0">
-             <string notr="true">ghostBtn</string>
-            </property>
-            <property name="toolTip">
-             <string>跳到最新一行</string>
-            </property>
-            <property name="text">
-             <string>回到底部</string>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <widget class="QPushButton" name="btnLogClear">
-            <property name="class" stdset="0">
-             <string notr="true">ghostBtn</string>
-            </property>
-            <property name="toolTip">
-             <string>清空当前日志</string>
-            </property>
-            <property name="text">
-             <string>清空</string>
-            </property>
-           </widget>
-          </item>
-          <item>
            <widget class="QComboBox" name="comboLogLevel">
             <property name="minimumSize">
              <size>
