@@ -329,6 +329,10 @@ void MainWindow::connectSlots()
 }
 void MainWindow::setupUiWiring()
 {
+  // 点整块卡片就切换服务端/客户端（不只是点单选钮）
+  ui->cardServer->installEventFilter(this);
+  ui->cardClient->installEventFilter(this);
+
   // 日志区与运行状态行直接嵌在主页面的日志卡片里
   // 纯白底上靠阴影分层
   for (auto *card : {ui->cardServer, ui->cardClient, ui->logCard}) {
@@ -1083,12 +1087,14 @@ bool MainWindow::eventFilter(QObject *obj, QEvent *event)
 
   // 模式卡片：点整块区域即切换服务端/客户端
   if (event->type() == QEvent::MouseButtonPress) {
-    if (obj == ui->cardServer) {
-      selectMode(true);
-      return false;
-    }
-    if (obj == ui->cardClient) {
-      selectMode(false);
+    if (obj == ui->cardServer || obj == ui->cardClient) {
+      const bool wantServer = (obj == ui->cardServer);
+      if (m_coreProcess.isBusy()) {
+        // 运行中不允许切角色，至少要给个明确提示（原来只挂了个 tooltip，点了没反应）
+        handleLogLine(tr("[Warning] Stop or disconnect before switching roles"));
+        return false;
+      }
+      selectMode(wantServer);
       return false;
     }
   }
