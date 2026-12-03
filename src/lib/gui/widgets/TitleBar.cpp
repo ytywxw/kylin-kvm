@@ -8,6 +8,8 @@
 
 #include "KylinMenu.h"
 
+#include <gui/StyleUtils.h>
+
 #include <QAbstractButton>
 #include <QBoxLayout>
 #include <QApplication>
@@ -16,7 +18,9 @@
 #include <QLabel>
 #include <QMenu>
 #include <QMouseEvent>
+#include <QFontMetrics>
 #include <QPainter>
+#include <QTimer>
 #include <QWindow>
 
 namespace {
@@ -28,6 +32,59 @@ constexpr int kButtonHeight = 24;
 constexpr auto kIconColor = "#3F4753";
 constexpr auto kHoverBg = "#EDF1F7";
 constexpr auto kCloseHoverBg = "#E81123";
+
+/// @brief 标题栏按钮的小提示：圆角、紧凑，和系统提示一个观感。
+class TipWindow : public QWidget
+{
+public:
+  TipWindow()
+  {
+    setWindowFlags(
+        Qt::ToolTip | Qt::FramelessWindowHint | Qt::WindowTransparentForInput | Qt::NoDropShadowWindowHint |
+        Qt::WindowStaysOnTopHint
+    );
+    setAttribute(Qt::WA_TranslucentBackground, true);
+    setAttribute(Qt::WA_ShowWithoutActivating, true);
+    setAttribute(Qt::WA_TransparentForMouseEvents, true);
+  }
+
+  void setText(const QString &text)
+  {
+    m_text = text;
+    QFont f = font();
+    f.setPixelSize(12);
+    setFont(f);
+    const QFontMetrics metrics(f);
+    resize(metrics.horizontalAdvance(text) + 20, metrics.height() + 12);
+    update();
+  }
+
+  void showAt(const QWidget *owner)
+  {
+    const QPoint local(owner->width() / 2 - width() / 2, owner->height() + 4);
+    move(owner->mapToGlobal(local));
+    show();
+    raise();
+  }
+
+protected:
+  void paintEvent(QPaintEvent *) override
+  {
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing, true);
+
+    const QRectF box = QRectF(rect()).adjusted(1, 1, -1, -1);
+    p.setPen(QPen(QColor(QStringLiteral("#E3E7EF")), 1));
+    p.setBrush(QColor(Qt::white));
+    p.drawRoundedRect(box, 7, 7);
+
+    p.setPen(QColor(QStringLiteral("#3A424E")));
+    p.drawText(rect(), Qt::AlignCenter, m_text);
+  }
+
+private:
+  QString m_text;
+};
 
 /// 标题栏上的图标按钮：全部用 QPainter 画，缩放/高 DPI 下都清楚，也不依赖图标主题。
 class TitleBarButton : public QAbstractButton
@@ -48,6 +105,29 @@ public:
     setFocusPolicy(Qt::NoFocus);
     setFixedSize(kButtonWidth, kButtonHeight);
     setAttribute(Qt::WA_Hover, true);
+
+    m_tipTimer = new QTimer(this);
+    m_tipTimer->setSingleShot(true);
+    m_tipTimer->setInterval(420);
+    connect(m_tipTimer, &QTimer::timeout, this, [this] {
+      if (m_tipText.isEmpty())
+        return;
+      if (!m_tip)
+        m_tip = new TipWindow();
+      m_tip->setText(m_tipText);
+      m_tip->showAt(this);
+    });
+  }
+
+  ~TitleBarButton() override
+  {
+    if (m_tip)
+      m_tip->deleteLater();
+  }
+
+  void setTipText(const QString &text)
+  {
+    m_tipText = text;
   }
 
   void setKind(Kind kind)
@@ -66,10 +146,12 @@ protected:
 
     const bool closeBtn = m_kind == Close;
     if (underMouse()) {
-      // 悬浮底是横向胶囊，不是跟按钮一样大的方块
+      // 悬浮底是正方形，和窗口按钮的命中区域一致
+      const qreal side = qMin(width(), height()) - 2;
+      const QRectF hoverRect((width() - side) / 2.0, (height() - side) / 2.0, side, side);
       p.setPen(Qt::NoPen);
       p.setBrush(QColor(closeBtn ? kCloseHoverBg : kHoverBg));
-      p.drawRoundedRect(QRectF(2, 3, width() - 4, height() - 6), 6, 6);
+      p.drawRoundedRect(hoverRect, 5, 5);
     }
 
     QColor color(kIconColor);
@@ -113,16 +195,24 @@ protected:
   {
     QAbstractButton::enterEvent(event);
     update();
+    if (!m_tipText.isEmpty())
+      m_tipTimer->start();
   }
 
   void leaveEvent(QEvent *event) override
   {
     QAbstractButton::leaveEvent(event);
     update();
+    m_tipTimer->stop();
+    if (m_tip)
+      m_tip->hide();
   }
 
 private:
   Kind m_kind;
+  QString m_tipText;
+  QTimer *m_tipTimer = nullptr;
+  TipWindow *m_tip = nullptr;
 };
 
 } // namespace
@@ -143,13 +233,13 @@ TitleBar::TitleBar(QWidget *parent) : QWidget(parent)
   m_title->setStyleSheet(QStringLiteral("color:#2A323E;font-size:13px;font-weight:500;"));
 
   auto *menuBtn = new TitleBarButton(TitleBarButton::Menu, this);
-  menuBtn->setToolTip(tr("菜单"));
+  menuBtn->setTipText(tr("菜单"));
   auto *minBtn = new TitleBarButton(TitleBarButton::Minimize, this);
-  minBtn->setToolTip(tr("最小化"));
+  minBtn->setTipText(tr("最小化"));
   auto *maxBtn = new TitleBarButton(TitleBarButton::Maximize, this);
-  maxBtn->setToolTip(tr("最大化"));
+  maxBtn->setTipText(tr("最大化"));
   auto *closeBtn = new TitleBarButton(TitleBarButton::Close, this);
-  closeBtn->setToolTip(tr("关闭"));
+  closeBtn->setTipText(tr("关闭"));
 
   m_btnMenu = menuBtn;
   m_btnMinimize = minBtn;
@@ -232,6 +322,8 @@ TitleBar *TitleBar::attach(QWidget *window, const QString &title)
     bar->setGeometry(0, 0, window->width(), bar->height());
     bar->raise();
   }
+
+  deskflow::gui::applyRoundedWindow(window);
   return bar;
 }
 
@@ -260,7 +352,8 @@ void TitleBar::updateMaximizeButton()
   const bool maximized = w && w->isMaximized();
   static_cast<TitleBarButton *>(m_btnMaximize)
       ->setKind(maximized ? TitleBarButton::Restore : TitleBarButton::Maximize);
-  m_btnMaximize->setToolTip(maximized ? tr("还原") : tr("最大化"));
+  if (auto *btn = static_cast<TitleBarButton *>(m_btnMaximize))
+    btn->setTipText(maximized ? tr("还原") : tr("最大化"));
 }
 
 void TitleBar::mousePressEvent(QMouseEvent *event)
@@ -295,9 +388,7 @@ void TitleBar::mouseDoubleClickEvent(QMouseEvent *event)
 
 void TitleBar::paintEvent(QPaintEvent *)
 {
-  // 不画分隔线，标题栏和下面内容融成一片
-  QPainter p(this);
-  p.fillRect(rect(), QColor(0xFF, 0xFF, 0xFF));
+  // 不铺底色、不画分隔线：底色交给窗口自己画，这样窗口的圆角才露得出来
 }
 
 bool TitleBar::eventFilter(QObject *obj, QEvent *event)

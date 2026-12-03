@@ -454,3 +454,18 @@ stack->addWidget(dialog);    // QDialog 本身就是 QWidget，可直接入栈
   并统一补上 `[yyyy-MM-ddTHH:mm:ss.zzz]` 前缀。
 - 服务端卡片新增「发送文件…」按钮：选文件后走 24801 直接传到对端桌面
   （拖拽取不到文件列表时的可用替代路径）。
+
+---
+
+## 25. 圆角窗口与标题栏细节（2026-12-03 三改）
+
+- **窗口圆角**：`applyRoundedWindow()` = 窗口开 `WA_TranslucentBackground` +
+  窗口级样式表把底色改透明 + 垫一层 `RoundedWindowBackground` 画圆角白卡 +
+  `WindowRounder` 按 resize 设置圆角遮罩。
+  只用 QSS 的 border-radius 不行：QDialog 自己的白底仍会画成方块；
+  遮罩是最后一道保险，compositor 在不在都能裁出圆角。
+  弧度和卡片一致，12px，外加 1px `#E6E9EF` 描边。
+- 标题栏不再自己铺白底（否则会盖住窗口圆角）；hover 改成正方形（按钮内 24×24，圆角 5）。
+- 标题栏按钮的悬浮提示改成自绘 `TipWindow`：圆角 7px、内边距 10/6、无方框，
+  因为系统 QToolTip 的弹出窗口不透明，圆角外会露出方形底色。全局 QToolTip 也改成无边框紧凑样式。
+- 去掉服务端卡片上的「发送文件…」按钮；关于窗口文案「服务与支持团队」改为「服务与支持」。

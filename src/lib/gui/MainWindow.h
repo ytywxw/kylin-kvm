@@ -99,7 +99,6 @@ private:
 
   void openSettings();
   void showAbout();
-  void sendFilesToPeer();
   void setupResizeHandles();
   void layoutResizeHandles();
   void setupFileTransfer();

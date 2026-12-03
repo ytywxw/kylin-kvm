@@ -495,12 +495,13 @@ QScrollBar::sub-page {
 }
 
 /* ---- 提示 / 进度 ---- */
+/* 系统 QToolTip 的弹出窗口是不透明的，圆角外面会露出方形底色，
+   所以这里不画边框、只留紧凑的内边距；标题栏按钮用的是自绘的小提示。 */
 QToolTip {
     background-color: #FFFFFF;
     color: #16202C;
-    border: 1px solid #D6DBE4;
-    border-radius: 8px;
-    padding: 5px 9px;
+    border: none;
+    padding: 4px 8px;
 }
 
 QProgressBar {

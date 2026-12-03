@@ -286,28 +286,6 @@
              </widget>
             </item>
             <item>
-             <widget class="QPushButton" name="btnSendFiles">
-              <property name="sizePolicy">
-               <sizepolicy hsizetype="Maximum" vsizetype="Fixed">
-                <horstretch>0</horstretch>
-                <verstretch>0</verstretch>
-               </sizepolicy>
-              </property>
-              <property name="minimumSize">
-               <size>
-                <width>0</width>
-                <height>32</height>
-               </size>
-              </property>
-              <property name="toolTip">
-               <string>把文件直接发送到已连接电脑的桌面</string>
-              </property>
-              <property name="text">
-               <string>发送文件…</string>
-              </property>
-             </widget>
-            </item>
-            <item>
              <spacer name="cardServerButtonSpacer">
               <property name="orientation">
                <enum>Qt::Orientation::Horizontal</enum>
