@@ -35,6 +35,8 @@ constexpr auto kGuiSocket = "deskflow-gui";
 constexpr int kTimeoutMs = 120;
 // 同一次右键里会问两遍（角色 + 客户端列表），缓存一下
 constexpr qint64 kCacheMs = 2000;
+// 与主程序约定的本地协议版本，改协议要同步改 FileTransferController
+constexpr int kProtocolVersion = 1;
 
 /// @brief 问主程序一句，返回 "OK xxx" 后面的内容
 QString askGui(const QString &request)
@@ -69,6 +71,31 @@ QStringList connectedClients()
 
   const auto reply = askGui(QStringLiteral("KVMKVM LIST"));
   cached = reply.isEmpty() ? QStringList() : reply.split(QLatin1Char(','), QString::SkipEmptyParts);
+  cachedAt = now;
+  return cached;
+}
+
+enum class Handshake {
+  Unreachable, // 主程序没运行
+  Mismatch,    // 版本对不上（多半是主程序升级了、插件还是旧的）
+  Ready
+};
+
+/// @brief 问主程序协议版本，结果缓存 2 秒
+Handshake handshake()
+{
+  static Handshake cached = Handshake::Unreachable;
+  static qint64 cachedAt = 0;
+  const auto now = QDateTime::currentMSecsSinceEpoch();
+  if (cachedAt != 0 && now - cachedAt < kCacheMs)
+    return cached;
+
+  const auto reply = askGui(QStringLiteral("KVMKVM HELLO"));
+  if (reply.isEmpty())
+    cached = Handshake::Unreachable;
+  else
+    cached = (reply == QString::number(kProtocolVersion)) ? Handshake::Ready : Handshake::Mismatch;
+
   cachedAt = now;
   return cached;
 }
@@ -160,6 +187,24 @@ public:
     }
     if (files.isEmpty())
       return {};
+
+    // 先握手：主程序没开或协议对不上时，给一条不可点的说明，别让用户点了没反应
+    switch (handshake()) {
+    case Handshake::Unreachable: {
+      auto *offline = new QAction(QStringLiteral("跨屏传输（主程序未运行）"), nullptr);
+      offline->setIcon(icon());
+      offline->setEnabled(false);
+      return {offline};
+    }
+    case Handshake::Mismatch: {
+      auto *outdated = new QAction(QStringLiteral("跨屏传输（请更新麒麟跨屏键鼠）"), nullptr);
+      outdated->setIcon(icon());
+      outdated->setEnabled(false);
+      return {outdated};
+    }
+    case Handshake::Ready:
+      break;
+    }
 
     const bool server = isServerMode();
     const auto clients = server ? connectedClients() : QStringList();

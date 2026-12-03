@@ -101,6 +101,12 @@ bool FileTransferController::handleLocalRequest(const QString &request, QLocalSo
 {
   const auto payload = request.mid(QStringLiteral("KVMKVM ").size()).trimmed();
 
+  // 握手：插件先问一句，主程序回协议版本；对不上就提示升级，而不是静默失效
+  if (payload == QLatin1String("HELLO")) {
+    reply(socket, QStringLiteral("OK %1\n").arg(kLocalProtocolVersion).toUtf8());
+    return true;
+  }
+
   if (payload == QLatin1String("LIST")) {
     const auto names = (m_running && m_serverMode) ? m_clients.join(QLatin1Char(',')) : QString();
     reply(socket, QStringLiteral("OK %1\n").arg(names).toUtf8());

@@ -516,3 +516,14 @@ MainWindow 之前同时管窗口、传输、本地 IPC、日志四件事（1373 
   FileTransferServer / FileTransferClient。
 
 MainWindow 净减 67 行（1373 → 1306），且不再依赖传输层的两个实现类。
+
+---
+
+## 29. 插件 ↔ 主程序协议握手（2026-12-03）
+
+- 主程序：`KVMKVM HELLO` → `OK 1`（`FileTransferController::kLocalProtocolVersion`，改协议就 +1）。
+- 插件：右键时先握手，结果缓存 2 秒，三种结果对应三条菜单文案：
+  - 握手通过 → 正常「跨屏传输到…」；
+  - 主程序没运行 → 灰色「跨屏传输（主程序未运行）」；
+  - 版本对不上 → 灰色「跨屏传输（请更新麒麟跨屏键鼠）」。
+  再也不会出现"菜单点了没反应"的静默失效。

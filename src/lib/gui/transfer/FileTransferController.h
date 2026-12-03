@@ -41,6 +41,9 @@ public:
   /// @brief 按当前状态启停通道
   void sync();
 
+  /// @brief 插件与主程序之间的本地协议版本，改协议就要加一
+  static constexpr int kLocalProtocolVersion = 1;
+
   /// @brief 处理本地请求（"KVMKVM ..."），返回 true 表示已处理
   bool handleLocalRequest(const QString &request, QLocalSocket *socket);
 
