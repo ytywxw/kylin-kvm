@@ -13,6 +13,9 @@ git replace --graft f975885f6 80221f0f7
 ```
 
 - 这是**本地 replace ref**，不写历史、不影响已有提交；
+- 注意：它只是"一次性解锁"——第一次 `git merge upstream/master` 完成之后，合并提交本身
+  就把两条历史真正连上了（`git merge-base` 直接指向被合并的上游提交），此后即使 replace ref
+  丢了也能继续同步（前提是远端保存了这些提交）；
 - 撤销：`git replace -d f975885f6`；
 - 想共享给别人：`git push origin 'refs/replace/*'`（GitHub 支持）。
 

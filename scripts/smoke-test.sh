@@ -18,6 +18,28 @@ BUNDLE=$(cd "$(dirname "$BIN")/.." && pwd)
 LOG=$SRC/.verify/smoke.log
 mkdir -p "$SRC/.verify"
 
+# 上游历史是否已嫁接：换机器 / 重新 clone 后 replace ref 不会跟着走，
+# 丢了就再也 merge 不了上游，所以每次冒烟都提一句。
+check_graft() {
+  local root= f975885f62b8f4b31bdc4bec7d14550c0733a03a
+  if git -C "$SRC" replace -l 2>/dev/null | grep -q .; then
+    echo "   ok  上游历史已嫁接"
+    return 0
+  fi
+  if git -C "$SRC" merge-base HEAD upstream/master >/dev/null 2>&1; then
+    echo "   ok  与上游有共同祖先（已合并过上游，replace ref 可选）"
+    return 0
+  fi
+  if ! git -C "$SRC" remote get-url upstream >/dev/null 2>&1; then
+    echo "   !!  未配置 upstream 远端，无法同步上游"
+    echo "       修复：git remote add upstream https://github.com/deskflow/deskflow.git"
+  fi
+  echo "   !!  未检测到 graft：当前仓库无法 merge 上游"
+  echo "       修复：git replace --graft $root 80221f0f7"
+  echo "       详见 docs/UPSTREAM-SYNC.md"
+  return 0
+}
+
 echo "== 启动 $BIN"
 LD_LIBRARY_PATH="$BUNDLE/lib" QT_PLUGIN_PATH="$BUNDLE/plugins" "$BIN" >"$LOG" 2>&1 &
 APP_PID=$!
@@ -82,5 +104,7 @@ PY
 # 进程还活着才算过（避免启动即崩）
 sleep 1
 kill -0 "$APP_PID" 2>/dev/null || fail "主程序启动后退出了"
+
+check_graft
 
 echo "== 冒烟通过"
