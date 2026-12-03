@@ -177,6 +177,8 @@ QLineEdit,
 QSpinBox,
 QDoubleSpinBox,
 QComboBox {
+    /* 文本一律左对齐（给 item 加了 padding 之后 Qt 会默认居中） */
+    text-align: left;
     /* 0 = 用列表式弹层：Qt 默认的 popup 容器会多画上下滚动箭头，很丑 */
     combobox-popup: 0;
     background-color: #FFFFFF;
@@ -225,6 +227,7 @@ QComboBox QAbstractItemView::item {
     min-height: 22px;
     padding: 3px 8px;
     border-radius: 6px;
+    text-align: left;
 }
 
 /* ---- 单选 / 复选 ---- */

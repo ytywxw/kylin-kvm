@@ -29,7 +29,6 @@
 #include "gui/ipc/DaemonIpcClient.h"
 #include "gui/pages/LogPage.h"
 #include "net/FingerprintDatabase.h"
-#include "widgets/DropGhost.h"
 #include "widgets/KylinMenu.h"
 #include "widgets/TitleBar.h"
 #include "widgets/StatusBar.h"
@@ -66,9 +65,7 @@
 #include <QGuiApplication>
 #include <QPainter>
 #include <QStyle>
-#include <QElapsedTimer>
 #include <QTimer>
-#include <QUrl>
 #include <QWindow>
 
 #include <memory>
@@ -78,13 +75,6 @@
 #endif
 
 #if defined(Q_OS_LINUX) || defined(Q_OS_FREEBSD)
-#include <sys/select.h>
-
-#include <X11/Xlib.h>
-// X11 用宏定义了 None / Status 这些名字，会把 Qt 里的枚举（CoreMode::None）打断
-#undef None
-#undef Status
-#undef Bool
 #endif
 
 using namespace deskflow::gui;
@@ -93,159 +83,6 @@ namespace {
 
 /// 文件传输通道：GUI 自己的端口，和 core 的 24800 互不影响
 constexpr quint16 kTransferPort = 24801;
-
-/**
- * @brief 读全局鼠标左键状态。
- *
- * 用户拖的是文件管理器里的文件，拖拽过程中我们收不到任何事件，
- * 只能直接问 X server「左键现在还按着吗」。
- */
-bool primaryButtonDown()
-{
-#if defined(Q_OS_LINUX) || defined(Q_OS_FREEBSD)
-  static Display *display = XOpenDisplay(nullptr);
-  if (!display)
-    return false;
-
-  Window root = DefaultRootWindow(display);
-  Window rootReturn, childReturn;
-  int rootX, rootY, winX, winY;
-  unsigned int mask = 0;
-  if (!XQueryPointer(display, root, &rootReturn, &childReturn, &rootX, &rootY, &winX, &winY, &mask))
-    return false;
-  return (mask & Button1Mask) != 0;
-#else
-  return false;
-#endif
-}
-
-/// @brief 指针是否贴在屏幕任意一条边上（拖到边缘才认为"要送到对面"）
-bool pointerAtScreenEdge(int margin = 2)
-{
-  const auto pos = QCursor::pos();
-  const auto *screen = QGuiApplication::screenAt(pos);
-  if (!screen)
-    return false;
-  const auto area = screen->geometry();
-  return pos.x() - area.left() <= margin || area.right() - pos.x() <= margin ||
-         pos.y() - area.top() <= margin || area.bottom() - pos.y() <= margin;
-}
-
-/**
- * @brief 从 XdndSelection 里取正在拖拽的文件。
- *
- * 文件管理器拖文件走的是 XDND 协议，数据挂在 XdndSelection 这个选择上，
- * 并不会写进 CLIPBOARD，所以 QClipboard 看不到。这里直接向选择所有者要一次
- * text/uri-list（最多等 200ms，拿不到就算了）。
- */
-QStringList xdndFiles()
-{
-#if defined(Q_OS_LINUX) || defined(Q_OS_FREEBSD)
-  static Display *display = XOpenDisplay(nullptr);
-  if (!display)
-    return {};
-
-  static Window window = 0;
-  static Atom selectionAtom = 0;
-  static Atom propertyAtom = 0;
-  static Atom uriAtom = 0;
-  static Atom textAtom = 0;
-  if (!window) {
-    window = XCreateSimpleWindow(display, DefaultRootWindow(display), -10, -10, 1, 1, 0, 0, 0);
-    selectionAtom = XInternAtom(display, "XdndSelection", False);
-    propertyAtom = XInternAtom(display, "KYLIN_KVM_DND_FILES", False);
-    uriAtom = XInternAtom(display, "text/uri-list", False);
-    textAtom = XInternAtom(display, "text/plain", False);
-  }
-
-  auto query = [](Atom target) -> QStringList {
-    XDeleteProperty(display, window, propertyAtom);
-    XConvertSelection(display, selectionAtom, target, propertyAtom, window, CurrentTime);
-    XFlush(display);
-
-    const int fd = ConnectionNumber(display);
-    QElapsedTimer timer;
-    timer.start();
-    while (timer.elapsed() < 200) {
-      if (!XPending(display)) {
-        fd_set fds;
-        FD_ZERO(&fds);
-        FD_SET(fd, &fds);
-        timeval timeout{0, 20000};
-        if (select(fd + 1, &fds, nullptr, nullptr, &timeout) <= 0)
-          continue;
-      }
-
-      XEvent event;
-      XNextEvent(display, &event);
-      if (event.type != SelectionNotify)
-        continue;
-
-      // property == 0 就是 None（X11 的 None 宏被我们 undef 了）
-      if (event.xselection.property == 0)
-        return {};
-
-      Atom type = 0;
-      int format = 0;
-      unsigned long count = 0;
-      unsigned long after = 0;
-      unsigned char *data = nullptr;
-      if (XGetWindowProperty(
-              display, window, propertyAtom, 0, 1 << 20, True, AnyPropertyType, &type, &format, &count, &after, &data
-          ) != Success) {
-        return {};
-      }
-
-      QStringList files;
-      if (data && format == 8) {
-        const auto text = QString::fromUtf8(reinterpret_cast<char *>(data), static_cast<int>(count));
-        for (const auto &line : text.split(QLatin1Char('\n'))) {
-          const auto trimmed = line.trimmed();
-          if (trimmed.isEmpty() || trimmed.startsWith(QLatin1Char('#')))
-            continue;
-          const QUrl url(trimmed);
-          if (url.isLocalFile()) {
-            files << url.toLocalFile();
-          } else if (trimmed.startsWith(QLatin1Char('/'))) {
-            files << trimmed;
-          }
-        }
-      }
-      if (data)
-        XFree(data);
-      return files;
-    }
-    return {};
-  };
-
-  // 有的文件管理器只提供 text/plain，挨个试
-  auto files = query(uriAtom);
-  if (files.isEmpty())
-    files = query(textAtom);
-  return files;
-#else
-  return {};
-#endif
-}
-
-/// @brief 当前拖拽中的文件：先看剪贴板，再看 XdndSelection
-QStringList draggedFiles()
-{
-  const auto *mime = QGuiApplication::clipboard()->mimeData();
-  if (mime && mime->hasUrls()) {
-    QStringList files;
-    for (const auto &url : mime->urls()) {
-      if (url.isLocalFile())
-        files << url.toLocalFile();
-    }
-    if (!files.isEmpty())
-      return files;
-  }
-  return xdndFiles();
-}
-
-
-
 
 /**
  * @brief 无边框窗口的边缘缩放条。
@@ -597,7 +434,7 @@ void MainWindow::trayIconActivated(QSystemTrayIcon::ActivationReason reason)
 void MainWindow::coreProcessError(CoreProcess::Error error)
 {
   if (error == CoreProcess::Error::AddressMissing) {
-    handleLogLine(tr("[错误] 请输入另一台计算机的主机名或 IP 地址。"));
+    handleLogLine(tr("[Error] Enter the hostname or IP address of the other computer."));
   } else if (error == CoreProcess::Error::StartFailed) {
     show();
     auto message = tr("无法启动核心程序，请检查是否有权限运行 %1。").arg(kCoreBinName);
@@ -608,7 +445,7 @@ void MainWindow::coreProcessError(CoreProcess::Error error)
       message.append(tr("另外，请检查您是否能够 %1 服务器配置文件：%2")
                          .arg(mode, Settings::serverConfigFile()));
     }
-    handleLogLine(QStringLiteral("[错误] ") + message);
+    handleLogLine(QStringLiteral("[Error] ") + message);
   }
 }
 
@@ -664,7 +501,6 @@ void MainWindow::setupFileTransfer()
 {
   m_transferServer = new FileTransferServer(this);
   m_transferClient = new FileTransferClient(this);
-  m_dropGhost = new DropGhost(this);
 
   connect(m_transferServer, &FileTransferServer::logMessage, this, &MainWindow::handleLogLine);
   connect(m_transferServer, &FileTransferServer::peerChanged, this, [this](bool connected) {
@@ -673,11 +509,8 @@ void MainWindow::setupFileTransfer()
   });
   connect(m_transferClient, &FileTransferClient::logMessage, this, &MainWindow::handleLogLine);
 
-  connect(m_transferClient, &FileTransferClient::offerReceived, this, &MainWindow::handleTransferOffer);
-  connect(m_transferClient, &FileTransferClient::offerCanceled, m_dropGhost, &DropGhost::hideGhost);
   connect(m_transferClient, &FileTransferClient::filesSaved, this, [this](const QStringList &paths) {
-    m_dropGhost->hideGhost();
-    handleLogLine(tr("[信息] 已接收 %1 个文件到桌面").arg(paths.size()));
+    handleLogLine(tr("[Info] Received %1 file(s) to Desktop").arg(paths.size()));
     if (m_trayIcon) {
       m_trayIcon->showMessage(
           tr("文件已接收"), tr("已复制 %1 个文件到桌面").arg(paths.size()), QSystemTrayIcon::Information, 4000
@@ -685,10 +518,6 @@ void MainWindow::setupFileTransfer()
     }
   });
 
-  m_dragTimer = new QTimer(this);
-  m_dragTimer->setInterval(40);
-  connect(m_dragTimer, &QTimer::timeout, this, &MainWindow::pollDragState);
-  m_dragTimer->start();
 }
 
 void MainWindow::updateFileTransfer()
@@ -711,85 +540,6 @@ void MainWindow::updateFileTransfer()
     m_transferServer->stop();
     m_transferClient->stop();
   }
-}
-
-void MainWindow::pollDragState()
-{
-  if (!m_transferServer || !m_dropGhost)
-    return;
-
-  const bool canSend = m_coreProcess.isStarted() && m_coreProcess.mode() == CoreMode::Server;
-
-  const bool pressed = primaryButtonDown();
-
-  // 按下的一刻开始计时：跨屏之后文件管理器往往已经把拖拽取消了，
-  // 那会儿再去问 XdndSelection 会拿到空，所以拖拽过程中先把文件列表缓存下来
-  if (pressed && !m_wasPressed) {
-    m_pressTimer.start();
-    m_dragProbes = 0;
-    m_cachedDragFiles.clear();
-  }
-  m_wasPressed = pressed;
-
-  if (pressed && m_cachedDragFiles.isEmpty() && m_dragProbes < 3 &&
-      m_pressTimer.elapsed() > 150 + m_dragProbes * 250) {
-    ++m_dragProbes;
-    const auto files = draggedFiles();
-    if (!files.isEmpty())
-      m_cachedDragFiles = files;
-  }
-
-  if (!canSend) {
-    if (m_dragOffered) {
-      m_transferServer->cancel();
-      m_dragOffered = false;
-    }
-    m_dragArmed = !pressed;
-    return;
-  }
-
-  if (!pressed) {
-    m_cachedDragFiles.clear();
-    m_dragProbes = 0;
-
-    // 松手：如果刚才是"拖到边缘"，这一刻才真正开始传文件
-    if (m_dragOffered) {
-      m_transferServer->commitDrop();
-      m_dragOffered = false;
-    }
-    m_dragArmed = true;
-    return;
-  }
-
-  if (!m_dragArmed || m_dragOffered)
-    return;
-
-  // 左键按下 + 指针贴在屏幕边缘 → 认为用户在把文件拖向对面
-  if (!pointerAtScreenEdge())
-    return;
-
-  // 一次拖拽只探测一次：取列表要等 X 往返（最多 200ms），不能每 40ms 都来一遍
-  m_dragArmed = false;
-
-  auto files = m_cachedDragFiles;
-  if (files.isEmpty())
-    files = draggedFiles();
-  if (files.isEmpty()) {
-    handleLogLine(tr("[提示] 检测到拖拽，但没能取到文件列表（该文件管理器可能没有提供 text/uri-list）"));
-    return;
-  }
-  if (!m_transferServer->hasPeer()) {
-    handleLogLine(tr("[警告] 已识别到拖拽，但与对端的文件通道还没建立（检查对端是否在运行、24801 端口是否放行）"));
-    return;
-  }
-
-  m_transferServer->offer(files);
-  m_dragOffered = true;
-}
-
-void MainWindow::handleTransferOffer(const QStringList &names, qint64 totalBytes)
-{
-  m_dropGhost->showFiles(names, totalBytes);
 }
 
 void MainWindow::showAbout()
@@ -1060,8 +810,10 @@ void MainWindow::handleLogLine(const QString &line)
     return;
   }
 
-  // GUI 自己的提示原来是「[信息] xxx」，改成「信息: xxx」，与 core 的「INFO:」一致
-  static const QRegularExpression tag(QStringLiteral("^\\[(信息|警告|提示|错误|调试)\\]\\s*"));
+  // GUI 自己的提示写成「[Info] xxx」，再统一成「Info: xxx」，与 core 的「INFO:」一致
+  static const QRegularExpression tag(
+      QStringLiteral("^\\[(Info|Warning|Error|Hint|Debug|信息|警告|错误|提示|调试)\\]\\s*")
+  );
   QString text = line;
   text.replace(tag, QStringLiteral("\\1: "));
 
@@ -1104,7 +856,7 @@ void MainWindow::handleConnectionRefused(deskflow::core::ConnectionRefusal reaso
 
   const auto address = Settings::value(Settings::Client::RemoteHost).toString();
   handleLogLine(
-      tr("[错误] 连接 %1 失败：服务器上已有同名客户端。请换一个本机名称，或确认没有重复运行的实例。").arg(address)
+      tr("[Error] Failed to connect to %1: a client with the same name is already connected. Rename this computer or check for a duplicate instance.").arg(address)
   );
 }
 
@@ -1115,7 +867,7 @@ void MainWindow::handleMissingKeyboardLayouts(const QString &layouts)
 
   // 只写进日志，不再弹框打断操作
   handleLogLine(
-      tr("[警告] 缺少键盘布局：%1。请在两端安装相同的键盘布局后再连接。").arg(layouts)
+      tr("[Warning] Missing keyboard layouts: %1. Install the same layouts on both computers.").arg(layouts)
   );
 }
 

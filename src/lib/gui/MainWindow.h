@@ -9,7 +9,6 @@
 
 #pragma once
 
-#include <QElapsedTimer>
 #include <QHash>
 #include <QList>
 #include <QMainWindow>
@@ -29,7 +28,6 @@ class QTimer;
 class QLocalServer;
 
 class DeskflowApplication;
-class DropGhost;
 class FileTransferClient;
 class FileTransferServer;
 class LogPage;
@@ -103,8 +101,6 @@ private:
   void layoutResizeHandles();
   void setupFileTransfer();
   void updateFileTransfer();
-  void pollDragState();
-  void handleTransferOffer(const QStringList &names, qint64 totalBytes);
   void quitApplication();
   void startCore();
   void stopCore();
@@ -186,18 +182,10 @@ private:
   TitleBar *m_titleBar = nullptr;
   QList<QWidget *> m_resizeHandles;
 
-  // 文件拖拽传输（24801，GUI 自己的通道，不碰键鼠链路）
+  // 文件传输（24801，GUI 自己的通道，不碰键鼠链路）
   FileTransferServer *m_transferServer = nullptr;
   FileTransferClient *m_transferClient = nullptr;
-  DropGhost *m_dropGhost = nullptr;
-  QTimer *m_dragTimer = nullptr;
-  bool m_dragOffered = false;
-  bool m_wasPressed = false;
-  int m_dragProbes = 0;
-  QStringList m_cachedDragFiles;
-  QElapsedTimer m_pressTimer;
   QHash<QString, QString> m_clientIps;
-  bool m_dragArmed = true;
 
   // Actions：主界面无菜单栏，只剩托盘菜单用得到的三项
   QAction *m_actionStartCore = nullptr;

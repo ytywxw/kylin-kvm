@@ -25,7 +25,7 @@ FileTransferClient::FileTransferClient(QObject *parent) : QObject(parent), m_soc
 {
   connect(m_socket, &QTcpSocket::readyRead, this, &FileTransferClient::onReadyRead);
   connect(m_socket, &QTcpSocket::connected, this, [this] {
-    Q_EMIT logMessage(tr("[信息] 已连接主控机的文件传输通道（%1:%2）").arg(m_host).arg(m_port));
+    Q_EMIT logMessage(tr("[Info] Connected to the server file channel (%1:%2)").arg(m_host).arg(m_port));
     // 说明一下自己是谁，方便主控端日志里对号
     const auto hello = QJsonDocument(QJsonObject{
                                          {QStringLiteral("t"), QStringLiteral("hello")},
@@ -165,7 +165,7 @@ void FileTransferClient::handleControlLine(const QByteArray &line)
     const auto path = uniquePath(desktopDir(), name.isEmpty() ? tr("未命名文件") : name);
     m_file = new QFile(path);
     if (!m_file->open(QIODevice::WriteOnly)) {
-      Q_EMIT logMessage(tr("[错误] 无法写入文件：%1").arg(path));
+      Q_EMIT logMessage(tr("[Error] Cannot write file: %1").arg(path));
       delete m_file;
       m_file = nullptr;
       m_remaining = size; // 仍然要把数据读完，否则后面全乱

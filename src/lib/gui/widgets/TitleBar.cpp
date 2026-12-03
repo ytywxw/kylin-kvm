@@ -25,12 +25,12 @@
 
 namespace {
 
-constexpr int kBarHeight = 40;
-constexpr int kButtonWidth = 30;
-constexpr int kButtonHeight = 24;
+constexpr int kBarHeight = 42;
+constexpr int kButtonWidth = 34;
+constexpr int kButtonHeight = 30;
 
-constexpr auto kIconColor = "#3F4753";
-constexpr auto kHoverBg = "#EDF1F7";
+constexpr auto kIconColor = "#262B31";
+constexpr auto kHoverBg = "#DCDCDC";
 constexpr auto kCloseHoverBg = "#E81123";
 
 /// @brief 标题栏按钮的小提示：圆角、紧凑，和系统提示一个观感。
@@ -146,12 +146,12 @@ protected:
 
     const bool closeBtn = m_kind == Close;
     if (underMouse()) {
-      // 悬浮底是正方形，和窗口按钮的命中区域一致
-      const qreal side = qMin(width(), height()) - 2;
+      // 悬浮底：30×30 的圆角方块（系统设置里就是这个尺寸和弧度）
+      const qreal side = 30;
       const QRectF hoverRect((width() - side) / 2.0, (height() - side) / 2.0, side, side);
       p.setPen(Qt::NoPen);
       p.setBrush(QColor(closeBtn ? kCloseHoverBg : kHoverBg));
-      p.drawRoundedRect(hoverRect, 5, 5);
+      p.drawRoundedRect(hoverRect, 8, 8);
     }
 
     QColor color(kIconColor);
@@ -306,22 +306,25 @@ TitleBar *TitleBar::attach(QWidget *window, const QString &title)
   auto *bar = new TitleBar(window);
   bar->m_overlay = true;
   bar->setTitle(title);
-  // 弹窗的标题栏和内容左右对齐，不再额外内缩
-  bar->layout()->setContentsMargins(0, 0, 0, 0);
-  // 弹窗不需要最大化和最小化
+  bar->setMenuVisible(false);
   bar->setMinMaxVisible(false);
 
-  // 直接插到原有布局最上面：布局的 sizeHint 会自然多出标题栏的高度，
-  // 比"改 top margin"或"重新挂一个外层布局"都稳
-  if (auto *box = qobject_cast<QBoxLayout *>(window->layout())) {
-    const auto margins = box->contentsMargins();
-    box->setContentsMargins(margins.left(), 0, margins.right(), margins.bottom());
-    box->insertWidget(0, bar);
-    window->adjustSize();
-  } else {
-    bar->setGeometry(0, 0, window->width(), bar->height());
-    bar->raise();
+  const int barHeight = bar->height();
+
+  // 标题栏要顶到窗口两边（和主窗口的关闭按钮一样离边 6px），
+  // 所以不能用 insertWidget 塞进带边距的布局，改成浮在上面、把内容整体下移。
+  if (auto *layout = window->layout()) {
+    const QSize hint = window->sizeHint();
+    const auto margins = layout->contentsMargins();
+    layout->setContentsMargins(margins.left(), margins.top() + barHeight, margins.right(), margins.bottom());
+
+    // adjustSize 会按 sizeHint 缩回去，用最小高度把标题栏占的位置锁住
+    window->setMinimumHeight(hint.height() + barHeight);
+    window->resize(qMax(window->width(), hint.width()), hint.height() + barHeight);
   }
+
+  bar->setGeometry(0, 0, window->width(), barHeight);
+  bar->raise();
 
   deskflow::gui::applyRoundedWindow(window);
   return bar;

@@ -36,10 +36,10 @@ bool FileTransferServer::start(quint16 port)
     return true;
 
   if (!m_server->listen(QHostAddress::AnyIPv4, port)) {
-    Q_EMIT logMessage(tr("[警告] 文件传输端口 %1 未能监听：%2").arg(port).arg(m_server->errorString()));
+    Q_EMIT logMessage(tr("[Warning] File channel failed to listen on port %1: %2").arg(port).arg(m_server->errorString()));
     return false;
   }
-  Q_EMIT logMessage(tr("[信息] 文件传输通道已就绪（端口 %1）").arg(port));
+  Q_EMIT logMessage(tr("[Info] File channel ready (port %1)").arg(port));
   return true;
 }
 
@@ -94,10 +94,10 @@ void FileTransferServer::onNewConnection()
         m_socket = nullptr;
       resetTransfer();
       Q_EMIT peerChanged(false);
-      Q_EMIT logMessage(tr("[信息] 文件传输通道已断开"));
+      Q_EMIT logMessage(tr("[Info] File channel closed"));
     });
     Q_EMIT peerChanged(true);
-    Q_EMIT logMessage(tr("[信息] 对端已连接文件传输通道（%1）").arg(m_peerAddress));
+    Q_EMIT logMessage(tr("[Info] Peer connected to the file channel (%1)").arg(m_peerAddress));
   }
 }
 
@@ -132,7 +132,7 @@ void FileTransferServer::sendLine(const QByteArray &json)
 void FileTransferServer::offer(const QStringList &paths)
 {
   if (!hasPeer()) {
-    Q_EMIT logMessage(tr("[警告] 对端还没有建立文件传输通道，无法发送文件。"));
+    Q_EMIT logMessage(tr("[Warning] No peer on the file channel, cannot send files."));
     return;
   }
 

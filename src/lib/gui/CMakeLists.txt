@@ -82,8 +82,6 @@ add_library(${target} STATIC
   widgets/FingerprintPreview.h
   widgets/KeySequenceWidget.cpp
   widgets/KeySequenceWidget.h
-  widgets/DropGhost.cpp
-  widgets/DropGhost.h
   widgets/LogWidget.h
   widgets/LogWidget.cpp
   widgets/NewComputerWidget.cpp
