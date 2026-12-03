@@ -7,6 +7,7 @@
 #include "FingerprintDialog.h"
 
 #include "widgets/FingerprintPreview.h"
+#include "widgets/TitleBar.h"
 
 #include <QApplication>
 #include <QHBoxLayout>
@@ -79,6 +80,9 @@ FingerprintDialog::FingerprintDialog(
   }
 
   layout->addLayout(bottom);
+
+  if (auto *bar = TitleBar::attach(this, windowTitle()))
+    bar->setMenuVisible(false);
 
   updateModeButton(false);
   adjustSize();

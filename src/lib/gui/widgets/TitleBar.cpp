@@ -9,6 +9,7 @@
 #include "KylinMenu.h"
 
 #include <QAbstractButton>
+#include <QBoxLayout>
 #include <QApplication>
 #include <QEnterEvent>
 #include <QHBoxLayout>
@@ -65,9 +66,10 @@ protected:
 
     const bool closeBtn = m_kind == Close;
     if (underMouse()) {
+      // 悬浮底是横向胶囊，不是跟按钮一样大的方块
       p.setPen(Qt::NoPen);
       p.setBrush(QColor(closeBtn ? kCloseHoverBg : kHoverBg));
-      p.drawRoundedRect(rect(), 6, 6);
+      p.drawRoundedRect(QRectF(2, 3, width() - 4, height() - 6), 6, 6);
     }
 
     QColor color(kIconColor);
@@ -89,7 +91,7 @@ protected:
       }
       break;
     case Minimize:
-      p.drawLine(QPointF(c.x() - 4.5, c.y() + 2.5), QPointF(c.x() + 4.5, c.y() + 2.5));
+      p.drawLine(QPointF(c.x() - 4.5, c.y()), QPointF(c.x() + 4.5, c.y()));
       break;
     case Maximize:
       p.drawRect(QRectF(c.x() - 4.5, c.y() - 4.5, 9, 9));
@@ -207,6 +209,46 @@ TitleBar::TitleBar(QWidget *parent) : QWidget(parent)
     w->installEventFilter(this);
 }
 
+TitleBar *TitleBar::attach(QWidget *window, const QString &title)
+{
+  window->setWindowFlag(Qt::FramelessWindowHint, true);
+
+  auto *bar = new TitleBar(window);
+  bar->m_overlay = true;
+  bar->setTitle(title);
+  // 弹窗的标题栏和内容左右对齐，不再额外内缩
+  bar->layout()->setContentsMargins(0, 0, 0, 0);
+  // 弹窗不需要最大化和最小化
+  bar->setMinMaxVisible(false);
+
+  // 直接插到原有布局最上面：布局的 sizeHint 会自然多出标题栏的高度，
+  // 比"改 top margin"或"重新挂一个外层布局"都稳
+  if (auto *box = qobject_cast<QBoxLayout *>(window->layout())) {
+    const auto margins = box->contentsMargins();
+    box->setContentsMargins(margins.left(), 0, margins.right(), margins.bottom());
+    box->insertWidget(0, bar);
+    window->adjustSize();
+  } else {
+    bar->setGeometry(0, 0, window->width(), bar->height());
+    bar->raise();
+  }
+  return bar;
+}
+
+void TitleBar::setMenuVisible(bool visible)
+{
+  if (m_btnMenu)
+    m_btnMenu->setVisible(visible);
+}
+
+void TitleBar::setMinMaxVisible(bool visible)
+{
+  if (m_btnMinimize)
+    m_btnMinimize->setVisible(visible);
+  if (m_btnMaximize)
+    m_btnMaximize->setVisible(visible);
+}
+
 void TitleBar::setTitle(const QString &title)
 {
   m_title->setText(title);
@@ -253,16 +295,19 @@ void TitleBar::mouseDoubleClickEvent(QMouseEvent *event)
 
 void TitleBar::paintEvent(QPaintEvent *)
 {
+  // 不画分隔线，标题栏和下面内容融成一片
   QPainter p(this);
   p.fillRect(rect(), QColor(0xFF, 0xFF, 0xFF));
-  p.setPen(QColor(0xEF, 0xF1, 0xF5));
-  p.drawLine(0, height() - 1, width(), height() - 1);
 }
 
 bool TitleBar::eventFilter(QObject *obj, QEvent *event)
 {
   if (obj == window() && event->type() == QEvent::WindowStateChange) {
     updateMaximizeButton();
+  }
+  if (m_overlay && obj == window() && event->type() == QEvent::Resize) {
+    setGeometry(0, 0, window()->width(), height());
+    raise();
   }
   return QWidget::eventFilter(obj, event);
 }

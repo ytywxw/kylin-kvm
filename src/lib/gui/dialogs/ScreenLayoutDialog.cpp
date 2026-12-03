@@ -6,6 +6,8 @@
 #include "ScreenLayoutDialog.h"
 #include "ui_ScreenLayoutDialog.h"
 
+#include "widgets/TitleBar.h"
+
 #include "common/Settings.h"
 
 #include <QStringList>
@@ -23,6 +25,9 @@ ScreenLayoutDialog::ScreenLayoutDialog(
       )
 {
   ui->setupUi(this);
+
+  if (auto *bar = TitleBar::attach(this, windowTitle()))
+    bar->setMenuVisible(false);
 
   ensureServerComputer();
   m_model.setKnownIps(knownIps);

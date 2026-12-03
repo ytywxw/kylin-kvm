@@ -9,6 +9,8 @@
 #include "SettingsDialog.h"
 #include "ui_SettingsDialog.h"
 
+#include "widgets/TitleBar.h"
+
 #include "common/Settings.h"
 #include "gui/TlsUtility.h"
 #include "gui/core/NetworkMonitor.h"
@@ -28,6 +30,10 @@ SettingsDialog::SettingsDialog(QWidget *parent, const ServerConfig &serverConfig
       m_applyTimer{new QTimer(this)}
 {
   ui->setupUi(this);
+
+  // 和主界面同一套标题栏标准
+  if (auto *bar = TitleBar::attach(this, windowTitle()))
+    bar->setMenuVisible(false);
 
   // 连续改数值时不要每敲一下就重启一次 core
   m_applyTimer->setSingleShot(true);

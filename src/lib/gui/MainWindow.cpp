@@ -39,8 +39,10 @@
 #include <QAbstractItemView>
 #include <QButtonGroup>
 #include <QCheckBox>
+#include <QFileDialog>
 #include <QClipboard>
 #include <QDateTime>
+#include <QDir>
 #include <QCloseEvent>
 #include <QComboBox>
 #include <QLineEdit>
@@ -510,6 +512,9 @@ void MainWindow::setupUiWiring()
   }
   connect(ui->btnFingerprint, &QPushButton::clicked, this, &MainWindow::showMyFingerprint);
 
+  ui->btnSendFiles->setEnabled(false);
+  connect(ui->btnSendFiles, &QPushButton::clicked, this, &MainWindow::sendFilesToPeer);
+
   connect(ui->btnConfigureServer, &QPushButton::clicked, this, [this] {
     selectMode(true);
     openScreenLayout();
@@ -668,6 +673,8 @@ void MainWindow::setupFileTransfer()
   connect(m_transferServer, &FileTransferServer::peerChanged, this, [this](bool connected) {
     if (connected && !m_transferServer->peerName().isEmpty() && !m_transferServer->peerAddress().isEmpty())
       m_clientIps.insert(m_transferServer->peerName(), m_transferServer->peerAddress());
+    if (ui && ui->btnSendFiles)
+      ui->btnSendFiles->setEnabled(connected);
   });
   connect(m_transferClient, &FileTransferClient::logMessage, this, &MainWindow::handleLogLine);
 
@@ -788,6 +795,22 @@ void MainWindow::pollDragState()
 void MainWindow::handleTransferOffer(const QStringList &names, qint64 totalBytes)
 {
   m_dropGhost->showFiles(names, totalBytes);
+}
+
+void MainWindow::sendFilesToPeer()
+{
+  if (!m_transferServer || !m_transferServer->hasPeer()) {
+    handleLogLine(tr("[警告] 还没有已连接的对端，无法发送文件。"));
+    return;
+  }
+
+  const auto files = QFileDialog::getOpenFileNames(this, tr("选择要发送的文件"), QDir::homePath());
+  if (files.isEmpty())
+    return;
+
+  m_transferServer->offer(files);
+  m_transferServer->commitDrop();
+  handleLogLine(tr("[信息] 正在发送 %1 个文件到对端桌面").arg(files.size()));
 }
 
 void MainWindow::showAbout()
@@ -1058,8 +1081,13 @@ void MainWindow::handleLogLine(const QString &line)
     return;
   }
 
+  // GUI 自己的提示原来是「[信息] xxx」，改成「信息: xxx」，与 core 的「INFO:」一致
+  static const QRegularExpression tag(QStringLiteral("^\\[(信息|警告|提示|错误|调试)\\]\\s*"));
+  QString text = line;
+  text.replace(tag, QStringLiteral("\\1: "));
+
   const auto now = QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-ddTHH:mm:ss.zzz"));
-  m_logPage->appendLine(QStringLiteral("[%1] %2").arg(now, line));
+  m_logPage->appendLine(QStringLiteral("[%1] %2").arg(now, text));
 }
 
 void MainWindow::handleUnrecognisedClient(const QString &clientName)

@@ -24,7 +24,16 @@ class TitleBar : public QWidget
 public:
   explicit TitleBar(QWidget *parent = nullptr);
 
+  /// @brief 把标题栏挂到任意窗口（弹窗）上：无边框 + 顶部内嵌标题栏。
+  static TitleBar *attach(QWidget *window, const QString &title);
+
   void setTitle(const QString &title);
+
+  /// @brief 弹窗不需要「设置/关于/退出」，可以只留窗口按钮。
+  void setMenuVisible(bool visible);
+
+  /// @brief 弹窗没有最大化的意义，可以只留关闭按钮。
+  void setMinMaxVisible(bool visible);
 
 Q_SIGNALS:
   void settingsRequested();
@@ -40,6 +49,7 @@ protected:
 private:
   void updateMaximizeButton();
 
+  bool m_overlay = false;
   QLabel *m_icon = nullptr;
   QLabel *m_title = nullptr;
   QWidget *m_btnMenu = nullptr;

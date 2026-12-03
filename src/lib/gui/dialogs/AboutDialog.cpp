@@ -8,6 +8,8 @@
 
 #include "AboutDialog.h"
 
+#include "widgets/TitleBar.h"
+
 #include "common/Constants.h"
 #include "common/VersionInfo.h"
 
@@ -58,6 +60,10 @@ AboutDialog::AboutDialog(QWidget *parent) : QDialog(parent)
   layout->addWidget(support);
 
   layout->addStretch(1);
+
+  if (auto *bar = TitleBar::attach(this, windowTitle()))
+    bar->setMenuVisible(false);
+
   adjustSize();
 }
 
