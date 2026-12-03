@@ -107,4 +107,11 @@ kill -0 "$APP_PID" 2>/dev/null || fail "主程序启动后退出了"
 
 check_graft
 
+# 传输层自测（headless，几秒）：uniquePath / 接入许可 / 双向 8MB 传输
+if [ -x "$SRC/scripts/run-tests.sh" ]; then
+  echo "== 传输层自测"
+  "$SRC/scripts/run-tests.sh" >/tmp/kylin-kvm-tests.log 2>&1 || { echo "   !!  自测失败，详见 /tmp/kylin-kvm-tests.log"; tail -12 /tmp/kylin-kvm-tests.log; exit 1; }
+  echo "   ok  传输层自测通过"
+fi
+
 echo "== 冒烟通过"

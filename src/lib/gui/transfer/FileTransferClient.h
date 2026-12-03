@@ -8,6 +8,8 @@
 
 #include <QElapsedTimer>
 #include <QObject>
+
+class QTimer;
 #include <QStringList>
 
 class QFile;
@@ -76,4 +78,7 @@ private:
   qint64 m_outLastProgressAt = 0;
   int m_outFileCount = 0;
   QElapsedTimer m_outElapsed;
+  /// 兜底泵：某些情况下 bytesWritten 不会再来（例如 flush 已经写空但仍然缓冲满），
+  /// 靠这个 30ms 的定时器保证传输能继续推进。
+  QTimer *m_outPump = nullptr;
 };

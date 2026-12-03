@@ -1,0 +1,283 @@
+/*
+ * Deskflow -- mouse and keyboard sharing utility
+ * SPDX-FileCopyrightText: (C) 2025 - 2026 Deskflow Developers
+ * SPDX-License-Identifier: GPL-2.0-only WITH LicenseRef-OpenSSL-Exception
+ *
+ * 传输层自测：不依赖 Qt Test（我们的打包环境没带 Qt6::Test），
+ * 纯 assert + 真实 socket，跑起来是确定性的，约几秒。
+ */
+
+#include "transfer/FileTransferClient.h"
+#include "transfer/FileTransferServer.h"
+#include "transfer/FileTransferUtils.h"
+
+#include <QCoreApplication>
+#include <QElapsedTimer>
+#include <QEventLoop>
+#include <QFile>
+#include <QFileInfo>
+#include <QTcpServer>
+#include <QTcpSocket>
+#include <QTemporaryDir>
+#include <QTimer>
+
+#include <cstdio>
+#include <functional>
+
+using namespace deskflow::gui::transfer;
+
+static int g_failures = 0;
+
+#define CHECK(cond, msg)                                                                                              \
+  do {                                                                                                                \
+    if (cond) {                                                                                                       \
+      std::printf("   ok  %s\n", msg);                                                                                \
+    } else {                                                                                                          \
+      std::printf("  !!   %s   (%s:%d)\n", msg, __FILE__, __LINE__);                                                  \
+      ++g_failures;                                                                                                   \
+    }                                                                                                                 \
+  } while (0)
+
+static void waitMs(int ms)
+{
+  QEventLoop loop;
+  QTimer::singleShot(ms, &loop, &QEventLoop::quit);
+  loop.exec();
+}
+
+static bool waitFor(const std::function<bool()> &pred, int timeoutMs = 5000)
+{
+  QElapsedTimer timer;
+  timer.start();
+  while (timer.elapsed() < timeoutMs) {
+    if (pred())
+      return true;
+    waitMs(20);
+  }
+  return pred();
+}
+
+// ---------------------------------------------------------------- uniquePath
+
+static void testUniquePath()
+{
+  std::printf("\n== uniquePath\n");
+  QTemporaryDir dir;
+  CHECK(dir.isValid(), "临时目录可用");
+
+  const auto a = dir.filePath(QStringLiteral("a.txt"));
+  CHECK(uniquePath(dir.path(), QStringLiteral("a.txt")) == a, "没有同名文件时原样返回");
+
+  QFile f(a);
+  CHECK(f.open(QIODevice::WriteOnly), "创建 a.txt");
+  f.close();
+
+  CHECK(
+      uniquePath(dir.path(), QStringLiteral("a.txt")) == dir.filePath(QStringLiteral("a (1).txt")),
+      "冲突时加 (1)"
+  );
+
+  QFile g(dir.filePath(QStringLiteral("a (1).txt")));
+  CHECK(g.open(QIODevice::WriteOnly), "创建 a (1).txt");
+  g.close();
+  CHECK(
+      uniquePath(dir.path(), QStringLiteral("a.txt")) == dir.filePath(QStringLiteral("a (2).txt")),
+      "连续冲突时递增到 (2)"
+  );
+
+  QFile h(dir.filePath(QStringLiteral("README")));
+  CHECK(h.open(QIODevice::WriteOnly), "创建无扩展名文件");
+  h.close();
+  CHECK(
+      uniquePath(dir.path(), QStringLiteral("README")) == dir.filePath(QStringLiteral("README (1)")),
+      "无扩展名也能正确处理"
+  );
+}
+
+// ------------------------------------------------------------ 接入许可（安全）
+
+static void testAcceptGate()
+{
+  std::printf("\n== 服务端接入许可\n");
+  FileTransferServer server;
+  CHECK(server.start(0), "服务端能在随机端口监听");
+  CHECK(server.port() > 0, "拿到真实端口");
+
+  // 1) 未授权：应该收到 busy 并被断开
+  server.setAcceptingPeers(false);
+  QTcpSocket rejected;
+  rejected.connectToHost(QHostAddress::LocalHost, server.port());
+  CHECK(rejected.waitForConnected(2000), "未授权时 TCP 仍能连上（随后被拒）");
+  CHECK(waitFor([&] { return rejected.bytesAvailable() > 0; }, 2000), "收到拒绝响应");
+  CHECK(QString::fromUtf8(rejected.readAll()).startsWith(QLatin1String("busy")), "响应是 busy");
+  CHECK(waitFor([&] { return rejected.state() == QAbstractSocket::UnconnectedState; }, 2000), "随后被断开");
+  CHECK(!server.hasPeer(), "未授权的连接没有成为对端");
+
+  // 2) 授权：正常握手
+  server.setAcceptingPeers(true);
+  QTcpSocket accepted;
+  bool peerChanged = false;
+  QObject::connect(&server, &FileTransferServer::peerChanged, [&](bool connected) {
+    if (connected)
+      peerChanged = true;
+  });
+
+  accepted.connectToHost(QHostAddress::LocalHost, server.port());
+  CHECK(accepted.waitForConnected(2000), "授权后能连上");
+  accepted.write("{\"t\":\"hello\",\"name\":\"selftest\"}\n");
+  accepted.flush();
+  CHECK(waitFor([&] { return server.hasPeer(); }, 3000), "握手后成为对端");
+  CHECK(peerChanged, "peerChanged(true) 已发出");
+  CHECK(server.peerName() == QLatin1String("selftest"), "对端名字正确");
+}
+
+// ------------------------------------------------------ 客户端异步发送（核心）
+
+static void testClientAsyncSend()
+{
+  std::printf("\n== 客户端异步发送\n");
+
+  // 假的接收端：只统计字节数，检测结尾的 {"t":"end"}
+  QTcpServer sink;
+  CHECK(sink.listen(QHostAddress::LocalHost, 0), "假接收端开始监听");
+
+  QByteArray received;
+  bool sawEnd = false;
+  QObject::connect(&sink, &QTcpServer::newConnection, [&] {
+    while (auto *socket = sink.nextPendingConnection()) {
+      QObject::connect(socket, &QTcpSocket::readyRead, [&, socket] {
+        const auto chunk = socket->readAll();
+        received += chunk;
+        if (chunk.contains("\"t\":\"end\""))
+          sawEnd = true;
+      });
+    }
+  });
+
+  FileTransferClient client;
+  client.start(QStringLiteral("127.0.0.1"), sink.serverPort());
+  CHECK(waitFor([&] { return client.isConnected(); }, 5000), "客户端连上接收端");
+
+  // 造一个 8MB 文件
+  QTemporaryDir dir;
+  const auto path = dir.filePath(QStringLiteral("payload.bin"));
+  QFile file(path);
+  CHECK(file.open(QIODevice::WriteOnly), "创建 8MB 测试文件");
+  QByteArray block(1024 * 1024, 'x');
+  for (int i = 0; i < 8; ++i)
+    file.write(block);
+  file.close();
+  const auto size = QFileInfo(path).size();
+  CHECK(size == 8LL * 1024 * 1024, "文件大小 8MB");
+
+  // 进度单调 + 完成信号
+  qint64 lastSent = -1;
+  bool monotonic = true;
+  int progressCount = 0;
+  QObject::connect(&client, &FileTransferClient::transferProgress, [&](qint64 sent, qint64 total) {
+    if (sent < lastSent)
+      monotonic = false;
+    lastSent = sent;
+    ++progressCount;
+    if (total < sent)
+      monotonic = false;
+  });
+
+  bool finished = false;
+  bool finishOk = false;
+  qint64 finishBytes = 0;
+  QObject::connect(&client, &FileTransferClient::transferFinished, [&](bool ok, int, qint64 bytes, int) {
+    finished = true;
+    finishOk = ok;
+    finishBytes = bytes;
+  });
+
+  // 关键：sendFiles 必须立刻返回，不能阻塞事件循环
+  QElapsedTimer timer;
+  timer.start();
+  const bool queued = client.sendFiles({path});
+  const auto callMs = timer.elapsed();
+  CHECK(queued, "sendFiles 接受任务");
+  CHECK(callMs < 100, qPrintable(QStringLiteral("sendFiles 立即返回（%1 ms）").arg(callMs)));
+
+  CHECK(waitFor([&] { return finished; }, 30000), "发送在 30 秒内结束");
+  CHECK(finishOk, "transferFinished(ok=true)");
+  CHECK(finishBytes == size, "上报字节数等于文件大小");
+  CHECK(monotonic, "进度单调不减");
+  CHECK(progressCount >= 1, qPrintable(QStringLiteral("进度回调次数 %1（至少一次初始进度）").arg(progressCount)));
+
+  CHECK(waitFor([&] { return sawEnd; }, 5000), "接收端收到 end 标记");
+  CHECK(received.size() > size, "接收端收到的字节数大于文件本身（含头部）");
+  CHECK(received.size() < size + 4096, "头部开销合理（小于 4KB）");
+
+  client.stop();
+}
+
+// ------------------------------------------------- 服务端发送（大文件不卡住）
+
+static void testServerSend()
+{
+  std::printf("\n== 服务端发送 8MB\n");
+
+  FileTransferServer server;
+  CHECK(server.start(0), "服务端监听");
+  server.setAcceptingPeers(true);
+
+  QTcpSocket peer;
+  peer.connectToHost(QHostAddress::LocalHost, server.port());
+  CHECK(peer.waitForConnected(2000), "对端连上");
+  peer.write("{\"t\":\"hello\",\"name\":\"peer\"}\n");
+  peer.flush();
+  CHECK(waitFor([&] { return server.hasPeer(); }, 3000), "握手完成，对端就绪");
+
+  // 8MB 待发文件
+  QTemporaryDir dir;
+  const auto path = dir.filePath(QStringLiteral("big.bin"));
+  QFile file(path);
+  CHECK(file.open(QIODevice::WriteOnly), "创建 8MB 文件");
+  QByteArray block(1024 * 1024, 'y');
+  for (int i = 0; i < 8; ++i)
+    file.write(block);
+  file.close();
+  const auto size = QFileInfo(path).size();
+
+  qint64 received = 0;
+  bool sawEnd = false;
+  QObject::connect(&peer, &QTcpSocket::readyRead, [&] {
+    const auto chunk = peer.readAll();
+    received += chunk.size();
+    if (chunk.contains("\"t\":\"end\""))
+      sawEnd = true;
+  });
+
+  bool finished = false;
+  bool ok = false;
+  qint64 bytes = 0;
+  QObject::connect(&server, &FileTransferServer::transferFinished, [&](bool fOk, int, qint64 fBytes, int) {
+    finished = true;
+    ok = fOk;
+    bytes = fBytes;
+  });
+
+  server.offer({path});
+  server.commitDrop();
+
+  CHECK(waitFor([&] { return finished; }, 30000), "服务端发送在 30 秒内结束（大文件不卡住）");
+  CHECK(ok, "transferFinished(ok=true)");
+  CHECK(bytes == size, "上报字节数等于文件大小");
+  CHECK(waitFor([&] { return sawEnd; }, 5000), "对端收到 end");
+  CHECK(received >= size, "对端收到的数据不少于文件大小");
+}
+
+int main(int argc, char **argv)
+{
+  QCoreApplication app(argc, argv);
+
+  testUniquePath();
+  testAcceptGate();
+  testClientAsyncSend();
+  testServerSend();
+
+  std::printf("\n%s（失败 %d 项）\n", g_failures == 0 ? "== 全部通过" : "== 有失败", g_failures);
+  return g_failures == 0 ? 0 : 1;
+}

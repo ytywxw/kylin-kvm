@@ -27,6 +27,13 @@ constexpr qint64 kMaxBuffered = 512 * 1024;
 
 FileTransferServer::FileTransferServer(QObject *parent) : QObject(parent), m_server(new QTcpServer(this))
 {
+  // 兜底泵：只在真正传输期间运行
+  m_pumpTimer = new QTimer(this);
+  m_pumpTimer->setInterval(30);
+  connect(m_pumpTimer, &QTimer::timeout, this, [this] {
+    if (m_dropping)
+      pump();
+  });
   connect(m_server, &QTcpServer::newConnection, this, &FileTransferServer::onNewConnection);
 }
 
@@ -64,6 +71,11 @@ void FileTransferServer::stop()
 
   if (m_server->isListening())
     m_server->close();
+}
+
+quint16 FileTransferServer::port() const
+{
+  return m_server->serverPort();
 }
 
 bool FileTransferServer::isListening() const
@@ -275,6 +287,8 @@ void FileTransferServer::commitDrop()
     return;
 
   m_dropping = true;
+  if (m_pumpTimer)
+    m_pumpTimer->start();
   sendLine(QJsonDocument(QJsonObject{{QStringLiteral("t"), QStringLiteral("drop")}}).toJson(QJsonDocument::Compact));
   pump();
 }
@@ -291,6 +305,8 @@ void FileTransferServer::resetTransfer()
   m_fileSize = 0;
   m_sent = 0;
   m_dropping = false;
+  if (m_pumpTimer)
+    m_pumpTimer->stop();
 }
 
 void FileTransferServer::pump()

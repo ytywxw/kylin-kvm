@@ -69,3 +69,15 @@ scripts/smoke-test.sh
 以后新增改动只要遵守两条，冲突面就能一直保持很小：
 1. 尽量不改 `src/lib/{deskflow,server,client,net,io,arch,base,common,platform}` 里的文件；
 2. 确实要删上游文件时，先想想能不能用"构建排除 / 编译宏"代替。
+
+## 附：传输层自测
+
+`scripts/run-tests.sh`（已挂进 `scripts/smoke-test.sh`）：
+不依赖 Qt Test（打包环境只带 Core/Gui/Widgets/Network），纯 assert + 真实 socket。
+
+覆盖：`uniquePath` 重名处理、服务端接入许可（未授权 `busy` / 授权后握手）、
+客户端异步发 8MB、服务端发 8MB、进度单调性与完成信号。
+
+**它第一次跑就抓到一个真 bug**：发送超过 1MB 后卡死 ——
+只靠 `bytesWritten` 续传，而 Qt 在某些时序下不会再发这个信号。
+修法是两侧各加一个 30ms 的兜底泵（`m_outPump` / `m_pumpTimer`），只在传输期间运行。

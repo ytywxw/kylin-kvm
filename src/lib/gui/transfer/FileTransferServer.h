@@ -7,6 +7,7 @@
 #pragma once
 
 #include <QElapsedTimer>
+#include <QTimer>
 #include <QObject>
 #include <QStringList>
 
@@ -38,6 +39,8 @@ public:
   bool start(quint16 port);
   void stop();
   [[nodiscard]] bool isListening() const;
+  /// @brief 实际监听端口（传 0 让系统分配时，用来取真实端口）
+  [[nodiscard]] quint16 port() const;
   [[nodiscard]] bool hasPeer() const;
 
   /// @brief 只在对端确实在键鼠链路上时才允许接入（防止任意主机推文件到桌面）
@@ -101,4 +104,6 @@ private:
   qint64 m_sentBytes = 0;
   qint64 m_lastProgressAt = 0;
   QElapsedTimer m_elapsed;
+  /// 兜底泵：bytesWritten 不保证每次都会来，靠定时器保证大文件不会卡在第一个高水位
+  QTimer *m_pumpTimer = nullptr;
 };

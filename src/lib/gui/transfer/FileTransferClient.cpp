@@ -50,6 +50,15 @@ FileTransferClient::FileTransferClient(QObject *parent) : QObject(parent), m_soc
     if (m_outSending)
       pumpOut();
   });
+
+  // 兜底：bytesWritten 不是每次都会来（实测 flush 之后可能就断了），
+  // 没有它大文件会卡在第一个高水位上。定时器只在发送期间跑。
+  m_outPump = new QTimer(this);
+  m_outPump->setInterval(30);
+  connect(m_outPump, &QTimer::timeout, this, [this] {
+    if (m_outSending)
+      pumpOut();
+  });
 }
 
 FileTransferClient::~FileTransferClient()
@@ -93,6 +102,8 @@ bool FileTransferClient::sendFiles(const QStringList &paths)
     m_outLastProgressAt = 0;
     m_outElapsed.start();
     m_outSending = true;
+    Q_EMIT transferProgress(0, m_outTotal);
+    m_outPump->start();
     pumpOut();
   }
   return true;
@@ -176,6 +187,8 @@ void FileTransferClient::finishOut(bool ok)
   m_outRemaining = 0;
   m_outQueue.clear();
   m_outSending = false;
+  if (m_outPump)
+    m_outPump->stop();
 
   const auto sent = m_outSent;
   const auto count = m_outFileCount;
