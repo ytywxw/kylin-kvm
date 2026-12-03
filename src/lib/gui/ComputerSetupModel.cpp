@@ -153,6 +153,14 @@ bool ComputerSetupModel::dropMimeData(
 
   computer(pColumn, pRow) = droppedComputer;
 
+  // 两个格子都要立刻重绘，否则要等下一次布局/事件才看到交换结果（表现为"卡一下"）
+  const auto targetIndex = createIndex(pRow, pColumn);
+  Q_EMIT dataChanged(targetIndex, targetIndex);
+  if (sourceColumn != -1 && sourceRow != -1) {
+    const auto sourceIndex = createIndex(sourceRow, sourceColumn);
+    Q_EMIT dataChanged(sourceIndex, sourceIndex);
+  }
+
   Q_EMIT computersChanged();
 
   return true;

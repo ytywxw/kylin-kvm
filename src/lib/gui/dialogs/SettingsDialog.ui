@@ -17,7 +17,7 @@
    </size>
   </property>
   <property name="windowTitle">
-   <string>网络设置</string>
+   <string>设置</string>
   </property>
   <property name="modal">
    <bool>true</bool>
@@ -27,16 +27,16 @@
     <number>0</number>
    </property>
    <property name="leftMargin">
-    <number>20</number>
+    <number>18</number>
    </property>
    <property name="topMargin">
-    <number>18</number>
+    <number>10</number>
    </property>
    <property name="rightMargin">
-    <number>20</number>
+    <number>18</number>
    </property>
    <property name="bottomMargin">
-    <number>18</number>
+    <number>14</number>
    </property>
    <item>
     <widget class="QFrame" name="cardNetwork">
@@ -45,19 +45,19 @@
      </property>
      <layout class="QVBoxLayout" name="cardLayout">
       <property name="spacing">
-       <number>12</number>
+       <number>10</number>
       </property>
       <property name="leftMargin">
-       <number>18</number>
+       <number>2</number>
       </property>
       <property name="topMargin">
-       <number>16</number>
+       <number>4</number>
       </property>
       <property name="rightMargin">
-       <number>18</number>
+       <number>2</number>
       </property>
       <property name="bottomMargin">
-       <number>16</number>
+       <number>4</number>
       </property>
       <item>
        <layout class="QHBoxLayout" name="interfaceRow">
@@ -132,18 +132,41 @@
        </layout>
       </item>
       <item>
-       <widget class="QCheckBox" name="groupSecurity">
-        <property name="text">
-         <string>启用 TLS 加密</string>
+       <layout class="QHBoxLayout" name="checkRow">
+        <property name="spacing">
+         <number>24</number>
         </property>
-       </widget>
-      </item>
-      <item>
-       <widget class="QCheckBox" name="cbRequireClientCert">
-        <property name="text">
-         <string>需要客户端证书</string>
-        </property>
-       </widget>
+        <item>
+         <widget class="QCheckBox" name="groupSecurity">
+          <property name="text">
+           <string>启用 TLS 加密</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QCheckBox" name="cbRequireClientCert">
+          <property name="text">
+           <string>需要客户端证书</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <spacer name="checkRowSpacer">
+          <property name="orientation">
+           <enum>Qt::Orientation::Horizontal</enum>
+          </property>
+          <property name="sizeType">
+           <enum>QSizePolicy::Policy::Expanding</enum>
+          </property>
+          <property name="sizeHint" stdset="0">
+           <size>
+            <width>10</width>
+            <height>10</height>
+           </size>
+          </property>
+         </spacer>
+        </item>
+       </layout>
       </item>
      </layout>
     </widget>

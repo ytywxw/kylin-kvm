@@ -1124,11 +1124,16 @@ void MainWindow::openScreenLayout()
 
   ScreenLayoutDialog dialog(this, m_serverConfig, knownIps);
   // 拖动即写回配置：窗口开着的时候就重启 core 让新布局生效
-  connect(&dialog, &ScreenLayoutDialog::layoutChanged, this, [this] {
-    if (m_coreProcess.isStarted()) {
+  // 拖动色块时每次交换都会发一次 layoutChanged，直接重启 core 会明显卡顿；
+  // 这里防抖，停手 600ms 后才真正重启一次。
+  auto *restartTimer = new QTimer(this);
+  restartTimer->setSingleShot(true);
+  restartTimer->setInterval(600);
+  connect(restartTimer, &QTimer::timeout, this, [this] {
+    if (m_coreProcess.isStarted())
       m_coreProcess.restart();
-    }
   });
+  connect(&dialog, &ScreenLayoutDialog::layoutChanged, restartTimer, qOverload<>(&QTimer::start));
   dialog.exec();
   updateModeControls();
 }

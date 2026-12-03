@@ -145,27 +145,46 @@ AUTOSTART
 
 say "编译 peony 右键菜单插件"
 # 插件是 Qt5 的（peony 本身就是 Qt5），和主程序的 Qt6 互不影响。
-# peony 的头文件已经内置在 src/plugins/peony-menu/include，构建机不需要 libpeony-dev；
-# 但需要 qtbase5-dev（moc + Qt5 头文件），没有就跳过并提示。
+# peony 的头文件已内置在 src/plugins/peony-menu/include，不需要 libpeony-dev；
+# 需要的是 qtbase5-dev（moc + Qt5 头文件）。系统没装时，用 $WORK/qt5dev 里解包的那份。
 PLUGIN_DIR=$ROOT/usr/lib/x86_64-linux-gnu/peony-extensions
-QT5_INC=/usr/include/x86_64-linux-gnu/qt5
-MOC_BIN=$(command -v moc || true)
-[ -z "$MOC_BIN" ] && [ -x /usr/lib/qt5/bin/moc ] && MOC_BIN=/usr/lib/qt5/bin/moc
+QT5_SYS=/usr/include/x86_64-linux-gnu/qt5
+QT5_LOCAL=$WORK/qt5dev/root/usr/include/x86_64-linux-gnu/qt5
+QT5_INC=""
+MOC_BIN=""
+QT5_LIBS=""
+
+if [ -d "$QT5_SYS/QtWidgets" ]; then
+  QT5_INC=$QT5_SYS
+  MOC_BIN=$(command -v moc || true)
+  [ -z "$MOC_BIN" ] && [ -x /usr/lib/qt5/bin/moc ] && MOC_BIN=/usr/lib/qt5/bin/moc
+  QT5_LIBS="-lQt5Widgets -lQt5Gui -lQt5Network -lQt5Core"
+elif [ -d "$QT5_LOCAL/QtWidgets" ]; then
+  QT5_INC=$QT5_LOCAL
+  MOC_BIN=$WORK/qt5dev/root/usr/lib/qt5/bin/moc
+  # dev 包里的 .so 只是指向 5.12.x 的符号链接，目标在系统里，这里另建一层链接
+  mkdir -p "$WORK/qt5libs"
+  for l in Qt5Core Qt5Gui Qt5Widgets Qt5Network; do
+    [ -e "$WORK/qt5libs/lib$l.so" ] || ln -sf "/lib/x86_64-linux-gnu/lib$l.so.5" "$WORK/qt5libs/lib$l.so"
+  done
+  QT5_LIBS="-L$WORK/qt5libs -lQt5Widgets -lQt5Gui -lQt5Network -lQt5Core"
+fi
+
 PLUGIN_BUILT=0
-if [ -d "$QT5_INC/QtWidgets" ] && [ -n "$MOC_BIN" ]; then
+if [ -n "$QT5_INC" ] && [ -n "$MOC_BIN" ] && [ -x "$MOC_BIN" ]; then
   mkdir -p "$WORK/plugin" "$PLUGIN_DIR"
-  "$MOC_BIN" -I "$SRCCOPY/src/plugins/peony-menu/include" \
+  "$MOC_BIN" -I "$SRCCOPY/src/plugins/peony-menu/include" -I "$SRCCOPY/src/plugins/peony-menu" \
     "$SRCCOPY/src/plugins/peony-menu/kylin_kvm_menu_plugin.cpp" -o "$WORK/plugin/kylin_kvm_menu_plugin.moc"
   g++ -std=c++17 -fPIC -shared -o "$PLUGIN_DIR/libkylin-kvm-menu-plugin.so" \
     "$SRCCOPY/src/plugins/peony-menu/kylin_kvm_menu_plugin.cpp" \
     -I "$SRCCOPY/src/plugins/peony-menu/include" -I "$WORK/plugin" \
     -I "$QT5_INC" -I "$QT5_INC/QtCore" -I "$QT5_INC/QtGui" \
     -I "$QT5_INC/QtWidgets" -I "$QT5_INC/QtNetwork" \
-    -lQt5Widgets -lQt5Gui -lQt5Network -lQt5Core || die "peony 插件编译失败"
+    $QT5_LIBS || die "peony 插件编译失败"
   PLUGIN_BUILT=1
   ok "peony 菜单插件已编译"
 else
-  printf '    跳过（缺少 qtbase5-dev / moc）\n'
+  printf '    跳过（缺少 Qt5 头文件 / moc）\n'
 fi
 
 copy_libs() {

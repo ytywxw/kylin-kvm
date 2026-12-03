@@ -99,7 +99,7 @@ void sendFiles(const QStringList &files, const QString &target)
 class KylinKvmMenuPlugin : public QObject, public Peony::MenuPluginInterface
 {
   Q_OBJECT
-  Q_PLUGIN_METADATA(IID MenuPluginInterface_iid)
+  Q_PLUGIN_METADATA(IID MenuPluginInterface_iid FILE "metadata.json")
   Q_INTERFACES(Peony::MenuPluginInterface)
 
 public:
