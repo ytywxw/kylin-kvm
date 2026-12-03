@@ -67,7 +67,8 @@ public:
   {
     return m_coreProcess.mode();
   }
-  void open();
+  /// @brief 启动入口；startMinimized=true 时只留托盘图标（用于开机自启）
+  void open(bool startMinimized = false);
   ServerConfig &serverConfig()
   {
     return m_serverConfig;

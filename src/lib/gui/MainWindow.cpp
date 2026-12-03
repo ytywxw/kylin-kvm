@@ -761,9 +761,15 @@ void MainWindow::updateNetworkInfo()
   updateIpLabel(NetworkMonitor::validAddresses());
 }
 
-void MainWindow::open()
+void MainWindow::open(bool startMinimized)
 {
-  // 启动固定显示主窗口
+  if (startMinimized) {
+    // 开机自启：只留托盘，不弹窗打扰
+    if (m_trayIcon)
+      m_trayIcon->show();
+    return;
+  }
+
   showAndActivate();
 
   // if a critical error was shown just before the main window (i.e. on app
