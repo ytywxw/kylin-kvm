@@ -382,10 +382,17 @@ void MainWindow::selectMode(bool server)
   if (m_coreProcess.isBusy()) {
     return;
   }
-  if (server)
+  // 两个单选钮在不同的卡片里，不属于同一个 autoExclusive 组，
+  // 只 setChecked(true) 不会把另一个取消掉，两张卡片会同时显示成"选中"。
+  if (server) {
+    const QSignalBlocker blocker(ui->rbModeClient);
+    ui->rbModeClient->setChecked(false);
     ui->rbModeServer->setChecked(true);
-  else
+  } else {
+    const QSignalBlocker blocker(ui->rbModeServer);
+    ui->rbModeServer->setChecked(false);
     ui->rbModeClient->setChecked(true);
+  }
   updateModeCards();
 }
 
