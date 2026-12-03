@@ -81,3 +81,22 @@ scripts/smoke-test.sh
 **它第一次跑就抓到一个真 bug**：发送超过 1MB 后卡死 ——
 只靠 `bytesWritten` 续传，而 Qt 在某些时序下不会再发这个信号。
 修法是两侧各加一个 30ms 的兜底泵（`m_outPump` / `m_pumpTimer`），只在传输期间运行。
+
+## 版本号策略（2026-12-04 起）
+
+跟上游对齐，本地修订只体现在 deb 包版本上：
+
+| 位置 | 值 | 说明 |
+|---|---|---|
+| `CMakeLists.txt` `DESKFLOW_VERSION_*` | `1.27.0` | 跟上游 release，改这一处就够 |
+| `CMakeLists.txt` `KYLIN_REV` | `1` | 本地修订号，每次本地发版 +1 |
+| deb `Version:` / 文件名 | `1.27.0+kylin1` | 由打包脚本拼：`${版本}+kylin${KYLIN_REV}` |
+| 关于窗口 / 日志 | `1.27.0`（`kDisplayVersion`） | 显示干净的 deskflow 版本 |
+
+排序：`1.27.0 < 1.27.0+kylin1 < 1.27.1`，跟随上游的同时区分本地构建。
+
+注意：**不要在 git tag 里写 `+kylin`**。`CMakeLists.txt` 用 `git describe` 拆 tag
+（`[0-9]+` / `\.[0-9]+` / `[0-9]+-`），带后缀会让 PATCH 解析错位。tag 用 `v1.27.0`，
+本地修订只放在 `KYLIN_REV` 里。
+
+打包时临时改修订号：`KYLIN_REV=2 scripts/build-native.sh`。

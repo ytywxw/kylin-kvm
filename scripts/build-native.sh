@@ -79,7 +79,13 @@ ensure_qtsvg() {
 ensure_qtsvg
 
 DESKFLOW_VERSION="$(sed -n 's/^set(DESKFLOW_VERSION_MAJOR \([0-9]*\)).*/\1/p' "$SRCCOPY/CMakeLists.txt" | head -1).$(sed -n 's/^set(DESKFLOW_VERSION_MINOR \([0-9]*\)).*/\1/p' "$SRCCOPY/CMakeLists.txt" | head -1).$(sed -n 's/^set(DESKFLOW_VERSION_PATCH \([0-9]*\)).*/\1/p' "$SRCCOPY/CMakeLists.txt" | head -1)"
-say "编译 Deskflow $DESKFLOW_VERSION"
+# deb 版本 = 上游版本 + 本地修订（1.27.0+kylin1），排序上
+# 1.27.0 < 1.27.0+kylin1 < 1.27.1，跟随上游的同时区分本地构建
+KYLIN_REV="${KYLIN_REV:-$(sed -n 's/^set(KYLIN_REV \([0-9]*\).*/\1/p' "$SRCCOPY/CMakeLists.txt" | head -1)}"
+KYLIN_REV="${KYLIN_REV:-1}"
+DEB_VERSION="${DESKFLOW_VERSION}+kylin${KYLIN_REV}"
+
+say "编译 Deskflow $DESKFLOW_VERSION（本地修订 +kylin${KYLIN_REV}）"
 
 LINK_DIRS="-L$SYSROOT/usr/lib/x86_64-linux-gnu -Wl,-rpath-link,$PREFIX/lib/x86_64-linux-gnu -Wl,-rpath-link,$PREFIX/lib -Wl,-rpath-link,$PREFIX/gcc12/lib64 -Wl,-rpath-link,$PREFIX/qt6/lib -Wl,-rpath-link,$SYSROOT/usr/lib/x86_64-linux-gnu"
 
@@ -267,7 +273,7 @@ mkdir -p "$ROOT/DEBIAN"
 size="$(du -sk "$ROOT" | cut -f1)"
 cat > "$ROOT/DEBIAN/control" <<EOF
 Package: kylin-kvm
-Version: $DESKFLOW_VERSION
+Version: $DEB_VERSION
 Section: utils
 Priority: optional
 Architecture: amd64
@@ -309,13 +315,13 @@ fi
 ok "权限已归一化（目录 755 / 可执行 755 / 其余 644）"
 
 say "生成 deb"
-deb="$DIST/kylin-kvm_${DESKFLOW_VERSION}_amd64.deb"
+deb="$DIST/kylin-kvm_${DEB_VERSION}_amd64.deb"
 dpkg-deb --root-owner-group -Zxz --build "$ROOT" "$deb" >/dev/null || die "dpkg-deb 打包失败"
 ok "deb -> $deb"
 
-tar -C "$ROOT/opt" -czf "$DIST/kylin-kvm-${DESKFLOW_VERSION}-portable-x86_64.tar.gz" kylin-kvm
-ok "便携包 -> $DIST/kylin-kvm-${DESKFLOW_VERSION}-portable-x86_64.tar.gz"
-printf '%s\n' "$depends" > "$DIST/kylin-kvm-${DESKFLOW_VERSION}-depends.txt"
+tar -C "$ROOT/opt" -czf "$DIST/kylin-kvm-${DEB_VERSION}-portable-x86_64.tar.gz" kylin-kvm
+ok "便携包 -> $DIST/kylin-kvm-${DEB_VERSION}-portable-x86_64.tar.gz"
+printf '%s\n' "$depends" > "$DIST/kylin-kvm-${DEB_VERSION}-depends.txt"
 
 say "全部完成"
 ls -lh "$DIST"
