@@ -331,6 +331,8 @@ void MainWindow::setupUiWiring()
   // 点整块卡片就切换服务端/客户端（不只是点单选钮）
   ui->cardServer->installEventFilter(this);
   ui->cardClient->installEventFilter(this);
+  // 点服务端地址输入框也要能切到客户端（只读 + NoFocus 时不会自己响应）
+  ui->lineServerHost->installEventFilter(this);
 
   // 日志区与运行状态行直接嵌在主页面的日志卡片里
   // 纯白底上靠阴影分层
