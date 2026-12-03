@@ -64,7 +64,7 @@ run git switch develop
 
 # ---------- 4. 打包 ----------
 say "打包"
-run "KYLIN_REV=$KYLIN_REV scripts/build-native.sh"
+run "KYLIN_REV=$KYLIN_REV bash scripts/build-native.sh"
 
 if [ "$DRY_RUN" = 0 ]; then
   [ -f "$DEB" ] || die "没有找到产物：$DEB"
