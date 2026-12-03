@@ -53,6 +53,8 @@ public:
     inline static const auto Interface = QStringLiteral("core/interface");
     inline static const auto LastVersion = QStringLiteral("core/lastVersion");
     inline static const auto Port = QStringLiteral("core/port");
+    // 文件传输通道（24801）单独一个端口：和键鼠的 24800 分开，方便防火墙/端口冲突时错开
+    inline static const auto TransferPort = QStringLiteral("core/transferPort");
     inline static const auto PreventSleep = QStringLiteral("core/preventSleep");
     inline static const auto ProcessMode = QStringLiteral("core/processMode");
     inline static const auto ComputerName = QStringLiteral("core/computerName");

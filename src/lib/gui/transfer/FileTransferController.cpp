@@ -14,8 +14,8 @@
 #include <QLocalSocket>
 
 namespace {
-/// 文件通道端口：GUI 自己的，和 core 的 24800 互不影响
-constexpr quint16 kTransferPort = 24801;
+/// 文件通道默认端口：GUI 自己的，和 core 的 24800 互不影响
+constexpr quint16 kDefaultTransferPort = 24801;
 } // namespace
 
 FileTransferController::FileTransferController(QObject *parent)
@@ -58,9 +58,17 @@ void FileTransferController::setRemoteHost(const QString &host)
   m_remoteHost = host;
 }
 
+void FileTransferController::setTransferPort(quint16 port)
+{
+  m_port = port == 0 ? kDefaultTransferPort : port;
+}
+
 void FileTransferController::setConnectedClients(const QStringList &clients)
 {
   m_clients = clients;
+  // 客户端列表变了，接入许可也要跟着变
+  if (m_running && m_serverMode)
+    m_server->setAcceptingPeers(!m_clients.isEmpty());
 }
 
 void FileTransferController::sync()
@@ -71,8 +79,10 @@ void FileTransferController::sync()
 void FileTransferController::applyState()
 {
   if (m_running && m_serverMode) {
+    // 只有键鼠链路上确实有客户端时才允许别人连文件通道
+    m_server->setAcceptingPeers(!m_clients.isEmpty());
     if (!m_server->isListening())
-      m_server->start(kTransferPort);
+      m_server->start(m_port);
     m_client->stop();
     return;
   }
@@ -80,11 +90,12 @@ void FileTransferController::applyState()
   if (m_running && !m_serverMode) {
     m_server->stop();
     if (!m_client->isConnected() && !m_remoteHost.isEmpty())
-      m_client->start(m_remoteHost, kTransferPort);
+      m_client->start(m_remoteHost, m_port);
     return;
   }
 
-  // core 没跑：两条通道都收掉
+  // core 没跑：两条通道都收掉，也不再接受任何接入
+  m_server->setAcceptingPeers(false);
   m_server->stop();
   m_client->stop();
 }

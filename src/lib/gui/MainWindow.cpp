@@ -538,6 +538,8 @@ void MainWindow::updateFileTransfer()
   m_transfer->setServerMode(m_coreProcess.mode() == CoreMode::Server);
   m_transfer->setRunning(m_coreProcess.isStarted());
   m_transfer->setRemoteHost(Settings::value(Settings::Client::RemoteHost).toString());
+  const auto transferPort = Settings::value(Settings::Core::TransferPort).toInt();
+  m_transfer->setTransferPort(static_cast<quint16>(transferPort > 0 ? transferPort : 24801));
   m_transfer->sync();
 }
 

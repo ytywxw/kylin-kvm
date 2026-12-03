@@ -87,6 +87,7 @@ void SettingsDialog::initConnections() const
 {
   // 没有保存按钮：任何改动立即写回
   connect(ui->sbPort, &QSpinBox::valueChanged, this, &SettingsDialog::applyNow);
+  connect(ui->sbTransferPort, &QSpinBox::valueChanged, this, &SettingsDialog::applyNow);
   connect(ui->comboInterface, &QComboBox::currentIndexChanged, this, &SettingsDialog::applyNow);
   connect(ui->groupSecurity, &QCheckBox::toggled, this, &SettingsDialog::applyNow);
   connect(ui->groupSecurity, &QCheckBox::toggled, this, &SettingsDialog::updateTlsControlsEnabled);
@@ -96,11 +97,14 @@ void SettingsDialog::initConnections() const
 void SettingsDialog::loadFromConfig()
 {
   QSignalBlocker portBlocker(ui->sbPort);
+  QSignalBlocker transferPortBlocker(ui->sbTransferPort);
   QSignalBlocker interfaceBlocker(ui->comboInterface);
   QSignalBlocker tlsBlocker(ui->groupSecurity);
   QSignalBlocker peerBlocker(ui->cbRequireClientCert);
 
   ui->sbPort->setValue(Settings::value(Settings::Core::Port).toInt());
+  const auto transferPort = Settings::value(Settings::Core::TransferPort).toInt();
+  ui->sbTransferPort->setValue(transferPort > 0 ? transferPort : 24801);
 
   const auto interface = Settings::value(Settings::Core::Interface).toString();
   const int interfaceIndex = ui->comboInterface->findData(interface);
@@ -116,6 +120,7 @@ void SettingsDialog::loadFromConfig()
 void SettingsDialog::applyNow()
 {
   Settings::setValue(Settings::Core::Port, ui->sbPort->value());
+  Settings::setValue(Settings::Core::TransferPort, ui->sbTransferPort->value());
   Settings::setValue(Settings::Core::Interface, ui->comboInterface->currentData());
   Settings::setValue(Settings::Security::TlsEnabled, ui->groupSecurity->isChecked());
   Settings::setValue(Settings::Security::CheckPeers, ui->cbRequireClientCert->isChecked());

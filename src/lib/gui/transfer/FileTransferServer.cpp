@@ -76,10 +76,37 @@ bool FileTransferServer::hasPeer() const
   return m_socket && m_socket->state() == QAbstractSocket::ConnectedState;
 }
 
+void FileTransferServer::setAcceptingPeers(bool accepting)
+{
+  m_accepting = accepting;
+}
+
 void FileTransferServer::onNewConnection()
 {
   while (auto *socket = m_server->nextPendingConnection()) {
-    // 只保留一个对端：新连接顶掉旧连接
+    // 键鼠链路上没有对端时，不接受任何文件通道连接：
+    // 否则局域网里谁都能连上来往桌面推文件。
+    if (!m_accepting) {
+      socket->write("busy\n");
+      socket->flush();
+      socket->disconnectFromHost();
+      socket->deleteLater();
+      continue;
+    }
+
+    // 同一时间只保留一个对端；但只有同一个 IP 的重连才允许顶掉，
+    // 别的机器连进来直接拒掉（避免传输被第三方截走）。
+    QString incoming = socket->peerAddress().toString();
+    if (incoming.startsWith(QLatin1String("::ffff:")))
+      incoming.remove(0, 7);
+    if (m_socket && !m_peerAddress.isEmpty() && incoming != m_peerAddress) {
+      Q_EMIT logMessage(tr("[Warning] Rejected file channel from %1 (another peer is active)").arg(incoming));
+      socket->write("busy\n");
+      socket->flush();
+      socket->disconnectFromHost();
+      socket->deleteLater();
+      continue;
+    }
     if (m_socket) {
       m_socket->disconnect(this);
       m_socket->deleteLater();

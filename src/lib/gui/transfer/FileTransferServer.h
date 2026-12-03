@@ -38,6 +38,9 @@ public:
   void stop();
   [[nodiscard]] bool isListening() const;
   [[nodiscard]] bool hasPeer() const;
+
+  /// @brief 只在对端确实在键鼠链路上时才允许接入（防止任意主机推文件到桌面）
+  void setAcceptingPeers(bool accepting);
   [[nodiscard]] QString peerName() const
   {
     return m_peerName;
@@ -85,4 +88,5 @@ private:
   qint64 m_fileSize = 0;
   qint64 m_sent = 0;
   bool m_dropping = false;
+  bool m_accepting = false;
 };

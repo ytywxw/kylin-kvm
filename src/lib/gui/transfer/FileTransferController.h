@@ -35,6 +35,8 @@ public:
   void setRunning(bool running);
   /// @brief 客户端模式下要连的服务端地址
   void setRemoteHost(const QString &host);
+  /// @brief 文件通道端口（默认 24801，可在设置里改）
+  void setTransferPort(quint16 port);
   /// @brief 主控端当前已连接的客户端名字（右键菜单的二级菜单用）
   void setConnectedClients(const QStringList &clients);
 
@@ -69,6 +71,7 @@ private:
   bool m_serverMode = true;
   bool m_running = false;
   QString m_remoteHost;
+  quint16 m_port = 24801;
   QStringList m_clients;
   QHash<QString, QString> m_peerIps;
 };
