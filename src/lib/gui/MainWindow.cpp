@@ -764,23 +764,24 @@ void MainWindow::updateNetworkInfo()
 void MainWindow::open(bool startMinimized)
 {
   if (startMinimized) {
-    // 开机自启：只留托盘，不弹窗打扰
+    // 开机自启：只留托盘，不弹窗打扰。
+    // 注意：这里不能提前 return —— 下面启动 core 的逻辑必须照常执行，
+    // 否则静默启动后服务根本没起来（曾因此导致对端连不上）。
     if (m_trayIcon)
       m_trayIcon->show();
-    return;
+  } else {
+    showAndActivate();
+
+    // if a critical error was shown just before the main window (i.e. on app
+    // load), it will be hidden behind the main window. therefore we need to raise
+    // it up in front of the main window.
+    // HACK: because the `onShown` event happens just as the window is shown, the
+    // message box has a chance of being raised under the main window. to solve
+    // this we delay the error dialog raise by a split second. this seems a bit
+    // hacky and fragile, so maybe there's a better approach.
+    const auto kCriticalDialogDelay = 100;
+    QTimer::singleShot(kCriticalDialogDelay, this, &messages::raiseCriticalDialog);
   }
-
-  showAndActivate();
-
-  // if a critical error was shown just before the main window (i.e. on app
-  // load), it will be hidden behind the main window. therefore we need to raise
-  // it up in front of the main window.
-  // HACK: because the `onShown` event happens just as the window is shown, the
-  // message box has a chance of being raised under the main window. to solve
-  // this we delay the error dialog raise by a split second. this seems a bit
-  // hacky and fragile, so maybe there's a better approach.
-  const auto kCriticalDialogDelay = 100;
-  QTimer::singleShot(kCriticalDialogDelay, this, &messages::raiseCriticalDialog);
 
   if (Settings::value(Settings::Gui::AutoStartCore).toBool()) {
     startCore();

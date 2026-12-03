@@ -41,7 +41,7 @@ check_graft() {
 }
 
 echo "== 启动 $BIN"
-LD_LIBRARY_PATH="$BUNDLE/lib" QT_PLUGIN_PATH="$BUNDLE/plugins" "$BIN" >"$LOG" 2>&1 &
+LD_LIBRARY_PATH="$BUNDLE/lib" QT_PLUGIN_PATH="$BUNDLE/plugins" "$BIN" --tray >"$LOG" 2>&1 &  # 用 --tray：顺便验证静默启动也会拉起 core
 APP_PID=$!
 
 cleanup() {
@@ -106,6 +106,13 @@ sleep 1
 kill -0 "$APP_PID" 2>/dev/null || fail "主程序启动后退出了"
 
 check_graft
+
+# 静默启动后必须真的监听 24800，否则对端永远连不上
+if python3 -c "import socket; socket.create_connection(('127.0.0.1', 24800), 3).close()" 2>/dev/null; then
+  echo "   ok  --tray 启动后 core 在监听 24800"
+else
+  fail "--tray 启动后没有监听 24800（core 没起来）"
+fi
 
 # 传输层自测（headless，几秒）：uniquePath / 接入许可 / 双向 8MB 传输
 if [ -x "$SRC/scripts/run-tests.sh" ]; then
