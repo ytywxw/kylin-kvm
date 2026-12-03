@@ -110,6 +110,11 @@ if [ -z "${RESUME_TS:-}" ]; then
     || { tail -60 "$WORK/configure.log"; die "CMake 配置失败"; }
 fi
 
+# CMake cache 会记住上次的 KYLIN_REV（RESUME_TS 复用构建目录时尤其明显），
+# 这里每次强制刷新，保证程序内显示的版本与 deb 版本一致。
+"$VENV/bin/cmake" -S "$SRCCOPY" -B "$BUILD" -DKYLIN_REV="$KYLIN_REV" >"$WORK/reconfigure.log" 2>&1 \
+  || { tail -20 "$WORK/reconfigure.log"; die "重新配置失败（KYLIN_REV）"; }
+
 "$VENV/bin/cmake" --build "$BUILD" -j"$(nproc)" >"$WORK/compile.log" 2>&1 \
   || { tail -60 "$WORK/compile.log"; die "编译失败"; }
 ok "编译完成"
@@ -313,6 +318,11 @@ if [ -n "$unreadable" ]; then
   die "以上路径普通用户不可读，装完必然启动失败"
 fi
 ok "权限已归一化（目录 755 / 可执行 755 / 其余 644）"
+
+# 校验：二进制里内嵌的 kPackageVersion 必须与 deb 版本一致
+if ! strings "$BUILD/bin/kylin-kvm" 2>/dev/null | grep -qx "${DEB_VERSION}"; then
+  die "版本不一致：程序内应该是 ${DEB_VERSION}（检查 KYLIN_REV 是否被缓存）"
+fi
 
 say "生成 deb"
 deb="$DIST/kylin-kvm_${DEB_VERSION}_amd64.deb"
