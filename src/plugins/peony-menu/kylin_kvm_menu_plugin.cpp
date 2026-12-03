@@ -156,24 +156,25 @@ public:
     auto *action = new QAction(QStringLiteral("跨屏传输到…"), nullptr);
     action->setIcon(icon());
 
-    if (server && clients.size() > 1) {
-      auto *menu = new QMenu();
+    if (!server) {
+      // 客户端只有一个方向：发给主控端
+      action->setText(QStringLiteral("跨屏传输到服务器"));
+      QObject::connect(action, &QAction::triggered, [files] { sendFiles(files, QStringLiteral("server")); });
+      return {action};
+    }
+
+    // 主控端：不管连了几台都放进二级菜单
+    auto *menu = new QMenu();
+    if (clients.isEmpty()) {
+      auto *empty = menu->addAction(QStringLiteral("没有已连接的电脑"));
+      empty->setEnabled(false);
+    } else {
       for (const auto &client : clients) {
         auto *item = menu->addAction(client);
         QObject::connect(item, &QAction::triggered, [files, client] { sendFiles(files, client); });
       }
-      action->setMenu(menu);
-    } else if (server && clients.size() == 1) {
-      const auto client = clients.first();
-      action->setText(QStringLiteral("跨屏传输到 %1").arg(client));
-      QObject::connect(action, &QAction::triggered, [files, client] { sendFiles(files, client); });
-    } else if (server) {
-      action->setText(QStringLiteral("跨屏传输（没有已连接的电脑）"));
-      action->setEnabled(false);
-    } else {
-      action->setText(QStringLiteral("跨屏传输到服务端"));
-      QObject::connect(action, &QAction::triggered, [files] { sendFiles(files, QStringLiteral("server")); });
     }
+    action->setMenu(menu);
 
     return {action};
   }

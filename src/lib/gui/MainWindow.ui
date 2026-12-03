@@ -281,7 +281,7 @@
                </size>
               </property>
               <property name="text">
-               <string>配置服务端</string>
+               <string>屏幕布局</string>
               </property>
              </widget>
             </item>
