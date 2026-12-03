@@ -222,7 +222,12 @@ void FileTransferServer::consumeIncoming()
       }
       const auto name = obj.value(QStringLiteral("n")).toString();
       const auto size = static_cast<qint64>(obj.value(QStringLiteral("s")).toDouble());
-      const auto dir = desktopDir();
+      const bool clip = obj.value(QStringLiteral("clip")).toBool();
+      if (clip && m_inDir.isEmpty()) {
+        m_inClipboard = true;
+        m_inDir = newClipboardDir();
+      }
+      const auto dir = m_inClipboard && !m_inDir.isEmpty() ? m_inDir : desktopDir();
       const auto target = QDir(dir).filePath(name.isEmpty() ? QStringLiteral("received-file") : name);
       const auto targetName = name.isEmpty() ? defaultFileName() : name;
       m_inFile = new QFile(uniquePath(dir, targetName));
@@ -245,11 +250,18 @@ void FileTransferServer::consumeIncoming()
         m_inFile = nullptr;
       }
       if (!m_inSaved.isEmpty()) {
-        Q_EMIT logMessage(tr("[Info] Received %1 file(s) from peer").arg(m_inSaved.size()));
-        Q_EMIT filesReceived(m_inSaved);
+        if (m_inClipboard) {
+          Q_EMIT logMessage(tr("[Info] Received %1 file(s) for clipboard").arg(m_inSaved.size()));
+          Q_EMIT clipboardFilesReceived(m_inSaved);
+        } else {
+          Q_EMIT logMessage(tr("[Info] Received %1 file(s) from peer").arg(m_inSaved.size()));
+          Q_EMIT filesReceived(m_inSaved);
+        }
       }
       m_inSaved.clear();
       m_inRemaining = 0;
+      m_inClipboard = false;
+      m_inDir.clear();
     }
   }
 }
@@ -262,7 +274,7 @@ void FileTransferServer::sendLine(const QByteArray &json)
   m_socket->write("\n");
 }
 
-void FileTransferServer::offer(const QStringList &paths)
+void FileTransferServer::offer(const QStringList &paths, bool asClipboard)
 {
   if (!hasPeer()) {
     Q_EMIT logMessage(tr("[Warning] No peer on the file channel, cannot send files."));
@@ -270,6 +282,7 @@ void FileTransferServer::offer(const QStringList &paths)
   }
 
   m_paths = paths;
+  m_offerClipboard = asClipboard;
   m_index = -1;
   m_totalBytes = 0;
   for (const auto &path : paths) {
@@ -358,12 +371,14 @@ void FileTransferServer::pump()
 
       m_fileSize = m_file->size();
       m_sent = 0;
-      sendLine(QJsonDocument(QJsonObject{
-                                {QStringLiteral("t"), QStringLiteral("file")},
-                                {QStringLiteral("n"), info.fileName()},
-                                {QStringLiteral("s"), double(m_fileSize)},
-                            })
-                   .toJson(QJsonDocument::Compact));
+      QJsonObject fileMsg{
+          {QStringLiteral("t"), QStringLiteral("file")},
+          {QStringLiteral("n"), info.fileName()},
+          {QStringLiteral("s"), double(m_fileSize)},
+      };
+      if (m_offerClipboard)
+        fileMsg.insert(QStringLiteral("clip"), true);
+      sendLine(QJsonDocument(fileMsg).toJson(QJsonDocument::Compact));
     }
 
     const auto chunk = m_file->read(kChunkSize);

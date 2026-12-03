@@ -99,6 +99,8 @@ add_library(${target} STATIC
   transfer/FileTransferServer.cpp
   transfer/FileTransferServer.h
   transfer/FileTransferUtils.h
+  transfer/ClipboardWatcher.cpp
+  transfer/ClipboardWatcher.h
   widgets/KylinMenu.cpp
   widgets/KylinMenu.h
 )

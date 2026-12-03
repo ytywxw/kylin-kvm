@@ -58,7 +58,7 @@ public:
   }
 
   /// @brief 先把文件清单发给对端（只发清单，不传内容），随后用 commitDrop 开始传
-  void offer(const QStringList &paths);
+  void offer(const QStringList &paths, bool asClipboard = false);
 
   /// @brief 松手：真正开始传文件
   void commitDrop();
@@ -69,6 +69,8 @@ Q_SIGNALS:
 
   /// @brief 对端推过来的文件已经全部写到本机桌面
   void filesReceived(const QStringList &paths);
+  /// @brief 收到的是"复制粘贴"的文件，已落到暂存目录，调用方应写进剪贴板
+  void clipboardFilesReceived(const QStringList &paths);
 
   /// @brief 发送进度（大约每 300ms 一次）
   void transferProgress(qint64 sent, qint64 total);
@@ -102,6 +104,9 @@ private:
   bool m_dropping = false;
   bool m_accepting = false;
   QByteArray m_expectedToken;
+  bool m_offerClipboard = false;
+  bool m_inClipboard = false;
+  QString m_inDir;
 
   // 进度统计
   qint64 m_totalBytes = 0;

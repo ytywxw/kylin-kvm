@@ -53,6 +53,7 @@
 #include <QMenu>
 #include <QMenuBar>
 #include <QMimeData>
+#include <QUrl>
 #include <QMessageBox>
 #include <QMouseEvent>
 #include <QNetworkAccessManager>
@@ -75,12 +76,16 @@
 
 #if defined(Q_OS_MACOS)
 #include <ApplicationServices/ApplicationServices.h>
+
 #endif
 
 #if defined(Q_OS_LINUX) || defined(Q_OS_FREEBSD)
 #endif
 
+#include "transfer/FileTransferUtils.h"
+
 using namespace deskflow::gui;
+using namespace deskflow::gui::transfer;
 
 namespace {
 
@@ -517,12 +522,33 @@ void MainWindow::openSettings()
 
 void MainWindow::setupFileTransfer()
 {
+  // 清掉过期的"复制粘贴"暂存目录（保留 24 小时，用户可能过很久才粘贴）
+  cleanupClipboardDirs();
+
   m_transfer = new FileTransferController(this);
 
   connect(m_transfer, &FileTransferController::logMessage, this, &MainWindow::handleLogLine);
   connect(m_transfer, &FileTransferController::peerAddressKnown, this, [this](const QString &name, const QString &address) {
     m_clientIps.insert(name, address);
   });
+  // 源端：用户"复制"文件时，自动通过文件通道推给对端（对端会写进剪贴板）
+  m_clipboardWatcher = new ClipboardWatcher(this);
+  connect(m_clipboardWatcher, &ClipboardWatcher::filesCopied, this, [this](const QStringList &paths) {
+    if (!m_transfer || !m_transfer->canSendToPeer())
+      return;
+    // 同一批文件短时间内被复制多次（有些管理器会连发）时只发一次
+    static QStringList lastSent;
+    static qint64 lastSentAt = 0;
+    const auto now = QDateTime::currentMSecsSinceEpoch();
+    if (paths == lastSent && now - lastSentAt < 3000)
+      return;
+    lastSent = paths;
+    lastSentAt = now;
+
+    if (m_transfer->sendToPeer(paths, true))
+      handleLogLine(tr("[Info] Copied %1 item(s), sending to peer for paste").arg(paths.size()));
+  });
+
   connect(m_transfer, &FileTransferController::transferProgress, this, [this](qint64 sent, qint64 total) {
     if (m_trayIcon && total > 0) {
       m_trayIcon->setToolTip(
@@ -556,6 +582,33 @@ void MainWindow::setupFileTransfer()
       }
     }
   });
+  // 对端"复制"的文件已落地到暂存目录：写进本机剪贴板，用户直接 Ctrl+V 即可粘贴
+  connect(m_transfer, &FileTransferController::clipboardFilesReceived, this, [this](const QStringList &paths) {
+    if (m_clipboardWatcher)
+      m_clipboardWatcher->suppress(2500);
+
+    auto *mime = new QMimeData;
+    QList<QUrl> urls;
+    urls.reserve(paths.size());
+    for (const auto &path : paths)
+      urls << QUrl::fromLocalFile(path);
+    mime->setUrls(urls);
+    // 有些文件管理器只认 text/uri-list 文本形式，顺手也带上
+    QStringList lines;
+    for (const auto &url : urls)
+      lines << url.toString();
+    mime->setText(lines.join(QLatin1Char('\n')));
+    QGuiApplication::clipboard()->setMimeData(mime);
+
+    handleLogLine(tr("[Info] %1 file(s) ready to paste").arg(paths.size()));
+    if (m_trayIcon) {
+      m_trayIcon->showMessage(
+          tr("文件可以粘贴了"), tr("对端复制的 %1 个文件已就绪，在文件管理器里 Ctrl+V").arg(paths.size()),
+          QSystemTrayIcon::Information, 4000
+      );
+    }
+  });
+
   connect(m_transfer, &FileTransferController::filesReceived, this, [this](const QStringList &paths) {
     handleLogLine(tr("[Info] Received %1 file(s) to Desktop").arg(paths.size()));
     if (m_trayIcon) {

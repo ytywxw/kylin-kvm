@@ -84,13 +84,14 @@ void FileTransferClient::start(const QString &host, quint16 port)
   connectToServer();
 }
 
-bool FileTransferClient::sendFiles(const QStringList &paths)
+bool FileTransferClient::sendFiles(const QStringList &paths, bool asClipboard)
 {
   if (!isConnected() || paths.isEmpty())
     return false;
 
   m_outQueue.append(paths);
   if (!m_outSending) {
+    m_outClipboard = asClipboard;
     m_outTotal = 0;
     m_outFileCount = 0;
     for (const auto &path : paths) {
@@ -139,12 +140,14 @@ void FileTransferClient::pumpOut()
       m_outRemaining = file->size();
 
       const QFileInfo info(*file);
-      const auto header = QJsonDocument(QJsonObject{
-                                            {QStringLiteral("t"), QStringLiteral("file")},
-                                            {QStringLiteral("n"), info.fileName()},
-                                            {QStringLiteral("s"), double(info.size())},
-                                        })
-                              .toJson(QJsonDocument::Compact);
+      QJsonObject fileMsg{
+          {QStringLiteral("t"), QStringLiteral("file")},
+          {QStringLiteral("n"), info.fileName()},
+          {QStringLiteral("s"), double(info.size())},
+      };
+      if (m_outClipboard)
+        fileMsg.insert(QStringLiteral("clip"), true);
+      const auto header = QJsonDocument(fileMsg).toJson(QJsonDocument::Compact);
       m_socket->write(header);
       m_socket->write("\n");
       continue;
@@ -288,7 +291,12 @@ void FileTransferClient::handleControlLine(const QByteArray &line)
     const auto name = obj.value(QStringLiteral("n")).toString();
     const auto size = static_cast<qint64>(obj.value(QStringLiteral("s")).toDouble());
 
-    const auto path = uniquePath(desktopDir(), name.isEmpty() ? defaultFileName() : name);
+    if (obj.value(QStringLiteral("clip")).toBool() && m_inDir.isEmpty()) {
+      m_inClipboard = true;
+      m_inDir = newClipboardDir();
+    }
+    const auto dir = m_inClipboard && !m_inDir.isEmpty() ? m_inDir : desktopDir();
+    const auto path = uniquePath(dir, name.isEmpty() ? defaultFileName() : name);
     m_file = new QFile(path);
     if (!m_file->open(QIODevice::WriteOnly)) {
       Q_EMIT logMessage(tr("[Error] Cannot write file: %1").arg(path));
@@ -305,7 +313,14 @@ void FileTransferClient::handleControlLine(const QByteArray &line)
   if (type == QLatin1String("end")) {
     closeCurrentFile();
     if (!m_saved.isEmpty())
-      Q_EMIT filesSaved(m_saved);
+      if (m_inClipboard) {
+        Q_EMIT logMessage(tr("[Info] Received %1 file(s) for clipboard").arg(m_saved.size()));
+        Q_EMIT clipboardFilesReceived(m_saved);
+      } else {
+        Q_EMIT filesSaved(m_saved);
+      }
+      m_inClipboard = false;
+      m_inDir.clear();
     m_saved.clear();
     m_remaining = 0;
   }

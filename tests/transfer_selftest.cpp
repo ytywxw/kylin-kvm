@@ -326,6 +326,75 @@ static void testTokenGate()
   }
 }
 
+
+// ---------------------------------------------------- 复制粘贴（剪贴板模式）
+
+static void testClipboardMode()
+{
+  std::printf("\n== 复制粘贴模式\n");
+
+  // 1) 服务端发送时要把 clip 标记带上
+  FileTransferServer server;
+  CHECK(server.start(0), "服务端监听");
+  server.setAcceptingPeers(true);
+
+  QTcpSocket peer;
+  peer.connectToHost(QHostAddress::LocalHost, server.port());
+  CHECK(peer.waitForConnected(2000), "对端连上");
+  peer.write("{\"t\":\"hello\",\"name\":\"peer\"}\n");
+  peer.flush();
+  CHECK(waitFor([&] { return server.hasPeer(); }, 3000), "握手完成");
+
+  QTemporaryDir dir;
+  const auto path = dir.filePath(QStringLiteral("copied.txt"));
+  QFile f(path);
+  f.open(QIODevice::WriteOnly);
+  f.write("hello clipboard");
+  f.close();
+
+  QByteArray received;
+  QObject::connect(&peer, &QTcpSocket::readyRead, [&] { received += peer.readAll(); });
+
+  server.offer({path}, true);
+  server.commitDrop();
+  CHECK(waitFor([&] { return received.contains("\"t\":\"end\""); }, 5000), "发送完成");
+  CHECK(received.contains("\"clip\":true"), "file 消息里带 clip 标记");
+
+  // 2) 接收端收到 clip 标记时，应落到暂存目录而不是桌面
+  FileTransferServer receiver;
+  CHECK(receiver.start(0), "接收端监听");
+  receiver.setAcceptingPeers(true);
+
+  QTcpSocket sender;
+  sender.connectToHost(QHostAddress::LocalHost, receiver.port());
+  CHECK(sender.waitForConnected(2000), "发送端连上接收端");
+  sender.write("{\"t\":\"hello\",\"name\":\"sender\"}\n");
+  sender.flush();
+  CHECK(waitFor([&] { return receiver.hasPeer(); }, 3000), "接收端握手完成");
+
+  QStringList staged;
+  QObject::connect(&receiver, &FileTransferServer::clipboardFilesReceived, [&](const QStringList &paths) {
+    staged = paths;
+  });
+
+  const QByteArray payload = "clipboard payload";
+  const auto header = QStringLiteral("{\"t\":\"file\",\"n\":\"pasted.txt\",\"s\":%1,\"clip\":true}\n").arg(payload.size());
+  sender.write(header.toLatin1());
+  sender.write(payload);
+  sender.write("{\"t\":\"end\"}\n");
+  sender.flush();
+
+  CHECK(waitFor([&] { return !staged.isEmpty(); }, 5000), "收到 clipboardFilesReceived");
+  if (!staged.isEmpty()) {
+    const auto root = clipboardRootDir();
+    CHECK(staged.first().startsWith(root), qPrintable(QStringLiteral("落在暂存目录：%1").arg(staged.first())));
+    QFile stagedFile(staged.first());
+    CHECK(stagedFile.open(QIODevice::ReadOnly), "暂存文件可读");
+    CHECK(stagedFile.readAll() == payload, "内容正确");
+    CHECK(!QFileInfo::exists(desktopDir() + "/pasted.txt"), "没有写到桌面");
+  }
+}
+
 int main(int argc, char **argv)
 {
   QCoreApplication app(argc, argv);
@@ -333,6 +402,7 @@ int main(int argc, char **argv)
   testUniquePath();
   testAcceptGate();
   testTokenGate();
+  testClipboardMode();
   testClientAsyncSend();
   testServerSend();
 

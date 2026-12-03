@@ -7,6 +7,8 @@
 #pragma once
 
 #include <QCryptographicHash>
+#include <QDateTime>
+#include <QStandardPaths>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -56,6 +58,35 @@ inline QByteArray fileChannelToken(const QString &fingerprint)
     return {};
   return QCryptographicHash::hash(QByteArrayLiteral("kylin-kvm-file:") + normalized.toUtf8(), QCryptographicHash::Sha256)
       .toHex();
+}
+
+/// @brief 剪贴板粘贴用的暂存根目录：~/.cache/kylin-kvm/clipboard
+inline QString clipboardRootDir()
+{
+  const auto base = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
+  const auto root = QDir(base).filePath(QStringLiteral("clipboard"));
+  QDir().mkpath(root);
+  return root;
+}
+
+/// @brief 为一次"复制粘贴"建立独立子目录，避免和历史内容混在一起
+inline QString newClipboardDir()
+{
+  const auto stamp = QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss-zzz"));
+  auto dir = QDir(clipboardRootDir()).filePath(stamp);
+  QDir().mkpath(dir);
+  return dir;
+}
+
+/// @brief 清理超过 maxAgeHours 的暂存目录（启动时调用）
+inline void cleanupClipboardDirs(int maxAgeHours = 24)
+{
+  QDir root(clipboardRootDir());
+  const auto cutoff = QDateTime::currentDateTime().addSecs(-3600 * maxAgeHours);
+  for (const auto &info : root.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+    if (info.lastModified() < cutoff)
+      QDir(info.absoluteFilePath()).removeRecursively();
+  }
 }
 
 /// @brief 对端没给文件名时的兜底

@@ -46,6 +46,8 @@ FileTransferController::FileTransferController(QObject *parent)
   connect(m_client, &FileTransferClient::transferFinished, this, &FileTransferController::transferFinished);
 
   connect(m_client, &FileTransferClient::filesSaved, this, &FileTransferController::filesReceived);
+  connect(m_server, &FileTransferServer::clipboardFilesReceived, this, &FileTransferController::clipboardFilesReceived);
+  connect(m_client, &FileTransferClient::clipboardFilesReceived, this, &FileTransferController::clipboardFilesReceived);
   connect(m_server, &FileTransferServer::filesReceived, this, &FileTransferController::filesReceived);
 }
 
@@ -132,6 +134,27 @@ void FileTransferController::reply(QLocalSocket *socket, const QByteArray &text)
   socket->flush();
 }
 
+bool FileTransferController::canSendToPeer() const
+{
+  if (!m_running)
+    return false;
+  return m_serverMode ? m_server->hasPeer() : m_client->isConnected();
+}
+
+bool FileTransferController::sendToPeer(const QStringList &paths, bool asClipboard)
+{
+  if (paths.isEmpty() || !canSendToPeer())
+    return false;
+
+  if (m_serverMode) {
+    m_server->offer(paths, asClipboard);
+    m_server->commitDrop();
+  } else if (!m_client->sendFiles(paths, asClipboard)) {
+    return false;
+  }
+  return true;
+}
+
 bool FileTransferController::handleLocalRequest(const QString &request, QLocalSocket *socket)
 {
   const auto payload = request.mid(QStringLiteral("KVMKVM ").size()).trimmed();
@@ -173,14 +196,8 @@ bool FileTransferController::handleLocalRequest(const QString &request, QLocalSo
     return true;
   }
 
-  bool ok = false;
-  if (m_serverMode && m_server->hasPeer()) {
-    m_server->offer(paths);
-    m_server->commitDrop();
-    ok = true;
-  } else if (!m_serverMode && m_client->isConnected()) {
-    ok = m_client->sendFiles(paths);
-  }
+  const bool asClipboard = obj.value(QStringLiteral("clip")).toBool(false);
+  const bool ok = sendToPeer(paths, asClipboard);
 
   Q_EMIT logMessage(
       ok ? tr("[Info] Sending %1 file(s) to %2").arg(paths.size()).arg(target)

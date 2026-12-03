@@ -48,6 +48,11 @@ public:
   /// @brief 按当前状态启停通道
   void sync();
 
+  /// @brief 现在能不能给对端发文件
+  [[nodiscard]] bool canSendToPeer() const;
+  /// @brief 给对端发文件；asClipboard=true 表示这是"复制粘贴"，对端落到暂存目录并写剪贴板
+  bool sendToPeer(const QStringList &paths, bool asClipboard = false);
+
   /// @brief 插件与主程序之间的本地协议版本，改协议就要加一
   static constexpr int kLocalProtocolVersion = 1;
 
@@ -63,6 +68,8 @@ public:
 Q_SIGNALS:
   void logMessage(const QString &line);
   void filesReceived(const QStringList &paths);
+  /// @brief 对端"复制"的文件已落地，调用方应写入本机剪贴板
+  void clipboardFilesReceived(const QStringList &paths);
 
   /// @brief 发送进度（约每 300ms 一次）
   void transferProgress(qint64 sent, qint64 total);

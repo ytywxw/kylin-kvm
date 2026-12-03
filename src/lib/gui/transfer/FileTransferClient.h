@@ -33,7 +33,7 @@ public:
 
   /// @brief 把本机文件推给主控端（右键菜单「跨屏传输到服务端」用）。
   ///        异步分块发送：只读盘、塞进 socket 缓冲，绝不阻塞 GUI 线程。
-  bool sendFiles(const QStringList &paths);
+  bool sendFiles(const QStringList &paths, bool asClipboard = false);
   void stop();
   /// @brief 接入令牌（由对端 TLS 指纹派生）；为空则不发（对端会拒绝，直到拿到指纹）
   void setToken(const QByteArray &token)
@@ -45,6 +45,8 @@ public:
 Q_SIGNALS:
   /// @brief 文件已经全部写到桌面
   void filesSaved(const QStringList &paths);
+  /// @brief 收到的是"复制粘贴"的文件，已落到暂存目录
+  void clipboardFilesReceived(const QStringList &paths);
 
   /// @brief 发送进度（大约每 300ms 一次）
   void transferProgress(qint64 sent, qint64 total);
@@ -65,6 +67,9 @@ private:
   QTcpSocket *m_socket = nullptr;
   QByteArray m_buffer;
   QByteArray m_token;
+  bool m_outClipboard = false;
+  bool m_inClipboard = false;
+  QString m_inDir;
 
   QString m_host;
   quint16 m_port = 0;

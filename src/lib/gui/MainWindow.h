@@ -17,6 +17,7 @@
 #include <QSystemTrayIcon>
 
 #include "config/ServerConfig.h"
+#include "transfer/ClipboardWatcher.h"
 #include "gui/core/CoreProcess.h"
 #include "gui/core/NetworkMonitor.h"
 #include "net/Fingerprint.h"
@@ -186,6 +187,7 @@ private:
 
   // 文件传输（24801，GUI 自己的通道，不碰键鼠链路）
   FileTransferController *m_transfer = nullptr;
+  ClipboardWatcher *m_clipboardWatcher = nullptr;
   QHash<QString, QString> m_clientIps;
   QStringList m_connectedClients;
 
