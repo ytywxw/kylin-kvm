@@ -49,7 +49,7 @@ set(DESKFLOW_VERSION_TWEAK 0)
 # 本地修订号：只体现在 deb 包版本上（1.27.0+kylin1），
 # 不影响关于窗口显示的 deskflow 版本，也不参与上游 tag 解析。
 # 每次本地发版 +1；打包时也可以用 -DKYLIN_REV=n 或环境变量覆盖。
-set(KYLIN_REV 3 CACHE STRING "Kylin local revision (deb version suffix +kylinN)")
+set(KYLIN_REV 4 CACHE STRING "Kylin local revision (deb version suffix +kylinN)")
 
 # Get the version from git if it's a git repository
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/.git)
