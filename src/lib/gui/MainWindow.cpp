@@ -810,12 +810,26 @@ void MainWindow::handleLogLine(const QString &line)
     return;
   }
 
-  // GUI 自己的提示写成「[Info] xxx」，再统一成「Info: xxx」，与 core 的「INFO:」一致
+  // GUI 自己的提示写成「[Info] xxx」，统一成 core 那样的「INFO: xxx」
   static const QRegularExpression tag(
       QStringLiteral("^\\[(Info|Warning|Error|Hint|Debug|信息|警告|错误|提示|调试)\\]\\s*")
   );
   QString text = line;
-  text.replace(tag, QStringLiteral("\\1: "));
+  if (const auto match = tag.match(text); match.hasMatch()) {
+    const auto word = match.captured(1);
+    QString level = word.toUpper();
+    if (word == QStringLiteral("信息"))
+      level = QStringLiteral("INFO");
+    else if (word == QStringLiteral("警告"))
+      level = QStringLiteral("WARNING");
+    else if (word == QStringLiteral("错误"))
+      level = QStringLiteral("ERROR");
+    else if (word == QStringLiteral("提示"))
+      level = QStringLiteral("HINT");
+    else if (word == QStringLiteral("调试"))
+      level = QStringLiteral("DEBUG");
+    text = level + QStringLiteral(": ") + text.mid(match.capturedLength());
+  }
 
   const auto now = QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-ddTHH:mm:ss.zzz"));
   m_logPage->appendLine(QStringLiteral("[%1] %2").arg(now, text));

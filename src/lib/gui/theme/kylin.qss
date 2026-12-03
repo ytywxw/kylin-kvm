@@ -413,7 +413,7 @@ QMenu::right-arrow {
 QMenu::indicator {
     width: 14px;
     height: 14px;
-    left: 8px;
+    left: 4px;
 }
 
 /* 菜单里的对钩是画在白色菜单底上的，必须用深色的那张（check.svg 是白色，专给蓝底复选框用） */
@@ -422,9 +422,10 @@ QMenu::indicator:checked {
 }
 
 QMenu::item {
-    /* 左边留出对钩/图标的位置，否则勾会压在文字上 */
-    padding: 6px 26px 6px 30px;
+    /* 左边留出对钩的位置，右边多留一点，让文字明显靠左而不是看着居中 */
+    padding: 6px 34px 6px 22px;
     border-radius: 6px;
+    text-align: left;
 }
 
 QMenu::item:selected {

@@ -26,7 +26,7 @@
 namespace {
 
 constexpr int kBarHeight = 42;
-constexpr int kButtonWidth = 34;
+constexpr int kButtonWidth = 30;
 constexpr int kButtonHeight = 30;
 
 constexpr auto kIconColor = "#262B31";
@@ -248,7 +248,7 @@ TitleBar::TitleBar(QWidget *parent) : QWidget(parent)
 
   auto *layout = new QHBoxLayout(this);
   layout->setContentsMargins(12, 0, 6, 0);
-  layout->setSpacing(6);
+  layout->setSpacing(2);
   layout->addWidget(m_icon, 0, Qt::AlignVCenter);
   layout->addWidget(m_title, 0, Qt::AlignVCenter);
   layout->addStretch(1);

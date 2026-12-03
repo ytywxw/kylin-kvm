@@ -127,6 +127,22 @@ for sub in applications icons metainfo; do
   fi
 done
 
+# 登录后自动启动（收在托盘里，不影响桌面）
+mkdir -p "$ROOT/etc/xdg/autostart"
+cat > "$ROOT/etc/xdg/autostart/kylin-kvm.desktop" <<'AUTOSTART'
+[Desktop Entry]
+Type=Application
+Name=麒麟跨屏键鼠
+Name[zh_CN]=麒麟跨屏键鼠
+Comment=Start Kylin KVM at login
+Comment[zh_CN]=登录后自动启动麒麟跨屏键鼠
+Exec=kylin-kvm
+Icon=kylin-kvm
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
+AUTOSTART
+
 copy_libs() {
   local g d f
   for g in "$@"; do
