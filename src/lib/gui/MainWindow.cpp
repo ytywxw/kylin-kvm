@@ -29,11 +29,10 @@
 #include "gui/ipc/DaemonIpcClient.h"
 #include "gui/pages/LogPage.h"
 #include "net/FingerprintDatabase.h"
+#include "transfer/FileTransferController.h"
 #include "widgets/KylinMenu.h"
 #include "widgets/TitleBar.h"
 #include "widgets/StatusBar.h"
-#include "transfer/FileTransferClient.h"
-#include "transfer/FileTransferServer.h"
 
 #include <QAbstractItemView>
 #include <QButtonGroup>
@@ -515,17 +514,13 @@ void MainWindow::openSettings()
 
 void MainWindow::setupFileTransfer()
 {
-  m_transferServer = new FileTransferServer(this);
-  m_transferClient = new FileTransferClient(this);
+  m_transfer = new FileTransferController(this);
 
-  connect(m_transferServer, &FileTransferServer::logMessage, this, &MainWindow::handleLogLine);
-  connect(m_transferServer, &FileTransferServer::peerChanged, this, [this](bool connected) {
-    if (connected && !m_transferServer->peerName().isEmpty() && !m_transferServer->peerAddress().isEmpty())
-      m_clientIps.insert(m_transferServer->peerName(), m_transferServer->peerAddress());
+  connect(m_transfer, &FileTransferController::logMessage, this, &MainWindow::handleLogLine);
+  connect(m_transfer, &FileTransferController::peerAddressKnown, this, [this](const QString &name, const QString &address) {
+    m_clientIps.insert(name, address);
   });
-  connect(m_transferClient, &FileTransferClient::logMessage, this, &MainWindow::handleLogLine);
-
-  connect(m_transferClient, &FileTransferClient::filesSaved, this, [this](const QStringList &paths) {
+  connect(m_transfer, &FileTransferController::filesReceived, this, [this](const QStringList &paths) {
     handleLogLine(tr("[Info] Received %1 file(s) to Desktop").arg(paths.size()));
     if (m_trayIcon) {
       m_trayIcon->showMessage(
@@ -533,29 +528,17 @@ void MainWindow::setupFileTransfer()
       );
     }
   });
-
 }
 
 void MainWindow::updateFileTransfer()
 {
-  if (!m_transferServer || !m_transferClient)
+  if (!m_transfer)
     return;
 
-  const bool running = m_coreProcess.isStarted();
-  const auto mode = m_coreProcess.mode();
-
-  if (running && mode == CoreMode::Server) {
-    if (!m_transferServer->isListening())
-      m_transferServer->start(kTransferPort);
-    m_transferClient->stop();
-  } else if (running && mode == CoreMode::Client) {
-    m_transferServer->stop();
-    if (!m_transferClient->isConnected())
-      m_transferClient->start(Settings::value(Settings::Client::RemoteHost).toString(), kTransferPort);
-  } else {
-    m_transferServer->stop();
-    m_transferClient->stop();
-  }
+  m_transfer->setServerMode(m_coreProcess.mode() == CoreMode::Server);
+  m_transfer->setRunning(m_coreProcess.isStarted());
+  m_transfer->setRemoteHost(Settings::value(Settings::Client::RemoteHost).toString());
+  m_transfer->sync();
 }
 
 void MainWindow::showAbout()
@@ -1133,8 +1116,8 @@ void MainWindow::openScreenLayout()
     knownIps.insert(m_serverConfig.getServerName(), localIp);
 
   knownIps.insert(m_clientIps);
-  if (m_transferServer && !m_transferServer->peerAddress().isEmpty() && !m_transferServer->peerName().isEmpty())
-    knownIps.insert(m_transferServer->peerName(), m_transferServer->peerAddress());
+  if (m_transfer)
+    knownIps.insert(m_transfer->peerAddresses());
 
   ScreenLayoutDialog dialog(this, m_serverConfig, knownIps);
   // 拖动即写回配置：窗口开着的时候就重启 core 让新布局生效
@@ -1201,6 +1184,8 @@ void MainWindow::serverClientsChanged(const QStringList &clients)
   if (m_coreProcess.mode() != CoreMode::Server || !m_coreProcess.isStarted())
     return;
   m_connectedClients = clients;
+  if (m_transfer)
+    m_transfer->setConnectedClients(clients);
   m_statusBar->setServerClients(clients);
 }
 
@@ -1230,61 +1215,8 @@ void MainWindow::onGuiSocketConnection()
 
 void MainWindow::handlePluginRequest(const QString &request, QLocalSocket *socket)
 {
-  const auto payload = request.mid(QStringLiteral("KVMKVM ").size()).trimmed();
-
-  if (payload == QLatin1String("LIST")) {
-    QStringList names;
-    if (m_coreProcess.mode() == CoreMode::Server && m_coreProcess.isStarted())
-      names = m_connectedClients;
-    socket->write(QStringLiteral("OK %1\n").arg(names.join(QLatin1Char(','))).toUtf8());
-    socket->flush();
-    return;
-  }
-
-  const auto doc = QJsonDocument::fromJson(payload.toUtf8());
-  if (!doc.isObject()) {
-    socket->write("ERR bad request\n");
-    socket->flush();
-    return;
-  }
-
-  const auto obj = doc.object();
-  if (obj.value(QStringLiteral("cmd")).toString() != QLatin1String("send")) {
-    socket->write("ERR unknown command\n");
-    socket->flush();
-    return;
-  }
-
-  QStringList paths;
-  for (const auto &value : obj.value(QStringLiteral("files")).toArray()) {
-    const auto path = value.toString();
-    if (!path.isEmpty())
-      paths << path;
-  }
-  const auto target = obj.value(QStringLiteral("to")).toString();
-
-  if (paths.isEmpty()) {
-    socket->write("ERR no files\n");
-    socket->flush();
-    return;
-  }
-
-  bool ok = false;
-  if (m_coreProcess.mode() == CoreMode::Server && m_transferServer && m_transferServer->hasPeer()) {
-    m_transferServer->offer(paths);
-    m_transferServer->commitDrop();
-    ok = true;
-  } else if (m_coreProcess.mode() == CoreMode::Client && m_transferClient && m_transferClient->isConnected()) {
-    ok = m_transferClient->sendFiles(paths);
-  }
-
-  handleLogLine(
-      ok ? tr("[Info] Sending %1 file(s) to %2").arg(paths.size()).arg(target)
-         : tr("[Warning] File transfer is not available right now")
-  );
-
-  socket->write(ok ? "OK\n" : "ERR not connected\n");
-  socket->flush();
+  if (m_transfer)
+    m_transfer->handleLocalRequest(request, socket);
 }
 
 void MainWindow::daemonIpcClientConnectionFailed()

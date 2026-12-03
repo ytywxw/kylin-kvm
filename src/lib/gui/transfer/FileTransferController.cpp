@@ -1,0 +1,151 @@
+/*
+ * Deskflow -- mouse and keyboard sharing utility
+ * SPDX-FileCopyrightText: (C) 2025 - 2026 Deskflow Developers
+ * SPDX-License-Identifier: GPL-2.0-only WITH LicenseRef-OpenSSL-Exception
+ */
+
+#include "FileTransferController.h"
+#include "FileTransferClient.h"
+#include "FileTransferServer.h"
+
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QLocalSocket>
+
+namespace {
+/// 文件通道端口：GUI 自己的，和 core 的 24800 互不影响
+constexpr quint16 kTransferPort = 24801;
+} // namespace
+
+FileTransferController::FileTransferController(QObject *parent)
+    : QObject(parent),
+      m_server(new FileTransferServer(this)),
+      m_client(new FileTransferClient(this))
+{
+  connect(m_server, &FileTransferServer::logMessage, this, &FileTransferController::logMessage);
+  connect(m_client, &FileTransferClient::logMessage, this, &FileTransferController::logMessage);
+
+  connect(m_server, &FileTransferServer::peerChanged, this, [this](bool connected) {
+    if (!connected)
+      return;
+    const auto name = m_server->peerName();
+    const auto address = m_server->peerAddress();
+    if (name.isEmpty() || address.isEmpty())
+      return;
+    m_peerIps.insert(name, address);
+    Q_EMIT peerAddressKnown(name, address);
+  });
+
+  connect(m_client, &FileTransferClient::filesSaved, this, &FileTransferController::filesReceived);
+  connect(m_server, &FileTransferServer::filesReceived, this, &FileTransferController::filesReceived);
+}
+
+FileTransferController::~FileTransferController() = default;
+
+void FileTransferController::setServerMode(bool server)
+{
+  m_serverMode = server;
+}
+
+void FileTransferController::setRunning(bool running)
+{
+  m_running = running;
+}
+
+void FileTransferController::setRemoteHost(const QString &host)
+{
+  m_remoteHost = host;
+}
+
+void FileTransferController::setConnectedClients(const QStringList &clients)
+{
+  m_clients = clients;
+}
+
+void FileTransferController::sync()
+{
+  applyState();
+}
+
+void FileTransferController::applyState()
+{
+  if (m_running && m_serverMode) {
+    if (!m_server->isListening())
+      m_server->start(kTransferPort);
+    m_client->stop();
+    return;
+  }
+
+  if (m_running && !m_serverMode) {
+    m_server->stop();
+    if (!m_client->isConnected() && !m_remoteHost.isEmpty())
+      m_client->start(m_remoteHost, kTransferPort);
+    return;
+  }
+
+  // core 没跑：两条通道都收掉
+  m_server->stop();
+  m_client->stop();
+}
+
+void FileTransferController::reply(QLocalSocket *socket, const QByteArray &text) const
+{
+  if (!socket)
+    return;
+  socket->write(text);
+  socket->flush();
+}
+
+bool FileTransferController::handleLocalRequest(const QString &request, QLocalSocket *socket)
+{
+  const auto payload = request.mid(QStringLiteral("KVMKVM ").size()).trimmed();
+
+  if (payload == QLatin1String("LIST")) {
+    const auto names = (m_running && m_serverMode) ? m_clients.join(QLatin1Char(',')) : QString();
+    reply(socket, QStringLiteral("OK %1\n").arg(names).toUtf8());
+    return true;
+  }
+
+  const auto doc = QJsonDocument::fromJson(payload.toUtf8());
+  if (!doc.isObject()) {
+    reply(socket, "ERR bad request\n");
+    return true;
+  }
+
+  const auto obj = doc.object();
+  if (obj.value(QStringLiteral("cmd")).toString() != QLatin1String("send")) {
+    reply(socket, "ERR unknown command\n");
+    return true;
+  }
+
+  QStringList paths;
+  for (const auto &value : obj.value(QStringLiteral("files")).toArray()) {
+    const auto path = value.toString();
+    if (!path.isEmpty())
+      paths << path;
+  }
+  const auto target = obj.value(QStringLiteral("to")).toString();
+
+  if (paths.isEmpty()) {
+    reply(socket, "ERR no files\n");
+    return true;
+  }
+
+  bool ok = false;
+  if (m_serverMode && m_server->hasPeer()) {
+    m_server->offer(paths);
+    m_server->commitDrop();
+    ok = true;
+  } else if (!m_serverMode && m_client->isConnected()) {
+    ok = m_client->sendFiles(paths);
+  }
+
+  Q_EMIT logMessage(
+      ok ? tr("[Info] Sending %1 file(s) to %2").arg(paths.size()).arg(target)
+         : tr("[Warning] File transfer is not available right now")
+  );
+
+  reply(socket, ok ? "OK\n" : "ERR not connected\n");
+  return true;
+}

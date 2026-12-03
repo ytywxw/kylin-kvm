@@ -488,3 +488,31 @@ stack->addWidget(dialog);    // QDialog 本身就是 QWidget，可直接入栈
 - 主控端现在也能**接收**对端推来的文件（`FileTransferServer::consumeIncoming`），落到桌面。
 - 顺带修掉：上一个实例崩溃后残留的 core 会让新实例走 `checkExistingProcess` 失联分支，
   原来那里是 `qCritical`，会弹出「严重错误」对话框；改成记日志并把状态置回 Stopped。
+
+---
+
+## 27. 第二批优化（2026-12-03）
+
+- **客户端发送改异步**：`sendFiles()` 以前每 256KB `waitForBytesWritten(30s)`，
+  发大文件时整个界面卡住。现在改成"灌到 1MB 高水位就停手，`bytesWritten` 回调再续灌"，
+  读盘按 256KB 一片；断线/析构时 `finishOut(false)` 清状态。
+- **插件超时**：右键菜单是同步构建的，等多久就卡多久。`askGui` 400ms → 120ms，
+  已连接列表缓存 2 秒（一次右键只问一次）。
+- **日志着色**：`appendLine` 原来每行跑两个 QRegularExpression + 两次 HTML 转义；
+  改成手工拆 `[时间戳] LEVEL: 内容`，一次转义。时间戳单独包灰色 span，
+  级别颜色只作用于正文。`maximumBlockCount` 10000 → 2000。
+
+---
+
+## 28. 拆分 FileTransferController（2026-12-03）
+
+MainWindow 之前同时管窗口、传输、本地 IPC、日志四件事（1373 行）。现在把传输那部分
+整体挪到 `transfer/FileTransferController`：
+
+- 对外只有"喂状态"的接口：`setServerMode / setRunning / setRemoteHost / setConnectedClients` + `sync()`；
+- 对内负责：24801 的监听/连接切换、`KVMKVM LIST` / `KVMKVM {send}` 本地请求、
+  对端 hello 学到的 名字→IP（`peerAddressKnown` 信号）；
+- 日志与"收到文件"通过信号抛回 MainWindow，MainWindow 不再直接碰
+  FileTransferServer / FileTransferClient。
+
+MainWindow 净减 67 行（1373 → 1306），且不再依赖传输层的两个实现类。

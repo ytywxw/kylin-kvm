@@ -28,8 +28,7 @@ class QTimer;
 class QLocalServer;
 
 class DeskflowApplication;
-class FileTransferClient;
-class FileTransferServer;
+class FileTransferController;
 class LogPage;
 class SettingsDialog;
 class StatusBar;
@@ -185,8 +184,7 @@ private:
   QList<QWidget *> m_resizeHandles;
 
   // 文件传输（24801，GUI 自己的通道，不碰键鼠链路）
-  FileTransferServer *m_transferServer = nullptr;
-  FileTransferClient *m_transferClient = nullptr;
+  FileTransferController *m_transfer = nullptr;
   QHash<QString, QString> m_clientIps;
   QStringList m_connectedClients;
 

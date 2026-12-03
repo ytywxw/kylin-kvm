@@ -93,7 +93,9 @@ add_library(${target} STATIC
   widgets/TitleBar.cpp
   widgets/TitleBar.h
   transfer/FileTransferClient.cpp
+  transfer/FileTransferController.cpp
   transfer/FileTransferClient.h
+  transfer/FileTransferController.h
   transfer/FileTransferServer.cpp
   transfer/FileTransferServer.h
   transfer/FileTransferUtils.h
