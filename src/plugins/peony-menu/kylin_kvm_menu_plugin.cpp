@@ -11,6 +11,7 @@
  */
 
 #include <QAction>
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QIcon>
@@ -29,7 +30,11 @@
 namespace {
 
 constexpr auto kGuiSocket = "deskflow-gui";
-constexpr int kTimeoutMs = 400;
+// 右键菜单是同步构建的，这里的等待会直接变成"右键卡顿"，
+// 所以给短一点；主程序没开时最多也就卡 120ms。
+constexpr int kTimeoutMs = 120;
+// 同一次右键里会问两遍（角色 + 客户端列表），缓存一下
+constexpr qint64 kCacheMs = 2000;
 
 /// @brief 问主程序一句，返回 "OK xxx" 后面的内容
 QString askGui(const QString &request)
@@ -56,10 +61,16 @@ QString askGui(const QString &request)
 
 QStringList connectedClients()
 {
+  static QStringList cached;
+  static qint64 cachedAt = 0;
+  const auto now = QDateTime::currentMSecsSinceEpoch();
+  if (cachedAt != 0 && now - cachedAt < kCacheMs)
+    return cached;
+
   const auto reply = askGui(QStringLiteral("KVMKVM LIST"));
-  if (reply.isEmpty())
-    return {};
-  return reply.split(QLatin1Char(','), QString::SkipEmptyParts);
+  cached = reply.isEmpty() ? QStringList() : reply.split(QLatin1Char(','), QString::SkipEmptyParts);
+  cachedAt = now;
+  return cached;
 }
 
 /// @brief 本机是不是主控端（读主程序的配置，不依赖协议）

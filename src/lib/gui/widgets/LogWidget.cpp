@@ -32,7 +32,7 @@ public:
   explicit LogView(QWidget *parent) : QPlainTextEdit(parent)
   {
     setReadOnly(true);
-    setMaximumBlockCount(10000);
+    setMaximumBlockCount(2000);
     setLineWrapMode(QPlainTextEdit::NoWrap);
     setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
@@ -141,35 +141,47 @@ void LogWidget::scrollToBottom()
 
 void LogWidget::appendLine(const QString &msg)
 {
-  // 行内着色：时间戳灰、ERROR 红、WARNING 橙，其余用正文色
-  static const auto kTimestamp = QRegularExpression(QStringLiteral("^\\[[^\\]]+\\]"));
-  static const auto kLevel = QRegularExpression(QStringLiteral("^\\[[^\\]]+\\]\\s*([A-Z]+)"));
+  // 每行都跑正则太贵（core 日志刷得很快），这里手工拆：
+  // 格式固定是 "[时间戳] LEVEL: 内容"
+  if (!msg.startsWith(QLatin1Char('['))) {
+    m_textLog->appendPlainText(msg);
+    return;
+  }
+
+  const auto stampEnd = msg.indexOf(QLatin1Char(']'));
+  if (stampEnd < 0) {
+    m_textLog->appendPlainText(msg);
+    return;
+  }
+
+  const auto stamp = msg.left(stampEnd + 1);
+  auto rest = msg.mid(stampEnd + 1);
 
   QString color;
-
-  const auto levelMatch = kLevel.match(msg);
-  if (levelMatch.hasMatch()) {
-    const auto level = levelMatch.captured(1);
-    if (level == QLatin1String("ERROR") || level == QLatin1String("FATAL")) {
-      color = QStringLiteral("#C0392B");
-    } else if (level == QLatin1String("WARNING")) {
-      color = QStringLiteral("#B9770E");
-    } else if (level == QLatin1String("DEBUG") || level == QLatin1String("VERBOSE")) {
-      color = QStringLiteral("#8A94A3");
+  {
+    // "]  INFO: xxx" —— 跳过空格，读到冒号为止
+    int i = 0;
+    while (i < rest.size() && rest.at(i) == QLatin1Char(' '))
+      ++i;
+    const auto colon = rest.indexOf(QLatin1Char(':'), i);
+    if (colon > i && colon - i <= 8) {
+      const auto level = rest.mid(i, colon - i);
+      if (level == QLatin1String("ERROR") || level == QLatin1String("FATAL"))
+        color = QStringLiteral("#C0392B");
+      else if (level == QLatin1String("WARNING"))
+        color = QStringLiteral("#B9770E");
+      else if (level == QLatin1String("DEBUG") || level == QLatin1String("VERBOSE"))
+        color = QStringLiteral("#8A94A3");
     }
   }
 
-  QString text = msg.toHtmlEscaped();
-  const auto stampMatch = kTimestamp.match(msg);
-  if (stampMatch.hasMatch()) {
-    const auto stampText = stampMatch.captured(0);
-    text = QStringLiteral(R"(<span style="color:#9AA5B4;">%1</span>%2)")
-               .arg(stampText.toHtmlEscaped(), msg.mid(stampText.size()).toHtmlEscaped());
-  }
+  const auto stampHtml =
+      QStringLiteral(R"(<span style="color:#9AA5B4;">%1</span>)").arg(stamp.toHtmlEscaped());
+  const auto restHtml = rest.toHtmlEscaped();
 
-  if (!color.isEmpty()) {
-    text = QStringLiteral(R"(<span style="color:%1;">%2</span>)").arg(color, text);
-  }
-
-  m_textLog->appendHtml(text);
+  // 时间戳始终是灰的，只有正文跟着级别变色
+  if (color.isEmpty())
+    m_textLog->appendHtml(stampHtml + restHtml);
+  else
+    m_textLog->appendHtml(stampHtml + QStringLiteral(R"(<span style="color:%1;">%2</span>)").arg(color, restHtml));
 }

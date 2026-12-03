@@ -28,7 +28,8 @@ public:
 
   void start(const QString &host, quint16 port);
 
-  /// @brief 把本机文件推给主控端（右键菜单「跨屏传输到服务端」用）
+  /// @brief 把本机文件推给主控端（右键菜单「跨屏传输到服务端」用）。
+  ///        异步分块发送：只读盘、塞进 socket 缓冲，绝不阻塞 GUI 线程。
   bool sendFiles(const QStringList &paths);
   void stop();
   [[nodiscard]] bool isConnected() const;
@@ -45,6 +46,8 @@ private:
   void onReadyRead();
   void handleControlLine(const QByteArray &line);
   void closeCurrentFile();
+  void pumpOut();
+  void finishOut(bool ok);
 
   QTcpSocket *m_socket = nullptr;
   QByteArray m_buffer;
@@ -56,4 +59,10 @@ private:
   QFile *m_file = nullptr;
   qint64 m_remaining = 0;
   QStringList m_saved;
+
+  // 发送侧（反向推送）状态
+  QStringList m_outQueue;
+  QFile *m_outFile = nullptr;
+  qint64 m_outRemaining = 0;
+  bool m_outSending = false;
 };

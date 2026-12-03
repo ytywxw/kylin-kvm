@@ -41,12 +41,21 @@ FileTransferClient::FileTransferClient(QObject *parent) : QObject(parent), m_soc
   connect(m_socket, &QAbstractSocket::errorOccurred, this, [this] {
     scheduleRetry();
   });
-  connect(m_socket, &QTcpSocket::disconnected, this, [this] { scheduleRetry(); });
+  connect(m_socket, &QTcpSocket::disconnected, this, [this] {
+    finishOut(false);
+    scheduleRetry();
+  });
+  // 发送是分块的：socket 把缓冲吐出去一部分就再灌一部分
+  connect(m_socket, &QTcpSocket::bytesWritten, this, [this] {
+    if (m_outSending)
+      pumpOut();
+  });
 }
 
 FileTransferClient::~FileTransferClient()
 {
   closeCurrentFile();
+  finishOut(false);
 }
 
 bool FileTransferClient::isConnected() const
@@ -69,34 +78,96 @@ bool FileTransferClient::sendFiles(const QStringList &paths)
   if (!isConnected() || paths.isEmpty())
     return false;
 
-  for (const auto &path : paths) {
-    QFile file(path);
-    if (!file.open(QIODevice::ReadOnly))
-      continue;
+  m_outQueue.append(paths);
+  if (!m_outSending) {
+    m_outSending = true;
+    pumpOut();
+  }
+  return true;
+}
 
-    const QFileInfo info(file);
-    const auto header = QJsonDocument(QJsonObject{
-                                          {QStringLiteral("t"), QStringLiteral("file")},
-                                          {QStringLiteral("n"), info.fileName()},
-                                          {QStringLiteral("s"), double(file.size())},
-                                      })
-                            .toJson(QJsonDocument::Compact);
-    m_socket->write(header);
-    m_socket->write("\n");
-
-    while (!file.atEnd()) {
-      const auto chunk = file.read(256 * 1024);
-      m_socket->write(chunk);
-      m_socket->flush();
-      m_socket->waitForBytesWritten(30000);
-    }
+void FileTransferClient::pumpOut()
+{
+  if (!m_socket || m_socket->state() != QAbstractSocket::ConnectedState) {
+    finishOut(false);
+    return;
   }
 
-  m_socket->write(QJsonDocument(QJsonObject{{QStringLiteral("t"), QStringLiteral("end")}}).toJson(QJsonDocument::Compact));
-  m_socket->write("\n");
+  // 只往 socket 里灌到 1MB 水位，剩下的等 bytesWritten 再继续，
+  // 这样大文件也不会把界面卡住。
+  constexpr qint64 kHighWater = 1024 * 1024;
+  constexpr qint64 kChunk = 256 * 1024;
+
+  while (m_socket->bytesToWrite() < kHighWater) {
+    if (!m_outFile) {
+      if (m_outQueue.isEmpty()) {
+        finishOut(true);
+        return;
+      }
+      const auto path = m_outQueue.takeFirst();
+      auto *file = new QFile(path);
+      if (!file->open(QIODevice::ReadOnly)) {
+        delete file;
+        continue;
+      }
+      m_outFile = file;
+      m_outRemaining = file->size();
+
+      const QFileInfo info(*file);
+      const auto header = QJsonDocument(QJsonObject{
+                                            {QStringLiteral("t"), QStringLiteral("file")},
+                                            {QStringLiteral("n"), info.fileName()},
+                                            {QStringLiteral("s"), double(info.size())},
+                                        })
+                              .toJson(QJsonDocument::Compact);
+      m_socket->write(header);
+      m_socket->write("\n");
+      continue;
+    }
+
+    if (m_outRemaining <= 0) {
+      m_outFile->close();
+      delete m_outFile;
+      m_outFile = nullptr;
+      continue;
+    }
+
+    const auto chunk = m_outFile->read(qMin(kChunk, m_outRemaining));
+    if (chunk.isEmpty()) {
+      // 读盘出错：跳过这个文件，别把后面全卡死
+      m_outFile->close();
+      delete m_outFile;
+      m_outFile = nullptr;
+      m_outRemaining = 0;
+      continue;
+    }
+    m_socket->write(chunk);
+    m_outRemaining -= chunk.size();
+  }
+
   m_socket->flush();
-  m_socket->waitForBytesWritten(30000);
-  return true;
+}
+
+void FileTransferClient::finishOut(bool ok)
+{
+  if (m_outFile) {
+    m_outFile->close();
+    delete m_outFile;
+    m_outFile = nullptr;
+  }
+  m_outRemaining = 0;
+  m_outQueue.clear();
+  m_outSending = false;
+
+  if (ok && m_socket && m_socket->state() == QAbstractSocket::ConnectedState) {
+    m_socket->write(
+        QJsonDocument(QJsonObject{{QStringLiteral("t"), QStringLiteral("end")}}).toJson(QJsonDocument::Compact)
+    );
+    m_socket->write("\n");
+    m_socket->flush();
+  } else if (!ok) {
+    Q_EMIT logMessage(tr("[Warning] Sending files was interrupted"));
+  }
 }
 
 void FileTransferClient::stop()
