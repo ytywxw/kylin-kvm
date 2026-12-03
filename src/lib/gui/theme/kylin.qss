@@ -422,10 +422,9 @@ QMenu::indicator:checked {
 }
 
 QMenu::item {
-    /* 左边留出对钩的位置，右边多留一点，让文字明显靠左而不是看着居中 */
-    padding: 6px 34px 6px 22px;
+    /* 左右内边距对称，文字就是整体居中的；左边那点空间正好留给对钩 */
+    padding: 6px 28px 6px 28px;
     border-radius: 6px;
-    text-align: left;
 }
 
 QMenu::item:selected {

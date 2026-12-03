@@ -27,6 +27,9 @@ public:
   ~FileTransferClient() override;
 
   void start(const QString &host, quint16 port);
+
+  /// @brief 把本机文件推给主控端（右键菜单「跨屏传输到服务端」用）
+  bool sendFiles(const QStringList &paths);
   void stop();
   [[nodiscard]] bool isConnected() const;
 

@@ -60,9 +60,13 @@ Q_SIGNALS:
   void peerChanged(bool connected);
   void logMessage(const QString &text);
 
+  /// @brief 对端推过来的文件已经全部写到本机桌面
+  void filesReceived(const QStringList &paths);
+
 private:
   void onNewConnection();
   void onReadyRead();
+  void consumeIncoming();
   void pump();
   void sendLine(const QByteArray &json);
   void resetTransfer();
@@ -72,6 +76,11 @@ private:
   QByteArray m_buffer;
   QString m_peerName;
   QString m_peerAddress;
+
+  // 对端反向推文件时的工作状态
+  QFile *m_inFile = nullptr;
+  qint64 m_inRemaining = 0;
+  QStringList m_inSaved;
 
   QStringList m_paths;
   int m_index = -1;

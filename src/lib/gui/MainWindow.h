@@ -100,6 +100,8 @@ private:
   void setupResizeHandles();
   void layoutResizeHandles();
   void setupFileTransfer();
+  void onGuiSocketConnection();
+  void handlePluginRequest(const QString &request, class QLocalSocket *socket);
   void updateFileTransfer();
   void quitApplication();
   void startCore();
@@ -186,6 +188,7 @@ private:
   FileTransferServer *m_transferServer = nullptr;
   FileTransferClient *m_transferClient = nullptr;
   QHash<QString, QString> m_clientIps;
+  QStringList m_connectedClients;
 
   // Actions：主界面无菜单栏，只剩托盘菜单用得到的三项
   QAction *m_actionStartCore = nullptr;

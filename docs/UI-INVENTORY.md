@@ -469,3 +469,22 @@ stack->addWidget(dialog);    // QDialog 本身就是 QWidget，可直接入栈
 - 标题栏按钮的悬浮提示改成自绘 `TipWindow`：圆角 7px、内边距 10/6、无方框，
   因为系统 QToolTip 的弹出窗口不透明，圆角外会露出方形底色。全局 QToolTip 也改成无边框紧凑样式。
 - 去掉服务端卡片上的「发送文件…」按钮；关于窗口文案「服务与支持团队」改为「服务与支持」。
+
+---
+
+## 26. peony 右键菜单「跨屏传输到…」（2026-12-03）
+
+- 插件源码在 `src/plugins/peony-menu/`，Qt5 编译（peony 本身是 Qt5，和主程序的 Qt6 互不影响）。
+  peony 的两个接口头文件已经内置到 `src/plugins/peony-menu/include/`，
+  **构建机不需要装 libpeony-dev**；只需要 qtbase5-dev（moc + Qt5 头文件）。
+- 菜单逻辑：读 `~/.config/kylin-kvm/kylin-kvm.conf` 的 `core/coreMode` 判断角色；
+  主控端向主程序要「已连接电脑」列表 → 只有一台就直接一项、多台给二级菜单；
+  客户端只有一项「跨屏传输到服务端」。
+- 与主程序的通道复用单实例用的本地 socket `deskflow-gui`：
+  - `KVMKVM LIST` → `OK name1,name2`
+  - `KVMKVM {"cmd":"send","to":"…","files":[…]}`
+  主程序收到后：主控端走 `FileTransferServer::offer + commitDrop`，
+  客户端走 `FileTransferClient::sendFiles`（协议上加了反向推送：`file` / `end`）。
+- 主控端现在也能**接收**对端推来的文件（`FileTransferServer::consumeIncoming`），落到桌面。
+- 顺带修掉：上一个实例崩溃后残留的 core 会让新实例走 `checkExistingProcess` 失联分支，
+  原来那里是 `qCritical`，会弹出「严重错误」对话框；改成记日志并把状态置回 Stopped。

@@ -159,9 +159,13 @@ void CoreProcess::checkExistingProcess()
     m_retryTimer.setSingleShot(true);
     m_retryTimer.start(kRetryDelay);
   });
-  connect(client, &ipc::CoreIpcClient::connectionFailed, this, [client] {
-    qCritical("could not contact existing core");
+  connect(client, &ipc::CoreIpcClient::connectionFailed, this, [this, client] {
+    // 联系不上"已存在的 core"通常只是上一个实例崩溃后留下的残留（socket 还在、
+    // 进程已经没了）。这不是致命错误：记一条日志、把状态置回 Stopped，
+    // 用户点「启动」就能重新拉起，别弹"严重错误"对话框。
+    qInfo("could not contact existing core, treating it as stale");
     client->deleteLater();
+    setProcessState(ProcessState::Stopped);
   });
   client->connectToServer();
 }

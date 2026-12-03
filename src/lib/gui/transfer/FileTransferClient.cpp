@@ -61,6 +61,41 @@ void FileTransferClient::start(const QString &host, quint16 port)
   connectToServer();
 }
 
+bool FileTransferClient::sendFiles(const QStringList &paths)
+{
+  if (!isConnected() || paths.isEmpty())
+    return false;
+
+  for (const auto &path : paths) {
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly))
+      continue;
+
+    const QFileInfo info(file);
+    const auto header = QJsonDocument(QJsonObject{
+                                          {QStringLiteral("t"), QStringLiteral("file")},
+                                          {QStringLiteral("n"), info.fileName()},
+                                          {QStringLiteral("s"), double(file.size())},
+                                      })
+                            .toJson(QJsonDocument::Compact);
+    m_socket->write(header);
+    m_socket->write("\n");
+
+    while (!file.atEnd()) {
+      const auto chunk = file.read(256 * 1024);
+      m_socket->write(chunk);
+      m_socket->flush();
+      m_socket->waitForBytesWritten(30000);
+    }
+  }
+
+  m_socket->write(QJsonDocument(QJsonObject{{QStringLiteral("t"), QStringLiteral("end")}}).toJson(QJsonDocument::Compact));
+  m_socket->write("\n");
+  m_socket->flush();
+  m_socket->waitForBytesWritten(30000);
+  return true;
+}
+
 void FileTransferClient::stop()
 {
   m_host.clear();

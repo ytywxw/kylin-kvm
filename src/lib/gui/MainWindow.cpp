@@ -40,6 +40,10 @@
 #include <QCheckBox>
 #include <QClipboard>
 #include <QDateTime>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QLocalSocket>
 #include <QDir>
 #include <QCloseEvent>
 #include <QComboBox>
@@ -319,7 +323,7 @@ void MainWindow::connectSlots()
 
   connect(m_statusBar, &StatusBar::requestShowMyFingerprints, this, &MainWindow::showMyFingerprint);
 
-  connect(m_guiDupeChecker, &QLocalServer::newConnection, this, &MainWindow::showAndActivate);
+  connect(m_guiDupeChecker, &QLocalServer::newConnection, this, &MainWindow::onGuiSocketConnection);
 
   connect(m_networkMonitor, &NetworkMonitor::ipAddressesChanged, this, &MainWindow::updateIpLabel);
 }
@@ -1177,7 +1181,91 @@ void MainWindow::serverClientsChanged(const QStringList &clients)
 {
   if (m_coreProcess.mode() != CoreMode::Server || !m_coreProcess.isStarted())
     return;
+  m_connectedClients = clients;
   m_statusBar->setServerClients(clients);
+}
+
+void MainWindow::onGuiSocketConnection()
+{
+  while (auto *socket = m_guiDupeChecker->nextPendingConnection()) {
+    connect(socket, &QLocalSocket::readyRead, this, [this, socket] {
+      const auto text = QString::fromUtf8(socket->readAll()).trimmed();
+      if (text.isEmpty())
+        return;
+      if (text.startsWith(QStringLiteral("KVMKVM "))) {
+        socket->setProperty("kylinHandled", true);
+        handlePluginRequest(text, socket);
+      } else {
+        socket->setProperty("kylinHandled", true);
+        showAndActivate();
+      }
+    });
+    // 第二个实例只是连一下就走，没有数据，这时候才把窗口叫到前面
+    connect(socket, &QLocalSocket::disconnected, this, [this, socket] {
+      if (!socket->property("kylinHandled").toBool())
+        showAndActivate();
+      socket->deleteLater();
+    });
+  }
+}
+
+void MainWindow::handlePluginRequest(const QString &request, QLocalSocket *socket)
+{
+  const auto payload = request.mid(QStringLiteral("KVMKVM ").size()).trimmed();
+
+  if (payload == QLatin1String("LIST")) {
+    QStringList names;
+    if (m_coreProcess.mode() == CoreMode::Server && m_coreProcess.isStarted())
+      names = m_connectedClients;
+    socket->write(QStringLiteral("OK %1\n").arg(names.join(QLatin1Char(','))).toUtf8());
+    socket->flush();
+    return;
+  }
+
+  const auto doc = QJsonDocument::fromJson(payload.toUtf8());
+  if (!doc.isObject()) {
+    socket->write("ERR bad request\n");
+    socket->flush();
+    return;
+  }
+
+  const auto obj = doc.object();
+  if (obj.value(QStringLiteral("cmd")).toString() != QLatin1String("send")) {
+    socket->write("ERR unknown command\n");
+    socket->flush();
+    return;
+  }
+
+  QStringList paths;
+  for (const auto &value : obj.value(QStringLiteral("files")).toArray()) {
+    const auto path = value.toString();
+    if (!path.isEmpty())
+      paths << path;
+  }
+  const auto target = obj.value(QStringLiteral("to")).toString();
+
+  if (paths.isEmpty()) {
+    socket->write("ERR no files\n");
+    socket->flush();
+    return;
+  }
+
+  bool ok = false;
+  if (m_coreProcess.mode() == CoreMode::Server && m_transferServer && m_transferServer->hasPeer()) {
+    m_transferServer->offer(paths);
+    m_transferServer->commitDrop();
+    ok = true;
+  } else if (m_coreProcess.mode() == CoreMode::Client && m_transferClient && m_transferClient->isConnected()) {
+    ok = m_transferClient->sendFiles(paths);
+  }
+
+  handleLogLine(
+      ok ? tr("[Info] Sending %1 file(s) to %2").arg(paths.size()).arg(target)
+         : tr("[Warning] File transfer is not available right now")
+  );
+
+  socket->write(ok ? "OK\n" : "ERR not connected\n");
+  socket->flush();
 }
 
 void MainWindow::daemonIpcClientConnectionFailed()

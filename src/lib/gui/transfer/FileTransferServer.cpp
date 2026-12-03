@@ -7,7 +7,9 @@
 #include "FileTransferServer.h"
 
 #include <QFile>
+#include <QDir>
 #include <QFileInfo>
+#include <QStandardPaths>
 #include <QHostAddress>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -18,6 +20,36 @@
 namespace {
 constexpr int kChunkSize = 256 * 1024;
 constexpr qint64 kMaxBuffered = 512 * 1024;
+} // namespace
+
+namespace {
+
+QString desktopDir()
+{
+  auto dir = QStandardPaths::writableLocation(QStandardPaths::DesktopLocation);
+  if (dir.isEmpty() || !QDir(dir).exists()) {
+    for (const auto &candidate :
+         {QDir::homePath() + QStringLiteral("/桌面"), QDir::homePath() + QStringLiteral("/Desktop")}) {
+      if (QDir(candidate).exists())
+        return candidate;
+    }
+    return QDir::homePath();
+  }
+  return dir;
+}
+
+QString uniquePath(const QString &dir, const QString &name)
+{
+  const QFileInfo info(name);
+  const auto base = info.completeBaseName().isEmpty() ? name : info.completeBaseName();
+  const auto suffix = info.suffix().isEmpty() ? QString() : QStringLiteral(".") + info.suffix();
+  auto path = QDir(dir).filePath(name);
+  int counter = 1;
+  while (QFileInfo::exists(path))
+    path = QDir(dir).filePath(QStringLiteral("%1 (%2)%3").arg(base).arg(counter++).arg(suffix));
+  return path;
+}
+
 } // namespace
 
 FileTransferServer::FileTransferServer(QObject *parent) : QObject(parent), m_server(new QTcpServer(this))
@@ -106,19 +138,83 @@ void FileTransferServer::onReadyRead()
   if (!m_socket)
     return;
   m_buffer.append(m_socket->readAll());
-  // 对端只会发 hello（说明自己是谁），按行读掉
-  int nl = m_buffer.indexOf('\n');
-  while (nl >= 0) {
+  consumeIncoming();
+}
+
+void FileTransferServer::consumeIncoming()
+{
+  while (!m_buffer.isEmpty()) {
+    // 正在收对端推来的文件内容
+    if (m_inRemaining > 0) {
+      const qint64 take = qMin<qint64>(m_inRemaining, m_buffer.size());
+      if (m_inFile)
+        m_inFile->write(m_buffer.constData(), take);
+      m_buffer.remove(0, int(take));
+      m_inRemaining -= take;
+      if (m_inRemaining == 0 && m_inFile) {
+        m_inFile->close();
+        delete m_inFile;
+        m_inFile = nullptr;
+      }
+      continue;
+    }
+
+    const int nl = m_buffer.indexOf('\n');
+    if (nl < 0)
+      return;
+
     const auto line = m_buffer.left(nl);
     m_buffer.remove(0, nl + 1);
+
     const auto doc = QJsonDocument::fromJson(line);
-    if (doc.isObject() && doc.object().value(QStringLiteral("t")).toString() == QLatin1String("hello")) {
-      m_peerName = doc.object().value(QStringLiteral("name")).toString();
+    if (!doc.isObject())
+      continue;
+    const auto obj = doc.object();
+    const auto type = obj.value(QStringLiteral("t")).toString();
+
+    if (type == QLatin1String("hello")) {
+      m_peerName = obj.value(QStringLiteral("name")).toString();
+      continue;
     }
-    nl = m_buffer.indexOf('\n');
+
+    // 对端推文件过来（客户端 → 主控端）
+    if (type == QLatin1String("file")) {
+      if (m_inFile) {
+        m_inFile->close();
+        delete m_inFile;
+        m_inFile = nullptr;
+      }
+      const auto name = obj.value(QStringLiteral("n")).toString();
+      const auto size = static_cast<qint64>(obj.value(QStringLiteral("s")).toDouble());
+      const auto dir = desktopDir();
+      const auto target = QDir(dir).filePath(name.isEmpty() ? QStringLiteral("received-file") : name);
+      m_inFile = new QFile(uniquePath(dir, name.isEmpty() ? QStringLiteral("received-file") : name));
+      if (!m_inFile->open(QIODevice::WriteOnly)) {
+        Q_EMIT logMessage(tr("[Error] Cannot write file: %1").arg(target));
+        delete m_inFile;
+        m_inFile = nullptr;
+        m_inRemaining = size;
+        continue;
+      }
+      m_inSaved << m_inFile->fileName();
+      m_inRemaining = size;
+      continue;
+    }
+
+    if (type == QLatin1String("end")) {
+      if (m_inFile) {
+        m_inFile->close();
+        delete m_inFile;
+        m_inFile = nullptr;
+      }
+      if (!m_inSaved.isEmpty()) {
+        Q_EMIT logMessage(tr("[Info] Received %1 file(s) from peer").arg(m_inSaved.size()));
+        Q_EMIT filesReceived(m_inSaved);
+      }
+      m_inSaved.clear();
+      m_inRemaining = 0;
+    }
   }
-  if (m_buffer.size() > 4096)
-    m_buffer.clear();
 }
 
 void FileTransferServer::sendLine(const QByteArray &json)

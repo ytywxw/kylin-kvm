@@ -143,6 +143,31 @@ NoDisplay=true
 X-GNOME-Autostart-enabled=true
 AUTOSTART
 
+say "编译 peony 右键菜单插件"
+# 插件是 Qt5 的（peony 本身就是 Qt5），和主程序的 Qt6 互不影响。
+# peony 的头文件已经内置在 src/plugins/peony-menu/include，构建机不需要 libpeony-dev；
+# 但需要 qtbase5-dev（moc + Qt5 头文件），没有就跳过并提示。
+PLUGIN_DIR=$ROOT/usr/lib/x86_64-linux-gnu/peony-extensions
+QT5_INC=/usr/include/x86_64-linux-gnu/qt5
+MOC_BIN=$(command -v moc || true)
+[ -z "$MOC_BIN" ] && [ -x /usr/lib/qt5/bin/moc ] && MOC_BIN=/usr/lib/qt5/bin/moc
+PLUGIN_BUILT=0
+if [ -d "$QT5_INC/QtWidgets" ] && [ -n "$MOC_BIN" ]; then
+  mkdir -p "$WORK/plugin" "$PLUGIN_DIR"
+  "$MOC_BIN" -I "$SRCCOPY/src/plugins/peony-menu/include" \
+    "$SRCCOPY/src/plugins/peony-menu/kylin_kvm_menu_plugin.cpp" -o "$WORK/plugin/kylin_kvm_menu_plugin.moc"
+  g++ -std=c++17 -fPIC -shared -o "$PLUGIN_DIR/libkylin-kvm-menu-plugin.so" \
+    "$SRCCOPY/src/plugins/peony-menu/kylin_kvm_menu_plugin.cpp" \
+    -I "$SRCCOPY/src/plugins/peony-menu/include" -I "$WORK/plugin" \
+    -I "$QT5_INC" -I "$QT5_INC/QtCore" -I "$QT5_INC/QtGui" \
+    -I "$QT5_INC/QtWidgets" -I "$QT5_INC/QtNetwork" \
+    -lQt5Widgets -lQt5Gui -lQt5Network -lQt5Core || die "peony 插件编译失败"
+  PLUGIN_BUILT=1
+  ok "peony 菜单插件已编译"
+else
+  printf '    跳过（缺少 qtbase5-dev / moc）\n'
+fi
+
 copy_libs() {
   local g d f
   for g in "$@"; do
@@ -215,6 +240,9 @@ deps="$(
 )" || true
 [ -z "$deps" ] && die "依赖计算失败"
 depends="libc6 (>= 2.31), $deps"
+if [ "${PLUGIN_BUILT:-0}" = "1" ]; then
+  depends="$depends, libqt5core5a, libqt5gui5, libqt5widgets5, libqt5network5"
+fi
 
 mkdir -p "$ROOT/DEBIAN"
 size="$(du -sk "$ROOT" | cut -f1)"
