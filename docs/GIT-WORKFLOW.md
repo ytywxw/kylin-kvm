@@ -71,3 +71,19 @@ git bundle create ../deskflow-backup-$(date +%Y%m%d).bundle --all
 **当前结论：不做历史重写。** 实测 filter-repo 会改变所有上游提交的 SHA，
 导致与 upstream 的共同祖先再次断裂（详见 `docs/UPSTREAM-SYNC.md`）。
 仓库体积靠 `git gc --prune=now` 维护即可。
+
+## 远端
+
+| 远端 | 地址 | 用途 |
+|---|---|---|
+| `origin` | https://github.com/ytywxw/kylin-kvm | 我们自己的仓库（main / develop / tag） |
+| `upstream` | https://github.com/deskflow/deskflow | 只读，用于同步上游 |
+
+推送（token 不落盘，用内联 credential helper）：
+
+```bash
+GIT_TERMINAL_PROMPT=0 git -c credential.helper='!f() { echo username=x-access-token; echo password=$GH_PAT; }; f' \
+  push origin develop:develop main:main
+```
+
+首次推送记录（2026-12-04）：develop `d46ef1c85`、main `203938e26`、tag `v1.27.0-kylin1`。
