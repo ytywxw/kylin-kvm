@@ -41,7 +41,7 @@ using namespace deskflow::gui;
 bool checkMacAssistiveDevices();
 #endif
 
-const static auto kHeader = QStringLiteral("%1: %2\n").arg(kAppName, kDisplayVersion);
+const static auto kHeader = QStringLiteral("%1: %2\n").arg(kAppName, kPackageVersion);
 
 
 // 更名后配置目录从 ~/.config/Deskflow 变为 ~/.config/kylin-kvm，
@@ -63,7 +63,7 @@ int main(int argc, char *argv[])
 
   QCoreApplication::setApplicationName(kAppName);
   QCoreApplication::setOrganizationName(kAppName);
-  QCoreApplication::setApplicationVersion(kVersion);
+  QCoreApplication::setApplicationVersion(kPackageVersion);
   QCoreApplication::setOrganizationDomain(kOrgDomain); // used in prefix, can't be a url
   QGuiApplication::setDesktopFileName(kRevFqdnName);
 
@@ -140,7 +140,7 @@ int main(int argc, char *argv[])
   updateIconTheme();
 
   qInstallMessageHandler(deskflow::gui::messages::messageHandler);
-  qInfo("%s v%s", kAppName, kDisplayVersion);
+  qInfo("%s v%s", kAppName, kPackageVersion);
 
 #if defined(Q_OS_MACOS)
 

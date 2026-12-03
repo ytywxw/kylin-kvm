@@ -42,9 +42,8 @@ AboutDialog::AboutDialog(QWidget *parent) : QDialog(parent)
   layout->addWidget(name);
   layout->addSpacing(14);
 
-  // CMAKE 项目版本是四段（1.0.0.0），界面上只显示前三段
-  const auto shortVersion = QString::fromUtf8(kVersion).section(QLatin1Char('.'), 0, 2);
-  auto *version = new QLabel(tr("版本：%1").arg(shortVersion), this);
+  // 显示"上游版本+本地修订"（1.27.0+kylin1），用户报障时能直接对上是哪次本地构建
+  auto *version = new QLabel(tr("版本：%1").arg(QString::fromUtf8(kPackageVersion)), this);
   version->setAlignment(Qt::AlignHCenter);
   version->setStyleSheet(QStringLiteral("font-size:13px;color:#5A6472;"));
   layout->addWidget(version);
