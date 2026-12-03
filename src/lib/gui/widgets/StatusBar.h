@@ -29,7 +29,6 @@ public:
   void updateSecurityInfo(bool encrypted);
   void setSecurityIcon(bool encrypted);
   void setSecurityLevel(const QString &securityLevel);
-  void setBtnFingerprintVisible(bool visible);
 
 Q_SIGNALS:
   void requestShowMyFingerprints();

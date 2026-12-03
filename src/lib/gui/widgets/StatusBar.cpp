@@ -193,10 +193,6 @@ void StatusBar::setSecurityLevel(const QString &securityLevel)
   m_securityLevel = securityLevel;
 }
 
-void StatusBar::setBtnFingerprintVisible(bool visible)
-{
-  m_btnFingerprint->setVisible(visible);
-}
 
 void StatusBar::changeEvent(QEvent *e)
 {

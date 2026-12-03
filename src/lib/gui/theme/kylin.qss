@@ -57,29 +57,7 @@ QLabel[class="fieldLabel"] {
 }
 
 /* ---- 卡片 ---- */
-QFrame[class="card"] {
-    background-color: #FFFFFF;
-    border: 1px solid #EBEEF3;
-    border-radius: 12px;
-}
-
 /* 分组框只做分组，不再自带一层白框（否则卡片里会套一个框） */
-QGroupBox {
-    background: transparent;
-    border: none;
-    margin-top: 10px;
-    padding: 0;
-}
-
-QGroupBox::title {
-    subcontrol-origin: margin;
-    subcontrol-position: top left;
-    left: 0;
-    padding: 0;
-    color: #1D2430;
-    font-weight: 500;
-}
-
 /* ---- 模式卡片（服务端 / 客户端） ---- */
 QFrame[class="modeCard"] {
     background-color: #FFFFFF;
@@ -146,19 +124,7 @@ QPushButton:default:disabled {
 }
 
 /* 图标按钮去掉按钮外观 */
-QPushButton#btnAppMenu,
-QPushButton#btnFingerprint {
-    background: transparent;
-    border: none;
-    padding: 4px;
-}
 
-QPushButton#btnAppMenu:hover,
-QPushButton#btnFingerprint:hover {
-    background-color: #E9EEF7;
-    border: none;
-    border-radius: 8px;
-}
 
 QToolButton {
     background: transparent;
@@ -238,8 +204,7 @@ QCheckBox {
 }
 
 QRadioButton::indicator,
-QCheckBox::indicator,
-QGroupBox::indicator {
+QCheckBox::indicator {
     width: 16px;
     height: 16px;
     border: 1px solid #C9D3E0;
@@ -252,13 +217,11 @@ QRadioButton::indicator {
 }
 
 QCheckBox::indicator:hover,
-QRadioButton::indicator:hover,
-QGroupBox::indicator:hover {
+QRadioButton::indicator:hover {
     border-color: #8FA6C4;
 }
 
-QCheckBox::indicator:checked,
-QGroupBox::indicator:checked {
+QCheckBox::indicator:checked {
     background-color: #2E6BE6;
     border-color: #2E6BE6;
     image: url(:/icons/kylin-kvm-light/actions/16/check.svg);
@@ -270,40 +233,9 @@ QRadioButton::indicator:checked {
 }
 
 QCheckBox::indicator:disabled,
-QRadioButton::indicator:disabled,
-QGroupBox::indicator:disabled {
+QRadioButton::indicator:disabled {
     background-color: #F3F5F8;
     border-color: #E1E6EE;
-}
-
-/* ---- 选项卡（设置页仍在用） ---- */
-QTabWidget::pane {
-    background-color: #FFFFFF;
-    border: 1px solid #E6E9EF;
-    border-radius: 12px;
-    top: -1px;
-}
-
-QTabBar::tab {
-    background: transparent;
-    color: #5D6A7A;
-    padding: 8px 16px;
-    margin-right: 4px;
-    border: 1px solid transparent;
-    border-top-left-radius: 8px;
-    border-top-right-radius: 8px;
-}
-
-QTabBar::tab:selected {
-    background: #FFFFFF;
-    color: #16202C;
-    border-color: #E6E9EF;
-    border-bottom-color: #FFFFFF;
-}
-
-QTabBar::tab:hover:!selected {
-    color: #16202C;
-    background: #EDF1F8;
 }
 
 /* ---- 列表（热键 / 动作） ---- */
@@ -505,19 +437,6 @@ QToolTip {
     color: #16202C;
     border: none;
     padding: 4px 8px;
-}
-
-QProgressBar {
-    background-color: #E9EEF7;
-    border: none;
-    border-radius: 4px;
-    height: 8px;
-    text-align: center;
-}
-
-QProgressBar::chunk {
-    background-color: #2E6BE6;
-    border-radius: 4px;
 }
 
 /* ---- 下拉箭头：自绘边框后系统箭头会被吃掉，统一用资源里的图标 ---- */

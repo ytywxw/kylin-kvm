@@ -268,7 +268,6 @@ void MainWindow::setupControls()
     fingerprintIcon = QIcon::fromTheme(QStringLiteral("fingerprint"));
   ui->btnFingerprint->setIconSize(QSize(30, 30));
   ui->btnFingerprint->setIcon(fingerprintIcon);
-  m_statusBar->setBtnFingerprintVisible(false);
 }
 
 //////////////////////////////////////////////////////////////////////////////

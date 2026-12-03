@@ -5,6 +5,9 @@
  */
 
 #include "FileTransferServer.h"
+#include "FileTransferUtils.h"
+
+using namespace deskflow::gui::transfer;
 
 #include <QFile>
 #include <QDir>
@@ -20,36 +23,6 @@
 namespace {
 constexpr int kChunkSize = 256 * 1024;
 constexpr qint64 kMaxBuffered = 512 * 1024;
-} // namespace
-
-namespace {
-
-QString desktopDir()
-{
-  auto dir = QStandardPaths::writableLocation(QStandardPaths::DesktopLocation);
-  if (dir.isEmpty() || !QDir(dir).exists()) {
-    for (const auto &candidate :
-         {QDir::homePath() + QStringLiteral("/桌面"), QDir::homePath() + QStringLiteral("/Desktop")}) {
-      if (QDir(candidate).exists())
-        return candidate;
-    }
-    return QDir::homePath();
-  }
-  return dir;
-}
-
-QString uniquePath(const QString &dir, const QString &name)
-{
-  const QFileInfo info(name);
-  const auto base = info.completeBaseName().isEmpty() ? name : info.completeBaseName();
-  const auto suffix = info.suffix().isEmpty() ? QString() : QStringLiteral(".") + info.suffix();
-  auto path = QDir(dir).filePath(name);
-  int counter = 1;
-  while (QFileInfo::exists(path))
-    path = QDir(dir).filePath(QStringLiteral("%1 (%2)%3").arg(base).arg(counter++).arg(suffix));
-  return path;
-}
-
 } // namespace
 
 FileTransferServer::FileTransferServer(QObject *parent) : QObject(parent), m_server(new QTcpServer(this))
@@ -188,7 +161,8 @@ void FileTransferServer::consumeIncoming()
       const auto size = static_cast<qint64>(obj.value(QStringLiteral("s")).toDouble());
       const auto dir = desktopDir();
       const auto target = QDir(dir).filePath(name.isEmpty() ? QStringLiteral("received-file") : name);
-      m_inFile = new QFile(uniquePath(dir, name.isEmpty() ? QStringLiteral("received-file") : name));
+      const auto targetName = name.isEmpty() ? defaultFileName() : name;
+      m_inFile = new QFile(uniquePath(dir, targetName));
       if (!m_inFile->open(QIODevice::WriteOnly)) {
         Q_EMIT logMessage(tr("[Error] Cannot write file: %1").arg(target));
         delete m_inFile;
@@ -261,12 +235,6 @@ void FileTransferServer::commitDrop()
   m_dropping = true;
   sendLine(QJsonDocument(QJsonObject{{QStringLiteral("t"), QStringLiteral("drop")}}).toJson(QJsonDocument::Compact));
   pump();
-}
-
-void FileTransferServer::cancel()
-{
-  resetTransfer();
-  sendLine(QJsonDocument(QJsonObject{{QStringLiteral("t"), QStringLiteral("cancel")}}).toJson(QJsonDocument::Compact));
 }
 
 void FileTransferServer::resetTransfer()

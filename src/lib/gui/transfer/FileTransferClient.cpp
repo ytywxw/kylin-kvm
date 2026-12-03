@@ -5,6 +5,9 @@
  */
 
 #include "FileTransferClient.h"
+#include "FileTransferUtils.h"
+
+using namespace deskflow::gui::transfer;
 
 #include <QDir>
 #include <QFile>
@@ -164,29 +167,7 @@ void FileTransferClient::handleControlLine(const QByteArray &line)
   const auto obj = doc.object();
   const auto type = obj.value(QStringLiteral("t")).toString();
 
-  if (type == QLatin1String("offer")) {
-    m_names.clear();
-    m_saved.clear();
-    m_index = -1;
-    qint64 total = 0;
-    const auto files = obj.value(QStringLiteral("files")).toArray();
-    for (const auto &value : files) {
-      const auto file = value.toObject();
-      m_names << file.value(QStringLiteral("n")).toString();
-      total += static_cast<qint64>(file.value(QStringLiteral("s")).toDouble());
-    }
-    Q_EMIT offerReceived(m_names, total);
-    return;
-  }
-
-  if (type == QLatin1String("cancel")) {
-    m_names.clear();
-    Q_EMIT offerCanceled();
-    return;
-  }
-
   if (type == QLatin1String("drop")) {
-    m_index = -1;
     m_saved.clear();
     return;
   }
@@ -197,7 +178,7 @@ void FileTransferClient::handleControlLine(const QByteArray &line)
     const auto name = obj.value(QStringLiteral("n")).toString();
     const auto size = static_cast<qint64>(obj.value(QStringLiteral("s")).toDouble());
 
-    const auto path = uniquePath(desktopDir(), name.isEmpty() ? tr("未命名文件") : name);
+    const auto path = uniquePath(desktopDir(), name.isEmpty() ? defaultFileName() : name);
     m_file = new QFile(path);
     if (!m_file->open(QIODevice::WriteOnly)) {
       Q_EMIT logMessage(tr("[Error] Cannot write file: %1").arg(path));
@@ -216,7 +197,6 @@ void FileTransferClient::handleControlLine(const QByteArray &line)
     if (!m_saved.isEmpty())
       Q_EMIT filesSaved(m_saved);
     m_saved.clear();
-    m_names.clear();
     m_remaining = 0;
   }
 }
@@ -231,32 +211,3 @@ void FileTransferClient::closeCurrentFile()
   m_file = nullptr;
 }
 
-QString FileTransferClient::desktopDir()
-{
-  auto dir = QStandardPaths::writableLocation(QStandardPaths::DesktopLocation);
-  if (dir.isEmpty() || !QDir(dir).exists()) {
-    for (const auto &candidate : {QDir::homePath() + QStringLiteral("/桌面"), QDir::homePath() + QStringLiteral("/Desktop")}) {
-      if (QDir(candidate).exists()) {
-        dir = candidate;
-        break;
-      }
-    }
-  }
-  if (dir.isEmpty() || !QDir(dir).exists())
-    dir = QDir::homePath();
-  return dir;
-}
-
-QString FileTransferClient::uniquePath(const QString &dir, const QString &name)
-{
-  const QFileInfo info(name);
-  const auto base = info.completeBaseName().isEmpty() ? name : info.completeBaseName();
-  const auto suffix = info.suffix().isEmpty() ? QString() : QStringLiteral(".") + info.suffix();
-
-  auto path = QDir(dir).filePath(name);
-  int counter = 1;
-  while (QFileInfo::exists(path)) {
-    path = QDir(dir).filePath(QStringLiteral("%1 (%2)%3").arg(base).arg(counter++).arg(suffix));
-  }
-  return path;
-}

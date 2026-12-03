@@ -47,14 +47,11 @@ public:
     return m_peerAddress;
   }
 
-  /// @brief 开始拖拽：把文件清单发给对端（只发清单，不传内容）
+  /// @brief 先把文件清单发给对端（只发清单，不传内容），随后用 commitDrop 开始传
   void offer(const QStringList &paths);
 
   /// @brief 松手：真正开始传文件
   void commitDrop();
-
-  /// @brief 取消本次拖拽
-  void cancel();
 
 Q_SIGNALS:
   void peerChanged(bool connected);
