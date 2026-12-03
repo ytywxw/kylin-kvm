@@ -175,7 +175,7 @@ if [ -n "$QT5_INC" ] && [ -n "$MOC_BIN" ] && [ -x "$MOC_BIN" ]; then
   mkdir -p "$WORK/plugin" "$PLUGIN_DIR"
   "$MOC_BIN" -I "$SRCCOPY/src/plugins/peony-menu/include" -I "$SRCCOPY/src/plugins/peony-menu" \
     "$SRCCOPY/src/plugins/peony-menu/kylin_kvm_menu_plugin.cpp" -o "$WORK/plugin/kylin_kvm_menu_plugin.moc"
-  g++ -std=c++17 -fPIC -shared -o "$PLUGIN_DIR/libpeony-kylin-kvm-menu-plugin.so" \
+  g++ -std=c++17 -fPIC -shared -o "$PLUGIN_DIR/libkylin-kvm-menu-plugin.so" \
     "$SRCCOPY/src/plugins/peony-menu/kylin_kvm_menu_plugin.cpp" \
     -I "$SRCCOPY/src/plugins/peony-menu/include" -I "$WORK/plugin" \
     -I "$QT5_INC" -I "$QT5_INC/QtCore" -I "$QT5_INC/QtGui" \

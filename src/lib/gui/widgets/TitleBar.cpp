@@ -313,16 +313,14 @@ TitleBar *TitleBar::attach(QWidget *window, const QString &title)
 
   // 标题栏要顶到窗口两边（和主窗口的关闭按钮一样离边 6px），
   // 所以不能用 insertWidget 塞进带边距的布局，改成浮在上面、把内容整体下移。
-  if (auto *layout = window->layout()) {
-    const QSize hint = window->sizeHint();
+  if (auto *box = qobject_cast<QBoxLayout *>(window->layout())) {
+    // 用"固定高度的顶部弹簧"占位，而不是改 top margin：
+    // 弹簧会算进 sizeHint，弹窗就能按内容自动长高/收缩。
+    box->insertSpacerItem(0, new QSpacerItem(0, barHeight, QSizePolicy::Fixed, QSizePolicy::Fixed));
+    window->adjustSize();
+  } else if (auto *layout = window->layout()) {
     const auto margins = layout->contentsMargins();
     layout->setContentsMargins(margins.left(), margins.top() + barHeight, margins.right(), margins.bottom());
-
-    // 只能加高、不能压扁：尺寸布局对话框这种"内容没有 sizeHint"的窗口，
-    // 按 sizeHint 缩会把里面的网格压成一条。
-    const int targetHeight = qMax(window->height(), hint.height()) + barHeight;
-    window->setMinimumHeight(targetHeight);
-    window->resize(window->width(), targetHeight);
   }
 
   bar->setGeometry(0, 0, window->width(), barHeight);
