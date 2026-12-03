@@ -318,9 +318,11 @@ TitleBar *TitleBar::attach(QWidget *window, const QString &title)
     const auto margins = layout->contentsMargins();
     layout->setContentsMargins(margins.left(), margins.top() + barHeight, margins.right(), margins.bottom());
 
-    // adjustSize 会按 sizeHint 缩回去，用最小高度把标题栏占的位置锁住
-    window->setMinimumHeight(hint.height() + barHeight);
-    window->resize(qMax(window->width(), hint.width()), hint.height() + barHeight);
+    // 只能加高、不能压扁：尺寸布局对话框这种"内容没有 sizeHint"的窗口，
+    // 按 sizeHint 缩会把里面的网格压成一条。
+    const int targetHeight = qMax(window->height(), hint.height()) + barHeight;
+    window->setMinimumHeight(targetHeight);
+    window->resize(window->width(), targetHeight);
   }
 
   bar->setGeometry(0, 0, window->width(), barHeight);
