@@ -63,9 +63,10 @@ inline QByteArray fileChannelToken(const QString &fingerprint)
 /// @brief 剪贴板粘贴用的暂存根目录：~/.cache/kylin-kvm/clipboard
 inline QString clipboardRootDir()
 {
-  // 用 GenericCacheLocation + 自己的目录名：CacheLocation 会拼成 ~/.cache/kylin-kvm/kylin-kvm
-  const auto base = QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation);
-  const auto root = QDir(base).filePath(QStringLiteral("kylin-kvm/clipboard"));
+  // 路径写死成 ~/.cache/kylin-kvm/clipboard：
+  // CacheLocation 会拼成 kylin-kvm/kylin-kvm，GenericCacheLocation 又受 XDG_CACHE_HOME 影响
+  // （实测有的机器把它设成了 ~/.cache/kylin-kvm），只有 homePath 是稳定可预期的。
+  const auto root = QDir(QDir::homePath()).filePath(QStringLiteral(".cache/kylin-kvm/clipboard"));
   QDir().mkpath(root);
   return root;
 }
