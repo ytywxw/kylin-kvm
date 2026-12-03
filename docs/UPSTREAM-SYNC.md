@@ -1,0 +1,62 @@
+# 与上游 deskflow 的关系（同步说明）
+
+## 现状
+
+本项目是 deskflow 的**二次开发分支**，但历史不是 fork 出来的，而是"导入源码快照"：
+根提交 `f975885f6` 是 v1.27.0 的整棵树，与上游没有共同祖先，git 无法做三路合并。
+
+2026-12-04 已用 `git replace --graft` 把根提交嫁接到上游 `80221f0f7`（2026-11-18）上，
+**合并基已恢复**，之后可以正常 `git merge upstream/master`。
+
+```
+git replace --graft f975885f6 80221f0f7
+```
+
+- 这是**本地 replace ref**，不写历史、不影响已有提交；
+- 撤销：`git replace -d f975885f6`；
+- 想共享给别人：`git push origin 'refs/replace/*'`（GitHub 支持）。
+
+备份标签：`backup/pre-graft-20261204`（嫁接前的 HEAD）。
+
+## 怎么判断快照对应哪个上游提交
+
+取"我们没改过的文件"，逐个比对 blob：
+
+```bash
+root=$(git rev-list --max-parents=0 HEAD)
+for f in src/lib/net/FingerprintDatabase.cpp src/lib/server/Server.cpp; do
+  git rev-parse HEAD:$f; git rev-parse upstream/master:$f
+done
+```
+
+2026-12-04 抽查 40 个未改文件，全部与 `80221f0f7` 一致，故基线取该提交。
+
+## 同步流程
+
+```bash
+# 1. 拉上游（沙箱里要绕过代理）
+env -u https_proxy -u http_proxy git fetch upstream master
+
+# 2. 开分支试合并
+git switch -c sync/$(date +%m%d)
+git merge upstream/master
+
+# 3. 只看冲突
+git diff --name-only --diff-filter=U
+
+# 4. 验收
+scripts/smoke-test.sh
+# 手工清单：模式切换 / 设置项 / 布局拖拽 / 右键传输 / 开机自启
+```
+
+## 冲突从哪来（2026-12-04 实测）
+
+试合并当时上游最新的 1 个提交，**只有 1 处冲突**：
+`src/unittests/server/CMakeLists.txt` —— 因为我们把整个 `src/unittests` 删了，上游却在改它。
+
+规律：冲突几乎都来自"**我们删掉、上游还在改**"的文件。历史上被删的 242 个文件里，
+上游近 90 天动过 73 个（`src/lib/arch/win32`、`osx`、`src/unittests`、Windows 部署脚本、其他语言翻译）。
+
+**建议**：这些文件不要删，改成"保留在树里、构建时排除"。这样：
+- 每次同步的冲突从 ~70–100 降到 ~30（只剩我们真正改过的 GUI 文件）；
+- 顺带白捡上游的单元测试（32 个文件）。
