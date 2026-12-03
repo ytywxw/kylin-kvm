@@ -9,6 +9,8 @@
 #include "config/ServerConfig.h"
 
 #include <QDialog>
+
+class QTimer;
 #include <QHash>
 
 namespace Ui {
@@ -28,12 +30,16 @@ Q_SIGNALS:
   /// @brief 布局发生变化（已写回配置并落盘），调用方据此重启 core。
   void layoutChanged();
 
+protected:
+  void done(int result) override;
+
 private:
   void ensureServerComputer();
   void applyLayout();
   void saveLayout();
+  void flushPendingSave();
 
-  bool m_pendingSave = false;
+  QTimer *m_saveTimer = nullptr;
 
   std::unique_ptr<Ui::ScreenLayoutDialog> ui;
   ServerConfig &m_serverConfig;
