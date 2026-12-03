@@ -197,6 +197,9 @@ MainWindow::MainWindow()
     } else {
       m_fingerprint = {QCryptographicHash::Sha256, TlsUtility::certFingerprint()};
     }
+    // 文件通道的接入令牌由本机证书指纹派生（两端能各自算出同一个值）
+    if (m_transfer)
+      m_transfer->setLocalFingerprint(QString::fromLatin1(TlsUtility::certFingerprint().toHex()));
   }
 
   applyConfig();
@@ -928,6 +931,9 @@ void MainWindow::handleMissingKeyboardLayouts(const QString &layouts)
 
 void MainWindow::handlePeerFingerprint(const QString &fingerprint)
 {
+  // 客户端：这份指纹就是主控端证书的指纹，用来算文件通道令牌
+  if (m_transfer && m_coreProcess.mode() == CoreMode::Client)
+    m_transfer->setPeerFingerprint(fingerprint);
   const auto sha256Text = QString(fingerprint).remove(':');
   const Fingerprint sha256 = {QCryptographicHash::Sha256, QByteArray::fromHex(sha256Text.toLatin1())};
 

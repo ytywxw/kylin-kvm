@@ -93,6 +93,11 @@ void FileTransferServer::setAcceptingPeers(bool accepting)
   m_accepting = accepting;
 }
 
+void FileTransferServer::setExpectedToken(const QByteArray &token)
+{
+  m_expectedToken = token;
+}
+
 void FileTransferServer::onNewConnection()
 {
   while (auto *socket = m_server->nextPendingConnection()) {
@@ -191,6 +196,19 @@ void FileTransferServer::consumeIncoming()
     const auto type = obj.value(QStringLiteral("t")).toString();
 
     if (type == QLatin1String("hello")) {
+      // 令牌校验：不知道主控端指纹的第三方在这里被挡住
+      if (!m_expectedToken.isEmpty()) {
+        const auto token = obj.value(QStringLiteral("token")).toString().toLatin1();
+        if (token != m_expectedToken) {
+          Q_EMIT logMessage(
+              tr("[Warning] File channel rejected: token mismatch from %1").arg(m_peerAddress)
+          );
+          sendLine(QByteArrayLiteral("deny"));
+          m_socket->flush();
+          m_socket->disconnectFromHost();
+          continue;
+        }
+      }
       m_peerName = obj.value(QStringLiteral("name")).toString();
       continue;
     }

@@ -35,6 +35,11 @@ public:
   ///        异步分块发送：只读盘、塞进 socket 缓冲，绝不阻塞 GUI 线程。
   bool sendFiles(const QStringList &paths);
   void stop();
+  /// @brief 接入令牌（由对端 TLS 指纹派生）；为空则不发（对端会拒绝，直到拿到指纹）
+  void setToken(const QByteArray &token)
+  {
+    m_token = token;
+  }
   [[nodiscard]] bool isConnected() const;
 
 Q_SIGNALS:
@@ -59,6 +64,7 @@ private:
 
   QTcpSocket *m_socket = nullptr;
   QByteArray m_buffer;
+  QByteArray m_token;
 
   QString m_host;
   quint16 m_port = 0;

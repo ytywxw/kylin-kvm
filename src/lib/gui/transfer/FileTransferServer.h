@@ -45,6 +45,9 @@ public:
 
   /// @brief 只在对端确实在键鼠链路上时才允许接入（防止任意主机推文件到桌面）
   void setAcceptingPeers(bool accepting);
+
+  /// @brief 期望的接入令牌（由本机 TLS 指纹派生）；为空表示不校验
+  void setExpectedToken(const QByteArray &token);
   [[nodiscard]] QString peerName() const
   {
     return m_peerName;
@@ -98,6 +101,7 @@ private:
   qint64 m_sent = 0;
   bool m_dropping = false;
   bool m_accepting = false;
+  QByteArray m_expectedToken;
 
   // 进度统计
   qint64 m_totalBytes = 0;

@@ -30,11 +30,13 @@ FileTransferClient::FileTransferClient(QObject *parent) : QObject(parent), m_soc
   connect(m_socket, &QTcpSocket::connected, this, [this] {
     Q_EMIT logMessage(tr("[Info] Connected to the server file channel (%1:%2)").arg(m_host).arg(m_port));
     // 说明一下自己是谁，方便主控端日志里对号
-    const auto hello = QJsonDocument(QJsonObject{
-                                         {QStringLiteral("t"), QStringLiteral("hello")},
-                                         {QStringLiteral("name"), QHostInfo::localHostName()},
-                                     })
-                           .toJson(QJsonDocument::Compact);
+    QJsonObject helloObj{
+        {QStringLiteral("t"), QStringLiteral("hello")},
+        {QStringLiteral("name"), QHostInfo::localHostName()},
+    };
+    if (!m_token.isEmpty())
+      helloObj.insert(QStringLiteral("token"), QString::fromLatin1(m_token));
+    const auto hello = QJsonDocument(helloObj).toJson(QJsonDocument::Compact);
     m_socket->write(hello);
     m_socket->write("\n");
   });

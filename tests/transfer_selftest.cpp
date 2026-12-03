@@ -269,12 +269,70 @@ static void testServerSend()
   CHECK(received >= size, "对端收到的数据不少于文件大小");
 }
 
+
+// ------------------------------------------------------------ 接入令牌（安全）
+
+static void testTokenGate()
+{
+  std::printf("\n== 文件通道令牌\n");
+
+  // 两端用同一份"证书指纹"就能算出同一个令牌
+  const auto token = fileChannelToken(QStringLiteral("AA:BB:CC:DD"));
+  const auto same = fileChannelToken(QStringLiteral("aabbccdd"));
+  CHECK(!token.isEmpty(), "令牌非空");
+  CHECK(token == same, "指纹大小写/冒号不影响令牌");
+
+  FileTransferServer server;
+  CHECK(server.start(0), "服务端监听");
+  server.setAcceptingPeers(true);
+  server.setExpectedToken(token);
+
+  // 1) 不带令牌：应被拒绝
+  {
+    QTcpSocket peer;
+    peer.connectToHost(QHostAddress::LocalHost, server.port());
+    CHECK(peer.waitForConnected(2000), "TCP 连上");
+    peer.write("{\"t\":\"hello\",\"name\":\"intruder\"}\n");
+    peer.flush();
+    CHECK(waitFor([&] { return peer.bytesAvailable() > 0; }, 3000), "收到拒绝响应");
+    CHECK(QString::fromUtf8(peer.readAll()).startsWith(QLatin1String("deny")), "响应是 deny");
+    CHECK(waitFor([&] { return !server.hasPeer(); }, 2000), "未通过令牌校验的没有成为对端");
+    peer.abort();
+  }
+
+  // 2) 令牌错误：同样被拒
+  {
+    QTcpSocket peer;
+    peer.connectToHost(QHostAddress::LocalHost, server.port());
+    CHECK(peer.waitForConnected(2000), "TCP 再次连上");
+    peer.write("{\"t\":\"hello\",\"name\":\"intruder\",\"token\":\"deadbeef\"}\n");
+    peer.flush();
+    CHECK(waitFor([&] { return peer.bytesAvailable() > 0; }, 3000), "错误令牌收到响应");
+    CHECK(QString::fromUtf8(peer.readAll()).startsWith(QLatin1String("deny")), "错误令牌被 deny");
+    peer.abort();
+  }
+
+  // 3) 正确令牌：握手成功
+  {
+    QTcpSocket peer;
+    peer.connectToHost(QHostAddress::LocalHost, server.port());
+    CHECK(peer.waitForConnected(2000), "TCP 第三次连上");
+    const auto hello = QStringLiteral("{\"t\":\"hello\",\"name\":\"trusted\",\"token\":\"%1\"}\n").arg(token);
+    peer.write(hello.toLatin1());
+    peer.flush();
+    CHECK(waitFor([&] { return server.hasPeer(); }, 3000), "正确令牌握手成功");
+    CHECK(server.peerName() == QLatin1String("trusted"), "对端名字正确");
+    peer.abort();
+  }
+}
+
 int main(int argc, char **argv)
 {
   QCoreApplication app(argc, argv);
 
   testUniquePath();
   testAcceptGate();
+  testTokenGate();
   testClientAsyncSend();
   testServerSend();
 

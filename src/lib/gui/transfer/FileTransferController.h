@@ -37,6 +37,11 @@ public:
   void setRemoteHost(const QString &host);
   /// @brief 文件通道端口（默认 24801，可在设置里改）
   void setTransferPort(quint16 port);
+
+  /// @brief 主控端自己的 TLS 证书指纹：据此生成接入令牌
+  void setLocalFingerprint(const QString &fingerprint);
+  /// @brief 客户端拿到的「对端（主控端）证书指纹」：据此生成接入令牌
+  void setPeerFingerprint(const QString &fingerprint);
   /// @brief 主控端当前已连接的客户端名字（右键菜单的二级菜单用）
   void setConnectedClients(const QStringList &clients);
 

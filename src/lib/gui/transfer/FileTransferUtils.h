@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -41,6 +42,20 @@ inline QString uniquePath(const QString &dir, const QString &name)
   while (QFileInfo::exists(path))
     path = QDir(dir).filePath(QStringLiteral("%1 (%2)%3").arg(base).arg(counter++).arg(suffix));
   return path;
+}
+
+/// @brief 文件通道的接入令牌：由「主控端 TLS 证书指纹」派生。
+///        两端都能独立算出同一个值（客户端从 core 拿到对端指纹），
+///        局域网里不知道指纹的第三方算不出来。
+inline QByteArray fileChannelToken(const QString &fingerprint)
+{
+  auto normalized = fingerprint;
+  normalized.remove(QLatin1Char(':')).remove(QLatin1Char(' '));
+  normalized = normalized.toLower();  // toLower() 返回副本，不能链式写在 remove 后面
+  if (normalized.isEmpty())
+    return {};
+  return QCryptographicHash::hash(QByteArrayLiteral("kylin-kvm-file:") + normalized.toUtf8(), QCryptographicHash::Sha256)
+      .toHex();
 }
 
 /// @brief 对端没给文件名时的兜底

@@ -7,6 +7,9 @@
 #include "FileTransferController.h"
 #include "FileTransferClient.h"
 #include "FileTransferServer.h"
+#include "FileTransferUtils.h"
+
+using namespace deskflow::gui::transfer;
 
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -61,6 +64,22 @@ void FileTransferController::setRunning(bool running)
 void FileTransferController::setRemoteHost(const QString &host)
 {
   m_remoteHost = host;
+}
+
+void FileTransferController::setLocalFingerprint(const QString &fingerprint)
+{
+  const auto token = fileChannelToken(fingerprint);
+  if (token.isEmpty())
+    return;
+  m_server->setExpectedToken(token);
+}
+
+void FileTransferController::setPeerFingerprint(const QString &fingerprint)
+{
+  const auto token = fileChannelToken(fingerprint);
+  if (token.isEmpty())
+    return;
+  m_client->setToken(token);
 }
 
 void FileTransferController::setTransferPort(quint16 port)
