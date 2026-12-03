@@ -9,6 +9,7 @@
 
 #pragma once
 
+#include <QElapsedTimer>
 #include <QHash>
 #include <QList>
 #include <QMainWindow>
@@ -34,6 +35,7 @@ class FileTransferServer;
 class LogPage;
 class SettingsDialog;
 class StatusBar;
+class TitleBar;
 
 namespace Ui {
 class MainWindow;
@@ -79,6 +81,7 @@ public:
 protected:
   void changeEvent(QEvent *e) override;
   bool eventFilter(QObject *obj, QEvent *event) override;
+  void resizeEvent(QResizeEvent *event) override;
 
 private:
   /**
@@ -96,6 +99,8 @@ private:
 
   void openSettings();
   void showAbout();
+  void setupResizeHandles();
+  void layoutResizeHandles();
   void setupFileTransfer();
   void updateFileTransfer();
   void pollDragState();
@@ -178,6 +183,8 @@ private:
   LogPage *m_logPage;
   StatusBar *m_statusBar = nullptr;
   bool m_forceQuit = false;
+  TitleBar *m_titleBar = nullptr;
+  QList<QWidget *> m_resizeHandles;
 
   // 文件拖拽传输（24801，GUI 自己的通道，不碰键鼠链路）
   FileTransferServer *m_transferServer = nullptr;
@@ -185,6 +192,10 @@ private:
   DropGhost *m_dropGhost = nullptr;
   QTimer *m_dragTimer = nullptr;
   bool m_dragOffered = false;
+  bool m_wasPressed = false;
+  int m_dragProbes = 0;
+  QStringList m_cachedDragFiles;
+  QElapsedTimer m_pressTimer;
   QHash<QString, QString> m_clientIps;
   bool m_dragArmed = true;
 

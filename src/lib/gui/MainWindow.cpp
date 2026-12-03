@@ -31,6 +31,7 @@
 #include "net/FingerprintDatabase.h"
 #include "widgets/DropGhost.h"
 #include "widgets/KylinMenu.h"
+#include "widgets/TitleBar.h"
 #include "widgets/StatusBar.h"
 #include "transfer/FileTransferClient.h"
 #include "transfer/FileTransferServer.h"
@@ -39,6 +40,7 @@
 #include <QButtonGroup>
 #include <QCheckBox>
 #include <QClipboard>
+#include <QDateTime>
 #include <QCloseEvent>
 #include <QComboBox>
 #include <QLineEdit>
@@ -144,69 +146,82 @@ QStringList xdndFiles()
 
   static Window window = 0;
   static Atom selectionAtom = 0;
-  static Atom uriAtom = 0;
   static Atom propertyAtom = 0;
+  static Atom uriAtom = 0;
+  static Atom textAtom = 0;
   if (!window) {
     window = XCreateSimpleWindow(display, DefaultRootWindow(display), -10, -10, 1, 1, 0, 0, 0);
     selectionAtom = XInternAtom(display, "XdndSelection", False);
-    uriAtom = XInternAtom(display, "text/uri-list", False);
     propertyAtom = XInternAtom(display, "KYLIN_KVM_DND_FILES", False);
+    uriAtom = XInternAtom(display, "text/uri-list", False);
+    textAtom = XInternAtom(display, "text/plain", False);
   }
 
-  XDeleteProperty(display, window, propertyAtom);
-  XConvertSelection(display, selectionAtom, uriAtom, propertyAtom, window, CurrentTime);
-  XFlush(display);
+  auto query = [](Atom target) -> QStringList {
+    XDeleteProperty(display, window, propertyAtom);
+    XConvertSelection(display, selectionAtom, target, propertyAtom, window, CurrentTime);
+    XFlush(display);
 
-  const int fd = ConnectionNumber(display);
-  QElapsedTimer timer;
-  timer.start();
-  while (timer.elapsed() < 200) {
-    if (!XPending(display)) {
-      fd_set fds;
-      FD_ZERO(&fds);
-      FD_SET(fd, &fds);
-      timeval timeout{0, 20000};
-      if (select(fd + 1, &fds, nullptr, nullptr, &timeout) <= 0)
-        continue;
-    }
-
-    XEvent event;
-    XNextEvent(display, &event);
-    if (event.type != SelectionNotify)
-      continue;
-
-    // property == 0 就是 None（X11 的 None 宏被我们 undef 了）
-    if (event.xselection.property == 0)
-      return {};
-
-    Atom type = 0;
-    int format = 0;
-    unsigned long count = 0;
-    unsigned long after = 0;
-    unsigned char *data = nullptr;
-    if (XGetWindowProperty(
-            display, window, propertyAtom, 0, 1 << 20, True, AnyPropertyType, &type, &format, &count, &after, &data
-        ) != Success) {
-      return {};
-    }
-
-    QStringList files;
-    if (data && format == 8) {
-      const auto text = QString::fromUtf8(reinterpret_cast<char *>(data), static_cast<int>(count));
-      for (const auto &line : text.split(QLatin1Char('\n'))) {
-        const auto trimmed = line.trimmed();
-        if (trimmed.isEmpty())
+    const int fd = ConnectionNumber(display);
+    QElapsedTimer timer;
+    timer.start();
+    while (timer.elapsed() < 200) {
+      if (!XPending(display)) {
+        fd_set fds;
+        FD_ZERO(&fds);
+        FD_SET(fd, &fds);
+        timeval timeout{0, 20000};
+        if (select(fd + 1, &fds, nullptr, nullptr, &timeout) <= 0)
           continue;
-        const QUrl url(trimmed);
-        if (url.isLocalFile())
-          files << url.toLocalFile();
       }
+
+      XEvent event;
+      XNextEvent(display, &event);
+      if (event.type != SelectionNotify)
+        continue;
+
+      // property == 0 就是 None（X11 的 None 宏被我们 undef 了）
+      if (event.xselection.property == 0)
+        return {};
+
+      Atom type = 0;
+      int format = 0;
+      unsigned long count = 0;
+      unsigned long after = 0;
+      unsigned char *data = nullptr;
+      if (XGetWindowProperty(
+              display, window, propertyAtom, 0, 1 << 20, True, AnyPropertyType, &type, &format, &count, &after, &data
+          ) != Success) {
+        return {};
+      }
+
+      QStringList files;
+      if (data && format == 8) {
+        const auto text = QString::fromUtf8(reinterpret_cast<char *>(data), static_cast<int>(count));
+        for (const auto &line : text.split(QLatin1Char('\n'))) {
+          const auto trimmed = line.trimmed();
+          if (trimmed.isEmpty() || trimmed.startsWith(QLatin1Char('#')))
+            continue;
+          const QUrl url(trimmed);
+          if (url.isLocalFile()) {
+            files << url.toLocalFile();
+          } else if (trimmed.startsWith(QLatin1Char('/'))) {
+            files << trimmed;
+          }
+        }
+      }
+      if (data)
+        XFree(data);
+      return files;
     }
-    if (data)
-      XFree(data);
-    return files;
-  }
-  return {};
+    return {};
+  };
+
+  // 有的文件管理器只提供 text/plain，挨个试
+  auto files = query(uriAtom);
+  if (files.isEmpty())
+    files = query(textAtom);
+  return files;
 #else
   return {};
 #endif
@@ -230,7 +245,52 @@ QStringList draggedFiles()
 
 
 
+
+/**
+ * @brief 无边框窗口的边缘缩放条。
+ *
+ * 去掉系统标题栏后，窗口管理器不再提供边框拖拽，只能在窗口四周铺一层很薄的
+ * 透明控件，按下时把缩放请求交回窗口管理器（startSystemResize）。
+ */
+class ResizeHandle : public QWidget
+{
+public:
+  ResizeHandle(QWidget *parent, Qt::Edges edges) : QWidget(parent), m_edges(edges)
+  {
+    const bool left = edges & Qt::LeftEdge;
+    const bool right = edges & Qt::RightEdge;
+    const bool top = edges & Qt::TopEdge;
+    const bool bottom = edges & Qt::BottomEdge;
+
+    if ((left && top) || (right && bottom))
+      setCursor(Qt::SizeFDiagCursor);
+    else if ((right && top) || (left && bottom))
+      setCursor(Qt::SizeBDiagCursor);
+    else if (left || right)
+      setCursor(Qt::SizeHorCursor);
+    else
+      setCursor(Qt::SizeVerCursor);
+  }
+
+protected:
+  void mousePressEvent(QMouseEvent *event) override
+  {
+    if (event->button() == Qt::LeftButton) {
+      if (auto *w = window(); w && w->windowHandle()) {
+        w->windowHandle()->startSystemResize(m_edges);
+        event->accept();
+        return;
+      }
+    }
+    QWidget::mousePressEvent(event);
+  }
+
+private:
+  Qt::Edges m_edges;
+};
+
 } // namespace
+
 
 
 MainWindow::MainWindow()
@@ -249,6 +309,17 @@ MainWindow::MainWindow()
   ui->setupUi(this);
 
   setWindowIcon(QApplication::windowIcon());
+
+  // 系统装饰不画应用图标，也没法把菜单键放到最小化左边，只能自绘标题栏
+  setWindowFlag(Qt::FramelessWindowHint, true);
+  m_titleBar = new TitleBar(this);
+  m_titleBar->setTitle(windowTitle());
+  setMenuWidget(m_titleBar);
+  setupResizeHandles();
+
+  connect(m_titleBar, &TitleBar::settingsRequested, this, &MainWindow::openSettings);
+  connect(m_titleBar, &TitleBar::aboutRequested, this, &MainWindow::showAbout);
+  connect(m_titleBar, &TitleBar::quitRequested, this, &MainWindow::quitApplication);
 
   // 托盘菜单只保留「启动/停止」和「退出」，不带图标、不带快捷键
   m_actionStartCore->setMenuRole(QAction::NoRole);
@@ -438,36 +509,6 @@ void MainWindow::setupUiWiring()
     ui->btnFingerprint->setMaximumWidth(QWIDGETSIZE_MAX);
   }
   connect(ui->btnFingerprint, &QPushButton::clicked, this, &MainWindow::showMyFingerprint);
-
-  // 三道杠菜单（标题栏用系统装饰，菜单放进界面右上角）
-  ui->btnAppMenu->setIcon(QIcon(QStringLiteral(":/icons/kylin-kvm-light/actions/22/menu-hamburger.svg")));
-  connect(ui->btnAppMenu, &QPushButton::clicked, this, [this] {
-    KylinMenu menu(this);
-    auto *settings = menu.addAction(tr("设置"));
-    auto *about = menu.addAction(tr("关于"));
-    menu.addSeparator();
-    auto *quit = menu.addAction(tr("退出"));
-
-    const auto pos = ui->btnAppMenu->mapToGlobal(QPoint(0, ui->btnAppMenu->height() + 6));
-    auto *chosen = menu.exec(pos);
-    if (chosen == settings)
-      openSettings();
-    else if (chosen == about)
-      showAbout();
-    else if (chosen == quit)
-      quitApplication();
-  });
-
-  // 两个单选按钮分属两张卡片，必须用 QButtonGroup 保证互斥
-  m_modeGroup = new QButtonGroup(this);
-  m_modeGroup->setExclusive(true);
-  m_modeGroup->addButton(ui->rbModeServer);
-  m_modeGroup->addButton(ui->rbModeClient);
-
-  // 两张模式卡片：整块可点，选中态由 QSS 的 selected 属性渲染
-  ui->cardServer->installEventFilter(this);
-  ui->cardClient->installEventFilter(this);
-  ui->lineServerHost->installEventFilter(this);
 
   connect(ui->btnConfigureServer, &QPushButton::clicked, this, [this] {
     selectMode(true);
@@ -679,6 +720,23 @@ void MainWindow::pollDragState()
 
   const bool pressed = primaryButtonDown();
 
+  // 按下的一刻开始计时：跨屏之后文件管理器往往已经把拖拽取消了，
+  // 那会儿再去问 XdndSelection 会拿到空，所以拖拽过程中先把文件列表缓存下来
+  if (pressed && !m_wasPressed) {
+    m_pressTimer.start();
+    m_dragProbes = 0;
+    m_cachedDragFiles.clear();
+  }
+  m_wasPressed = pressed;
+
+  if (pressed && m_cachedDragFiles.isEmpty() && m_dragProbes < 3 &&
+      m_pressTimer.elapsed() > 150 + m_dragProbes * 250) {
+    ++m_dragProbes;
+    const auto files = draggedFiles();
+    if (!files.isEmpty())
+      m_cachedDragFiles = files;
+  }
+
   if (!canSend) {
     if (m_dragOffered) {
       m_transferServer->cancel();
@@ -689,6 +747,9 @@ void MainWindow::pollDragState()
   }
 
   if (!pressed) {
+    m_cachedDragFiles.clear();
+    m_dragProbes = 0;
+
     // 松手：如果刚才是"拖到边缘"，这一刻才真正开始传文件
     if (m_dragOffered) {
       m_transferServer->commitDrop();
@@ -708,7 +769,9 @@ void MainWindow::pollDragState()
   // 一次拖拽只探测一次：取列表要等 X 往返（最多 200ms），不能每 40ms 都来一遍
   m_dragArmed = false;
 
-  const auto files = draggedFiles();
+  auto files = m_cachedDragFiles;
+  if (files.isEmpty())
+    files = draggedFiles();
   if (files.isEmpty()) {
     handleLogLine(tr("[提示] 检测到拖拽，但没能取到文件列表（该文件管理器可能没有提供 text/uri-list）"));
     return;
@@ -737,6 +800,54 @@ void MainWindow::quitApplication()
 {
   m_forceQuit = true;
   close();
+}
+
+void MainWindow::setupResizeHandles()
+{
+  const Qt::Edges edges[] = {
+      Qt::LeftEdge | Qt::TopEdge,    Qt::TopEdge,    Qt::RightEdge | Qt::TopEdge,
+      Qt::LeftEdge,                  Qt::RightEdge,  Qt::LeftEdge | Qt::BottomEdge,
+      Qt::BottomEdge,                Qt::RightEdge | Qt::BottomEdge,
+  };
+  for (auto edge : edges)
+    m_resizeHandles << new ResizeHandle(this, edge);
+}
+
+void MainWindow::layoutResizeHandles()
+{
+  if (m_resizeHandles.size() != 8)
+    return;
+
+  const bool maximized = isMaximized() || isFullScreen();
+  const int t = 5;
+  const int w = width();
+  const int h = height();
+
+  const QRect rects[8] = {
+      QRect(0, 0, t, t),
+      QRect(t, 0, w - 2 * t, t),
+      QRect(w - t, 0, t, t),
+      QRect(0, t, t, h - 2 * t),
+      QRect(w - t, t, t, h - 2 * t),
+      QRect(0, h - t, t, t),
+      QRect(t, h - t, w - 2 * t, t),
+      QRect(w - t, h - t, t, t),
+  };
+
+  for (int i = 0; i < 8; ++i) {
+    auto *handle = m_resizeHandles.at(i);
+    handle->setVisible(!maximized);
+    if (!maximized) {
+      handle->setGeometry(rects[i]);
+      handle->raise();
+    }
+  }
+}
+
+void MainWindow::resizeEvent(QResizeEvent *event)
+{
+  QMainWindow::resizeEvent(event);
+  layoutResizeHandles();
 }
 
 void MainWindow::showMyFingerprint()
@@ -939,7 +1050,16 @@ void MainWindow::setTrayIcon()
 
 void MainWindow::handleLogLine(const QString &line)
 {
-  m_logPage->appendLine(line);
+  // core 输出的行自带 "[2026-12-03T10:11:31.452]"，GUI 自己生成的行没有，
+  // 这里统一补上同样的前缀，日志看起来才是一列
+  static const QRegularExpression timestamped(QStringLiteral("^\\[\\d{4}-\\d{2}-\\d{2}T"));
+  if (timestamped.match(line).hasMatch()) {
+    m_logPage->appendLine(line);
+    return;
+  }
+
+  const auto now = QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-ddTHH:mm:ss.zzz"));
+  m_logPage->appendLine(QStringLiteral("[%1] %2").arg(now, line));
 }
 
 void MainWindow::handleUnrecognisedClient(const QString &clientName)

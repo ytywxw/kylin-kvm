@@ -92,6 +92,8 @@ add_library(${target} STATIC
   widgets/RemoveComputerWidget.h
   widgets/StatusBar.cpp
   widgets/StatusBar.h
+  widgets/TitleBar.cpp
+  widgets/TitleBar.h
   transfer/FileTransferClient.cpp
   transfer/FileTransferClient.h
   transfer/FileTransferServer.cpp
