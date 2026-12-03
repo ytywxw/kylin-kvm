@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <QElapsedTimer>
 #include <QObject>
 #include <QStringList>
 
@@ -63,6 +64,11 @@ Q_SIGNALS:
   /// @brief 对端推过来的文件已经全部写到本机桌面
   void filesReceived(const QStringList &paths);
 
+  /// @brief 发送进度（大约每 300ms 一次）
+  void transferProgress(qint64 sent, qint64 total);
+  /// @brief 本次发送结束；ok=false 表示中途断了
+  void transferFinished(bool ok, int fileCount, qint64 bytes, int elapsedMs);
+
 private:
   void onNewConnection();
   void onReadyRead();
@@ -89,4 +95,10 @@ private:
   qint64 m_sent = 0;
   bool m_dropping = false;
   bool m_accepting = false;
+
+  // 进度统计
+  qint64 m_totalBytes = 0;
+  qint64 m_sentBytes = 0;
+  qint64 m_lastProgressAt = 0;
+  QElapsedTimer m_elapsed;
 };

@@ -540,3 +540,15 @@ MainWindow 净减 67 行（1373 → 1306），且不再依赖传输层的两个�
   容器/防火墙场景下可以和 24800 错开部署。
 - **冒烟脚本**：`scripts/smoke-test.sh`——启动 GUI → 校验 `KVMKVM HELLO` / `LIST` / 未知命令拒绝
   → 检查进程没退出。专治"功能还在但没接上线"这类回归。
+
+---
+
+## 31. 传输进度与失败提示（2026-12-04）
+
+- `FileTransferServer` / `FileTransferClient` 都加 `transferProgress(sent,total)` 与
+  `transferFinished(ok, fileCount, bytes, elapsedMs)`；进度约每 300ms 发一次，
+  断线时发 ok=false。
+- 控制器原样转发；MainWindow：
+  - 进度 → 托盘 tooltip「正在发送 x / y MB」；
+  - 成功 → 日志 `Sent N file(s), X MB in Y s` + 托盘气泡「文件已发送」；
+  - 中断 → 日志 `Sending was interrupted after X MB` + 托盘「文件发送中断」（黄色警告图标）。

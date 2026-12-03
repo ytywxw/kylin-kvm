@@ -80,6 +80,18 @@ bool FileTransferClient::sendFiles(const QStringList &paths)
 
   m_outQueue.append(paths);
   if (!m_outSending) {
+    m_outTotal = 0;
+    m_outFileCount = 0;
+    for (const auto &path : paths) {
+      const QFileInfo info(path);
+      if (info.exists()) {
+        m_outTotal += info.size();
+        ++m_outFileCount;
+      }
+    }
+    m_outSent = 0;
+    m_outLastProgressAt = 0;
+    m_outElapsed.start();
     m_outSending = true;
     pumpOut();
   }
@@ -143,6 +155,12 @@ void FileTransferClient::pumpOut()
     }
     m_socket->write(chunk);
     m_outRemaining -= chunk.size();
+    m_outSent += chunk.size();
+    const auto elapsed = m_outElapsed.elapsed();
+    if (elapsed - m_outLastProgressAt >= 300) {
+      m_outLastProgressAt = elapsed;
+      Q_EMIT transferProgress(m_outSent, m_outTotal);
+    }
   }
 
   m_socket->flush();
@@ -159,6 +177,10 @@ void FileTransferClient::finishOut(bool ok)
   m_outQueue.clear();
   m_outSending = false;
 
+  const auto sent = m_outSent;
+  const auto count = m_outFileCount;
+  const auto elapsed = int(m_outElapsed.elapsed());
+
   if (ok && m_socket && m_socket->state() == QAbstractSocket::ConnectedState) {
     m_socket->write(
         QJsonDocument(QJsonObject{{QStringLiteral("t"), QStringLiteral("end")}}).toJson(QJsonDocument::Compact)
@@ -168,6 +190,8 @@ void FileTransferClient::finishOut(bool ok)
   } else if (!ok) {
     Q_EMIT logMessage(tr("[Warning] Sending files was interrupted"));
   }
+
+  Q_EMIT transferFinished(ok, count, sent, elapsed);
 }
 
 void FileTransferClient::stop()

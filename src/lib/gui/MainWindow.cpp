@@ -520,6 +520,39 @@ void MainWindow::setupFileTransfer()
   connect(m_transfer, &FileTransferController::peerAddressKnown, this, [this](const QString &name, const QString &address) {
     m_clientIps.insert(name, address);
   });
+  connect(m_transfer, &FileTransferController::transferProgress, this, [this](qint64 sent, qint64 total) {
+    if (m_trayIcon && total > 0) {
+      m_trayIcon->setToolTip(
+          tr("正在发送 %1 / %2 MB").arg(sent / 1024.0 / 1024.0, 0, 'f', 1).arg(total / 1024.0 / 1024.0, 0, 'f', 1)
+      );
+    }
+  });
+  connect(m_transfer, &FileTransferController::transferFinished, this, [this](bool ok, int fileCount, qint64 bytes, int elapsedMs) {
+    if (m_trayIcon)
+      m_trayIcon->setToolTip(kAppDisplayName);
+
+    const auto mb = bytes / 1024.0 / 1024.0;
+    if (ok) {
+      handleLogLine(
+          tr("[Info] Sent %1 file(s), %2 MB in %3 s").arg(fileCount).arg(mb, 0, 'f', 1).arg(elapsedMs / 1000.0, 0, 'f', 1)
+      );
+      if (m_trayIcon) {
+        m_trayIcon->showMessage(
+            tr("文件已发送"), tr("已发送 %1 个文件（%2 MB）").arg(fileCount).arg(mb, 0, 'f', 1),
+            QSystemTrayIcon::Information, 4000
+        );
+      }
+    } else {
+      handleLogLine(
+          tr("[Warning] Sending was interrupted after %1 MB").arg(mb, 0, 'f', 1)
+      );
+      if (m_trayIcon) {
+        m_trayIcon->showMessage(
+            tr("文件发送中断"), tr("已发送 %1 MB 后连接断开").arg(mb, 0, 'f', 1), QSystemTrayIcon::Warning, 5000
+        );
+      }
+    }
+  });
   connect(m_transfer, &FileTransferController::filesReceived, this, [this](const QStringList &paths) {
     handleLogLine(tr("[Info] Received %1 file(s) to Desktop").arg(paths.size()));
     if (m_trayIcon) {

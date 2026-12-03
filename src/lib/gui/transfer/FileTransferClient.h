@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <QElapsedTimer>
 #include <QObject>
 #include <QStringList>
 
@@ -38,6 +39,11 @@ Q_SIGNALS:
   /// @brief 文件已经全部写到桌面
   void filesSaved(const QStringList &paths);
 
+  /// @brief 发送进度（大约每 300ms 一次）
+  void transferProgress(qint64 sent, qint64 total);
+  /// @brief 本次发送结束；ok=false 表示中途断了
+  void transferFinished(bool ok, int fileCount, qint64 bytes, int elapsedMs);
+
   void logMessage(const QString &text);
 
 private:
@@ -65,4 +71,9 @@ private:
   QFile *m_outFile = nullptr;
   qint64 m_outRemaining = 0;
   bool m_outSending = false;
+  qint64 m_outTotal = 0;
+  qint64 m_outSent = 0;
+  qint64 m_outLastProgressAt = 0;
+  int m_outFileCount = 0;
+  QElapsedTimer m_outElapsed;
 };

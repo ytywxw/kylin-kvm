@@ -124,7 +124,13 @@ void FileTransferServer::onNewConnection()
     connect(m_socket, &QTcpSocket::disconnected, this, [this, socket] {
       if (m_socket == socket)
         m_socket = nullptr;
+      const bool interrupted = m_dropping;
+      const auto fileCount = m_paths.size();
+      const auto sent = m_sentBytes;
+      const auto elapsed = int(m_elapsed.elapsed());
       resetTransfer();
+      if (interrupted)
+        Q_EMIT transferFinished(false, fileCount, sent, elapsed);
       Q_EMIT peerChanged(false);
       Q_EMIT logMessage(tr("[Info] File channel closed"));
     });
@@ -235,6 +241,15 @@ void FileTransferServer::offer(const QStringList &paths)
 
   m_paths = paths;
   m_index = -1;
+  m_totalBytes = 0;
+  for (const auto &path : paths) {
+    const QFileInfo info(path);
+    if (info.exists())
+      m_totalBytes += info.size();
+  }
+  m_sentBytes = 0;
+  m_lastProgressAt = 0;
+  m_elapsed.start();
   m_dropping = false;
 
   QJsonArray files;
@@ -290,7 +305,12 @@ void FileTransferServer::pump()
       if (m_index >= m_paths.size()) {
         sendLine(QJsonDocument(QJsonObject{{QStringLiteral("t"), QStringLiteral("end")}}).toJson(QJsonDocument::Compact));
         m_socket->flush();
+        const auto fileCount = m_paths.size();
+        const auto sent = m_sentBytes;
+        const auto elapsed = int(m_elapsed.elapsed());
         resetTransfer();
+        Q_EMIT transferProgress(sent, qMax(sent, qint64(1)));
+        Q_EMIT transferFinished(true, fileCount, sent, elapsed);
         return;
       }
 
@@ -322,6 +342,12 @@ void FileTransferServer::pump()
 
     m_socket->write(chunk);
     m_sent += chunk.size();
+    m_sentBytes += chunk.size();
+    const auto elapsed = m_elapsed.elapsed();
+    if (elapsed - m_lastProgressAt >= 300) {
+      m_lastProgressAt = elapsed;
+      Q_EMIT transferProgress(m_sentBytes, m_totalBytes);
+    }
   }
 
   m_socket->flush();

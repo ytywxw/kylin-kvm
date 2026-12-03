@@ -37,6 +37,11 @@ FileTransferController::FileTransferController(QObject *parent)
     Q_EMIT peerAddressKnown(name, address);
   });
 
+  connect(m_server, &FileTransferServer::transferProgress, this, &FileTransferController::transferProgress);
+  connect(m_server, &FileTransferServer::transferFinished, this, &FileTransferController::transferFinished);
+  connect(m_client, &FileTransferClient::transferProgress, this, &FileTransferController::transferProgress);
+  connect(m_client, &FileTransferClient::transferFinished, this, &FileTransferController::transferFinished);
+
   connect(m_client, &FileTransferClient::filesSaved, this, &FileTransferController::filesReceived);
   connect(m_server, &FileTransferServer::filesReceived, this, &FileTransferController::filesReceived);
 }

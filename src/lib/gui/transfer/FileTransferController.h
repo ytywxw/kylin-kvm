@@ -58,6 +58,11 @@ public:
 Q_SIGNALS:
   void logMessage(const QString &line);
   void filesReceived(const QStringList &paths);
+
+  /// @brief 发送进度（约每 300ms 一次）
+  void transferProgress(qint64 sent, qint64 total);
+  /// @brief 一次发送结束（ok=false 表示中断）
+  void transferFinished(bool ok, int fileCount, qint64 bytes, int elapsedMs);
   /// @brief 从对端 hello 里学到了名字和地址
   void peerAddressKnown(const QString &name, const QString &address);
 
