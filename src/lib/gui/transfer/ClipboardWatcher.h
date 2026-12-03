@@ -28,6 +28,8 @@ public:
 Q_SIGNALS:
   /// @brief 用户复制了文件（路径均为本机存在的本地文件）
   void filesCopied(const QStringList &paths);
+  /// @brief 剪贴板里有目录但被跳过（当前传输通道只支持文件）
+  void directoriesSkipped(int count);
 
 private:
   void onClipboardChanged();
