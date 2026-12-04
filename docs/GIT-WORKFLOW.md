@@ -88,4 +88,4 @@ GIT_TERMINAL_PROMPT=0 git -c credential.helper='!f() { echo username=x-access-to
   push origin develop:develop main:main
 ```
 
-首次推送记录（2026-12-04）：develop `d46ef1c85`、main `203938e26`、tag `v1.27.0-kylin1`。
+首次推送记录（2026-12-04）：develop `632c23c90`、main `b51460da6`、tag `v1.27.0-kylin1`（第一个正式版）。
