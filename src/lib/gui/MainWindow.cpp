@@ -550,8 +550,10 @@ void MainWindow::setupFileTransfer()
   // 源端：用户"复制"文件时，自动通过文件通道推给对端（对端会写进剪贴板）
   m_clipboardWatcher = new ClipboardWatcher(this);
   connect(m_clipboardWatcher, &ClipboardWatcher::filesCopied, this, [this](const QStringList &paths) {
-    if (!m_transfer || !m_transfer->canSendToPeer())
+    if (!m_transfer || !m_transfer->canSendToPeer()) {
+      qInfo("clipboard: %d item(s) copied, but no peer is available right now", int(paths.size()));
       return;
+    }
     // 同一批文件短时间内被复制多次（有些管理器会连发）时只发一次
     static QStringList lastSent;
     static qint64 lastSentAt = 0;

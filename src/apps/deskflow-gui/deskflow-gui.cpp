@@ -21,6 +21,10 @@
 #include <QApplication>
 
 #include <cstdio>
+
+#include <QDateTime>
+#include <QDir>
+#include <QFile>
 #include <QDir>
 #include <QCommandLineParser>
 #include <QLocalSocket>
@@ -48,6 +52,44 @@ const static auto kHeader = QStringLiteral("%1: %2\n").arg(kAppName, kPackageVer
 
 // 更名后配置目录从 ~/.config/Deskflow 变为 ~/.config/kylin-kvm，
 // 首次启动时做一次迁移，避免用户丢失服务端布局与设置。
+
+namespace {
+
+/// @brief 把日志同时写到文件：桌面启动的程序 stdout 进不了 journal，
+///        出问题时完全看不到线索。这里固定落到 ~/.cache/kylin-kvm/logs/。
+void installFileLogger()
+{
+  static const auto kMaxBytes = 2 * 1024 * 1024;
+  const auto dir = QDir(QDir::homePath()).filePath(QStringLiteral(".cache/kylin-kvm/logs"));
+  QDir().mkpath(dir);
+  const auto path = QDir(dir).filePath(QStringLiteral("kylin-kvm.log"));
+
+  if (QFileInfo(path).size() > kMaxBytes)
+    QFile::remove(path + QStringLiteral(".1")), QFile::rename(path, path + QStringLiteral(".1"));
+
+  static QFile *file = nullptr;
+  if (!file) {
+    file = new QFile(path);
+    if (!file->open(QIODevice::WriteOnly | QIODevice::Append))
+      return;
+  }
+
+  qInstallMessageHandler([](QtMsgType type, const QMessageLogContext &, const QString &msg) {
+    const auto level = type == QtDebugMsg ? "DEBUG" : type == QtInfoMsg ? "INFO"
+                       : type == QtWarningMsg ? "WARN" : type == QtCriticalMsg ? "ERROR" : "FATAL";
+    const auto line =
+        QStringLiteral("[%1] %2: %3\n")
+            .arg(QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-ddTHH:mm:ss.zzz")), level, msg);
+    std::fputs(line.toUtf8().constData(), stderr);
+    if (file && file->isOpen()) {
+      file->write(line.toUtf8());
+      file->flush();
+    }
+  });
+}
+
+} // namespace
+
 int main(int argc, char *argv[])
 {
   // Do not show ICC messages
@@ -72,6 +114,9 @@ int main(int argc, char *argv[])
       return 0;
     }
   }
+
+  installFileLogger();
+  qInfo("=== %s %s starting (pid %d) ===", kAppName, kPackageVersion, int(QCoreApplication::applicationPid()));
 
   QCoreApplication::setApplicationName(kAppName);
   QCoreApplication::setOrganizationName(kAppName);
