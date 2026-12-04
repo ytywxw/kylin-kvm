@@ -142,7 +142,7 @@ void FileTransferServer::onNewConnection()
       if (m_socket == socket)
         m_socket = nullptr;
       const bool interrupted = m_dropping;
-      const auto fileCount = m_paths.size();
+      const auto fileCount = m_queue.size();
       const auto sent = m_sentBytes;
       const auto elapsed = int(m_elapsed.elapsed());
       resetTransfer();
@@ -227,10 +227,21 @@ void FileTransferServer::consumeIncoming()
         m_inClipboard = true;
         m_inDir = newClipboardDir();
       }
-      const auto dir = m_inClipboard && !m_inDir.isEmpty() ? m_inDir : desktopDir();
-      const auto target = QDir(dir).filePath(name.isEmpty() ? QStringLiteral("received-file") : name);
-      const auto targetName = name.isEmpty() ? defaultFileName() : name;
-      m_inFile = new QFile(uniquePath(dir, targetName));
+      const auto root = m_inClipboard && !m_inDir.isEmpty() ? m_inDir : desktopDir();
+      // 有相对路径就按原结构落盘（目录复制），没有就当单个文件放根目录
+      const auto relative = obj.value(QStringLiteral("p")).toString();
+      QString targetPath;
+      QString targetName;
+      if (!relative.isEmpty() && isSafeRelativePath(relative)) {
+        targetPath = QDir(root).filePath(relative);
+        targetName = QFileInfo(relative).fileName();
+        QDir().mkpath(QFileInfo(targetPath).absolutePath());
+      } else {
+        targetName = name.isEmpty() ? defaultFileName() : name;
+        targetPath = QDir(root).filePath(targetName);
+      }
+      const auto target = targetPath;
+      m_inFile = new QFile(uniquePath(QFileInfo(targetPath).absolutePath(), QFileInfo(targetPath).fileName()));
       if (!m_inFile->open(QIODevice::WriteOnly)) {
         Q_EMIT logMessage(tr("[Error] Cannot write file: %1").arg(target));
         delete m_inFile;
@@ -240,6 +251,17 @@ void FileTransferServer::consumeIncoming()
       }
       m_inSaved << m_inFile->fileName();
       m_inRemaining = size;
+      continue;
+    }
+
+    if (type == QLatin1String("dir")) {
+      const auto relative = obj.value(QStringLiteral("p")).toString();
+      if (!isSafeRelativePath(relative))
+        continue;
+      const auto root = m_inClipboard && !m_inDir.isEmpty() ? m_inDir : desktopDir();
+      const auto made = QDir(root).filePath(relative);
+      QDir().mkpath(made);
+      m_inSaved << made;
       continue;
     }
 
@@ -281,31 +303,28 @@ void FileTransferServer::offer(const QStringList &paths, bool asClipboard)
     return;
   }
 
-  m_paths = paths;
+  qint64 total = 0;
+  m_queue = expandTransferEntries(paths, &total);
   m_offerClipboard = asClipboard;
   m_index = -1;
-  m_totalBytes = 0;
-  for (const auto &path : paths) {
-    const QFileInfo info(path);
-    if (info.exists())
-      m_totalBytes += info.size();
-  }
+  m_totalBytes = total;
   m_sentBytes = 0;
   m_lastProgressAt = 0;
   m_elapsed.start();
   m_dropping = false;
 
-  QJsonArray files;
-  for (const auto &path : paths) {
-    const QFileInfo info(path);
-    if (!info.exists() || !info.isFile())
-      continue;
-    files.append(QJsonObject{{QStringLiteral("n"), info.fileName()}, {QStringLiteral("s"), double(info.size())}});
-  }
-
-  if (files.isEmpty()) {
-    m_paths.clear();
+  if (m_queue.isEmpty())
     return;
+
+  // 清单里列出文件（目录通过 p 字段体现实体结构）
+  QJsonArray files;
+  for (const auto &entry : m_queue) {
+    if (entry.isDir)
+      continue;
+    files.append(
+        QJsonObject{{QStringLiteral("n"), QFileInfo(entry.relativePath).fileName()},
+                    {QStringLiteral("s"), double(entry.size)}}
+    );
   }
 
   sendLine(QJsonDocument(QJsonObject{{QStringLiteral("t"), QStringLiteral("offer")}, {QStringLiteral("files"), files}})
@@ -314,7 +333,7 @@ void FileTransferServer::offer(const QStringList &paths, bool asClipboard)
 
 void FileTransferServer::commitDrop()
 {
-  if (!hasPeer() || m_paths.isEmpty())
+  if (!hasPeer() || m_queue.isEmpty())
     return;
 
   m_dropping = true;
@@ -331,7 +350,7 @@ void FileTransferServer::resetTransfer()
     delete m_file;
     m_file = nullptr;
   }
-  m_paths.clear();
+  m_queue.clear();
   m_index = -1;
   m_fileSize = 0;
   m_sent = 0;
@@ -349,10 +368,21 @@ void FileTransferServer::pump()
   while (m_socket->bytesToWrite() < kMaxBuffered) {
     if (!m_file) {
       ++m_index;
-      if (m_index >= m_paths.size()) {
+      if (m_index < m_queue.size() && m_queue.at(m_index).isDir) {
+        // 空目录：只发一条记录，对端 mkpath
+        QJsonObject dirMsg{
+            {QStringLiteral("t"), QStringLiteral("dir")},
+            {QStringLiteral("p"), m_queue.at(m_index).relativePath},
+        };
+        if (m_offerClipboard)
+          dirMsg.insert(QStringLiteral("clip"), true);
+        sendLine(QJsonDocument(dirMsg).toJson(QJsonDocument::Compact));
+        continue;
+      }
+      if (m_index >= m_queue.size()) {
         sendLine(QJsonDocument(QJsonObject{{QStringLiteral("t"), QStringLiteral("end")}}).toJson(QJsonDocument::Compact));
         m_socket->flush();
-        const auto fileCount = m_paths.size();
+        const auto fileCount = m_queue.size();
         const auto sent = m_sentBytes;
         const auto elapsed = int(m_elapsed.elapsed());
         resetTransfer();
@@ -361,8 +391,9 @@ void FileTransferServer::pump()
         return;
       }
 
-      const QFileInfo info(m_paths.at(m_index));
-      m_file = new QFile(info.filePath());
+      const auto &entry = m_queue.at(m_index);
+      const QFileInfo info(entry.absolutePath);
+      m_file = new QFile(entry.absolutePath);
       if (!m_file->open(QIODevice::ReadOnly)) {
         delete m_file;
         m_file = nullptr;
@@ -374,6 +405,7 @@ void FileTransferServer::pump()
       QJsonObject fileMsg{
           {QStringLiteral("t"), QStringLiteral("file")},
           {QStringLiteral("n"), info.fileName()},
+          {QStringLiteral("p"), entry.relativePath},
           {QStringLiteral("s"), double(m_fileSize)},
       };
       if (m_offerClipboard)

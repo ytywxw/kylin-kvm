@@ -395,6 +395,107 @@ static void testClipboardMode()
   }
 }
 
+
+// ------------------------------------------------------------ 目录传输
+
+static void testDirectoryTransfer()
+{
+  std::printf("\n== 目录传输\n");
+
+  QTemporaryDir src;
+  QDir().mkpath(src.filePath("tree/sub"));
+  QDir().mkpath(src.filePath("tree/empty"));
+
+  auto writeFile = [](const QString &path, const QByteArray &data) {
+    QFile f(path);
+    f.open(QIODevice::WriteOnly);
+    f.write(data);
+    f.close();
+  };
+  writeFile(src.filePath("tree/a.txt"), "AAA");
+  writeFile(src.filePath("tree/sub/b.txt"), "BBBB");
+
+  qint64 total = 0;
+  int skipped = 0;
+  const auto entries = expandTransferEntries({src.filePath("tree")}, &total, &skipped);
+  CHECK(total == 7, qPrintable(QStringLiteral("总字节数 7（实际 %1）").arg(total)));
+  CHECK(entries.size() == 3, qPrintable(QStringLiteral("3 个条目（2 文件 + 1 空目录，实际 %1）").arg(entries.size())));
+  bool hasEmptyDir = false;
+  bool hasNested = false;
+  for (const auto &e : entries) {
+    if (e.isDir && e.relativePath.endsWith("empty"))
+      hasEmptyDir = true;
+    if (e.relativePath == "tree/sub/b.txt")
+      hasNested = true;
+  }
+  CHECK(hasEmptyDir, "空目录被收录");
+  CHECK(hasNested, "嵌套文件的相对路径正确");
+
+  // 相对路径安全检查
+  CHECK(isSafeRelativePath("a/b.txt"), "正常相对路径通过");
+  CHECK(!isSafeRelativePath("../etc/passwd"), ".. 被拒");
+  CHECK(!isSafeRelativePath("/etc/passwd"), "绝对路径被拒");
+  CHECK(!isSafeRelativePath("a/../b"), "中间 .. 被拒");
+
+  // 真的传一遍：服务端发目录，裸 socket 收，检查对端建出同样的结构
+  FileTransferServer server;
+  CHECK(server.start(0), "服务端监听");
+  server.setAcceptingPeers(true);
+
+  QTcpSocket peer;
+  peer.connectToHost(QHostAddress::LocalHost, server.port());
+  CHECK(peer.waitForConnected(2000), "对端连上");
+  peer.write("{\"t\":\"hello\",\"name\":\"peer\"}\n");
+  peer.flush();
+  CHECK(waitFor([&] { return server.hasPeer(); }, 3000), "握手完成");
+
+  QByteArray received;
+  QObject::connect(&peer, &QTcpSocket::readyRead, [&] { received += peer.readAll(); });
+
+  server.offer({src.filePath("tree")});
+  server.commitDrop();
+  CHECK(waitFor([&] { return received.contains("\"t\":\"end\""); }, 8000), "目录发送完成");
+  CHECK(received.contains("\"t\":\"dir\""), "空目录有独立的 dir 消息");
+  CHECK(received.contains("\"p\":\"tree/sub/b.txt\""), "嵌套文件带相对路径");
+
+  // 接收端：把一个 file+dir 写进真实暂存目录，验证落地结构
+  FileTransferServer receiver;
+  CHECK(receiver.start(0), "接收端监听");
+  receiver.setAcceptingPeers(true);
+  QTcpSocket sender;
+  sender.connectToHost(QHostAddress::LocalHost, receiver.port());
+  CHECK(sender.waitForConnected(2000), "发送端连上");
+  sender.write("{\"t\":\"hello\",\"name\":\"sender\"}\n");
+  sender.flush();
+  CHECK(waitFor([&] { return receiver.hasPeer(); }, 3000), "接收端握手完成");
+
+  QStringList staged;
+  QObject::connect(&receiver, &FileTransferServer::clipboardFilesReceived, [&](const QStringList &paths) {
+    staged = paths;
+  });
+
+  sender.write("{\"t\":\"dir\",\"p\":\"tree/empty\",\"clip\":true}\n");
+  const QByteArray payload = "nested";
+  const auto header = QStringLiteral("{\"t\":\"file\",\"n\":\"b.txt\",\"p\":\"tree/sub/b.txt\",\"s\":%1,\"clip\":true}\n")
+                          .arg(payload.size());
+  sender.write(header.toLatin1());
+  sender.write(payload);
+  sender.write("{\"t\":\"end\"}\n");
+  sender.flush();
+
+  CHECK(waitFor([&] { return staged.size() >= 2; }, 5000), "接收端报告了 2 项");
+  bool foundEmptyDir = false;
+  bool foundNestedFile = false;
+  for (const auto &p : staged) {
+    if (p.endsWith("/tree/empty"))
+      foundEmptyDir = QDir(p).exists();
+    if (p.endsWith("/tree/sub/b.txt"))
+      foundNestedFile = QFileInfo::exists(p);
+  }
+  CHECK(foundEmptyDir, "空目录被创建");
+  CHECK(foundNestedFile, "嵌套文件按相对路径落盘");
+}
+
 int main(int argc, char **argv)
 {
   QCoreApplication app(argc, argv);
@@ -403,6 +504,7 @@ int main(int argc, char **argv)
   testAcceptGate();
   testTokenGate();
   testClipboardMode();
+  testDirectoryTransfer();
   testClientAsyncSend();
   testServerSend();
 

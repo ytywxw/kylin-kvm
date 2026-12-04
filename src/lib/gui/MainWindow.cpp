@@ -548,12 +548,6 @@ void MainWindow::setupFileTransfer()
     if (m_transfer->sendToPeer(paths, true))
       handleLogLine(tr("[Info] Copied %1 item(s), sending to peer for paste").arg(paths.size()));
   });
-  connect(m_clipboardWatcher, &ClipboardWatcher::directoriesSkipped, this, [this](int count) {
-    handleLogLine(
-        tr("[Warning] %1 folder(s) copied, but folders are not supported yet — use \"Send to peer\" instead")
-            .arg(count)
-    );
-  });
 
   connect(m_transfer, &FileTransferController::transferProgress, this, [this](qint64 sent, qint64 total) {
     if (m_trayIcon && total > 0) {

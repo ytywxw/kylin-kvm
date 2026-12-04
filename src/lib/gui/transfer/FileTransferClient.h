@@ -6,6 +6,8 @@
 
 #pragma once
 
+#include "FileTransferUtils.h"
+
 #include <QElapsedTimer>
 #include <QObject>
 
@@ -80,7 +82,7 @@ private:
   QStringList m_saved;
 
   // 发送侧（反向推送）状态
-  QStringList m_outQueue;
+  QList<deskflow::gui::transfer::TransferEntry> m_outQueue;
   QFile *m_outFile = nullptr;
   qint64 m_outRemaining = 0;
   bool m_outSending = false;

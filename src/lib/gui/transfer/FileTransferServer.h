@@ -6,6 +6,8 @@
 
 #pragma once
 
+#include "FileTransferUtils.h"
+
 #include <QElapsedTimer>
 #include <QTimer>
 #include <QObject>
@@ -96,7 +98,7 @@ private:
   qint64 m_inRemaining = 0;
   QStringList m_inSaved;
 
-  QStringList m_paths;
+  QList<deskflow::gui::transfer::TransferEntry> m_queue;
   int m_index = -1;
   QFile *m_file = nullptr;
   qint64 m_fileSize = 0;

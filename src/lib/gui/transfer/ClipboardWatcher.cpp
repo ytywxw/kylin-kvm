@@ -54,7 +54,6 @@ void ClipboardWatcher::onClipboardChanged()
     return;
 
   QStringList paths;
-  int skippedDirs = 0;
   for (const auto &url : mime->urls()) {
     if (!url.isLocalFile())
       continue;
@@ -63,16 +62,10 @@ void ClipboardWatcher::onClipboardChanged()
     // 只处理真实存在的本地文件：远程 URL、纯文本路径都不算
     if (!info.exists())
       continue;
-    // 目录暂时不支持（传输协议只搬文件，见 docs），跳过但不静默
-    if (info.isDir()) {
-      ++skippedDirs;
-      continue;
-    }
+    // 目录也可以：由传输层递归展开（空目录、嵌套结构都会保留）
     paths << path;
   }
 
   if (!paths.isEmpty())
     Q_EMIT filesCopied(paths);
-  if (skippedDirs > 0)
-    Q_EMIT directoriesSkipped(skippedDirs);
 }

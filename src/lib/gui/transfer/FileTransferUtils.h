@@ -7,6 +7,7 @@
 #pragma once
 
 #include <QCryptographicHash>
+#include <functional>
 #include <QDateTime>
 #include <QStandardPaths>
 #include <QDir>
@@ -58,6 +59,87 @@ inline QByteArray fileChannelToken(const QString &fingerprint)
     return {};
   return QCryptographicHash::hash(QByteArrayLiteral("kylin-kvm-file:") + normalized.toUtf8(), QCryptographicHash::Sha256)
       .toHex();
+}
+
+/// @brief 传输队列里的一项：文件或空目录
+struct TransferEntry
+{
+  QString absolutePath;  ///< 本机绝对路径（读文件用）
+  QString relativePath;  ///< 对端落盘用的相对路径，如 "photos/2024/a.jpg"
+  qint64 size = 0;
+  bool isDir = false;
+};
+
+/// @brief 相对路径安全检查：不能是绝对路径、不能含 ..
+inline bool isSafeRelativePath(const QString &relative)
+{
+  if (relative.isEmpty() || QDir::isAbsolutePath(relative) || relative.startsWith(QLatin1Char('/')))
+    return false;
+  for (const auto &part : relative.split(QLatin1Char('/'))) {
+    if (part == QLatin1String("..") || part == QLatin1String("."))
+      return false;
+  }
+  return true;
+}
+
+/// @brief 把一批路径展开成传输队列：文件原样，目录递归（含空目录），符号链接跳过
+/// @param totalBytes 输出：所有文件的总字节数（进度条要用）
+/// @param skipped 输出：被跳过的项数（符号链接、读不了的等）
+inline QList<TransferEntry> expandTransferEntries(
+    const QStringList &paths, qint64 *totalBytes = nullptr, int *skipped = nullptr, int maxEntries = 20000
+)
+{
+  QList<TransferEntry> entries;
+  qint64 total = 0;
+  int skip = 0;
+
+  std::function<void(const QString &, const QString &, int)> walk = [&](const QString &absolute,
+                                                                       const QString &relative, int depth) {
+    if (entries.size() >= maxEntries || depth > 32) {
+      ++skip;
+      return;
+    }
+
+    const QFileInfo info(absolute);
+    if (info.isSymLink()) {  // 跟随容易成环，统一跳过
+      ++skip;
+      return;
+    }
+
+    if (info.isDir()) {
+      const auto children = QDir(absolute).entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden);
+      if (children.isEmpty()) {
+        entries.append({absolute, relative, 0, true});  // 空目录也要传，否则对端缺层
+        return;
+      }
+      for (const auto &child : children)
+        walk(child.absoluteFilePath(), relative + QLatin1Char('/') + child.fileName(), depth + 1);
+      return;
+    }
+
+    if (!info.isFile() || !info.isReadable()) {
+      ++skip;
+      return;
+    }
+
+    entries.append({absolute, relative, info.size(), false});
+    total += info.size();
+  };
+
+  for (const auto &path : paths) {
+    const QFileInfo info(path);
+    if (!info.exists()) {
+      ++skip;
+      continue;
+    }
+    walk(path, info.fileName(), 0);
+  }
+
+  if (totalBytes)
+    *totalBytes = total;
+  if (skipped)
+    *skipped = skip;
+  return entries;
 }
 
 /// @brief 剪贴板粘贴用的暂存根目录：~/.cache/kylin-kvm/clipboard
