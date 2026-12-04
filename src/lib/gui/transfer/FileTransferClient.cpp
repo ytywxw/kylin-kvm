@@ -226,6 +226,9 @@ void FileTransferClient::pumpOut()
 
 void FileTransferClient::finishOut(bool ok)
 {
+  // 没在发东西的时候断线（重连、服务端重启）不该报"发送中断"
+  const bool wasActive = m_outSending || m_outFile != nullptr || !m_outQueue.isEmpty();
+
   if (m_outFile) {
     m_outFile->close();
     delete m_outFile;
@@ -236,6 +239,12 @@ void FileTransferClient::finishOut(bool ok)
   m_outSending = false;
   if (m_outPump)
     m_outPump->stop();
+
+  if (!wasActive) {
+    m_outSent = 0;
+    m_outFileCount = 0;
+    return;
+  }
 
   const auto sent = m_outSent;
   const auto count = m_outFileCount;

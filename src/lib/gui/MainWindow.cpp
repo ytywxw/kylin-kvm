@@ -538,6 +538,14 @@ void MainWindow::setupFileTransfer()
   connect(m_transfer, &FileTransferController::logMessage, this, &MainWindow::handleLogLine);
   connect(m_transfer, &FileTransferController::peerAddressKnown, this, [this](const QString &name, const QString &address) {
     m_clientIps.insert(name, address);
+    // 文件通道握手成功 = 这台机器确实在线。主程序如果是在客户端连上之后才启动，
+    // core 不会补发"客户端已连接"事件，菜单就会显示"没有已连接的电脑"。
+    if (!name.isEmpty() && !m_connectedClients.contains(name)) {
+      m_connectedClients << name;
+      if (m_transfer)
+        m_transfer->setConnectedClients(m_connectedClients);
+      m_statusBar->setServerClients(m_connectedClients);
+    }
   });
   // 源端：用户"复制"文件时，自动通过文件通道推给对端（对端会写进剪贴板）
   m_clipboardWatcher = new ClipboardWatcher(this);
@@ -1300,7 +1308,14 @@ void MainWindow::serverClientsChanged(const QStringList &clients)
 
 void MainWindow::onGuiSocketConnection()
 {
-  while (auto *socket = m_guiDupeChecker->nextPendingConnection()) {
+  // 两个监听端口（新名 + 兼容旧名）共用这个处理函数，
+  // 所以必须问 sender() 是谁，不能固定用 m_guiDupeChecker——
+  // 否则走旧 socket 的插件连接会一直没人应答（表现是右键菜单卡住/为空）。
+  auto *server = qobject_cast<QLocalServer *>(sender());
+  if (!server)
+    server = m_guiDupeChecker;
+
+  while (auto *socket = server->nextPendingConnection()) {
     connect(socket, &QLocalSocket::readyRead, this, [this, socket] {
       const auto text = QString::fromUtf8(socket->readAll()).trimmed();
       if (text.isEmpty())

@@ -19,6 +19,8 @@
 #include "gui/StyleUtils.h"
 
 #include <QApplication>
+
+#include <cstdio>
 #include <QDir>
 #include <QCommandLineParser>
 #include <QLocalSocket>
@@ -60,6 +62,16 @@ int main(int argc, char *argv[])
   if (QT_VERSION < QT_VERSION_CHECK(6, 10, 0))
     deskflow::platform::setAppId();
 #endif
+
+  // --version / -v 必须在建 QApplication 之前处理：
+  // 没有图形会话（SSH、无 DISPLAY）时 Qt 会在 init_platform 里直接 qFatal 崩掉。
+  for (int i = 1; i < argc; ++i) {
+    const auto arg = QLatin1String(argv[i]);
+    if (arg == QLatin1String("--version") || arg == QLatin1String("-v")) {
+      std::printf("%s %s\n", kAppName, kPackageVersion);
+      return 0;
+    }
+  }
 
   QCoreApplication::setApplicationName(kAppName);
   QCoreApplication::setOrganizationName(kAppName);
