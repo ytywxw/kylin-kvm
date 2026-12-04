@@ -37,16 +37,23 @@ FileTransferClient::FileTransferClient(QObject *parent) : QObject(parent), m_soc
         {QStringLiteral("t"), QStringLiteral("hello")},
         {QStringLiteral("name"), QHostInfo::localHostName()},
     };
+    qInfo("file-channel: connected to %s:%d, token=%s", qPrintable(m_host), int(m_port),
+          m_token.isEmpty() ? "empty" : "set");
     if (!m_token.isEmpty())
       helloObj.insert(QStringLiteral("token"), QString::fromLatin1(m_token));
     const auto hello = QJsonDocument(helloObj).toJson(QJsonDocument::Compact);
     m_socket->write(hello);
     m_socket->write("\n");
   });
-  connect(m_socket, &QAbstractSocket::errorOccurred, this, [this] {
+  connect(m_socket, &QAbstractSocket::errorOccurred, this, [this](QAbstractSocket::SocketError err) {
+    qInfo(
+        "file-channel: connect failed (%d: %s) host=%s port=%d token=%s", int(err),
+        qPrintable(m_socket->errorString()), qPrintable(m_host), int(m_port), m_token.isEmpty() ? "empty" : "set"
+    );
     scheduleRetry();
   });
   connect(m_socket, &QTcpSocket::disconnected, this, [this] {
+    qInfo("file-channel: disconnected (client)");
     finishOut(false);
     scheduleRetry();
   });

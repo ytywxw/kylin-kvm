@@ -926,6 +926,7 @@ void MainWindow::handleLogLine(const QString &line)
   static const QRegularExpression timestamped(QStringLiteral("^\\[\\d{4}-\\d{2}-\\d{2}T"));
   if (timestamped.match(line).hasMatch()) {
     m_logPage->appendLine(line);
+    qInfo("%s", qPrintable(line));   // 也要进文件日志
     return;
   }
 
