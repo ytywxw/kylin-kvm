@@ -50,22 +50,47 @@ void ClipboardWatcher::onClipboardChanged()
     return;
 
   const auto *mime = clipboard->mimeData();
-  if (!mime || !mime->hasUrls())
+  if (!mime)
     return;
 
+  QStringList uris;
+  if (mime->hasUrls()) {
+    for (const auto &url : mime->urls())
+      uris << url.toString();
+  } else if (mime->hasFormat(QStringLiteral("x-special/gnome-copied-files"))) {
+    // peony / Nautilus 系的文件管理器有时只提供这个格式：
+    // 第一行是 copy/cut，后面每行一个 file:// URI
+    const auto raw = QString::fromUtf8(mime->data(QStringLiteral("x-special/gnome-copied-files")));
+    const auto lines = raw.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+    for (const auto &line : lines) {
+      const auto trimmed = line.trimmed();
+      if (trimmed.startsWith(QLatin1String("file://")))
+        uris << trimmed;
+    }
+  } else if (mime->hasFormat(QStringLiteral("x-special/kde-copied-files"))) {
+    const auto raw = QString::fromUtf8(mime->data(QStringLiteral("x-special/kde-copied-files")));
+    for (const auto &line : raw.split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
+      const auto trimmed = line.trimmed();
+      if (trimmed.startsWith(QLatin1String("/")))
+        uris << QLatin1String("file://") + trimmed;
+    }
+  }
+
   QStringList paths;
-  for (const auto &url : mime->urls()) {
+  for (const auto &uri : uris) {
+    const QUrl url(uri);
     if (!url.isLocalFile())
       continue;
     const auto path = url.toLocalFile();
-    const QFileInfo info(path);
     // 只处理真实存在的本地文件：远程 URL、纯文本路径都不算
-    if (!info.exists())
+    if (!QFileInfo::exists(path))
       continue;
     // 目录也可以：由传输层递归展开（空目录、嵌套结构都会保留）
     paths << path;
   }
 
-  if (!paths.isEmpty())
+  if (!paths.isEmpty()) {
+    qInfo("clipboard: %d item(s) picked up, first=%s", int(paths.size()), qPrintable(paths.first()));
     Q_EMIT filesCopied(paths);
+  }
 }
