@@ -98,6 +98,8 @@ Q_SIGNALS:
   void connectionRefused(deskflow::core::ConnectionRefusal reason);
   void retryIn(int seconds);
   void peerFingerprint(const QString &fingerprint);
+  /// @brief core 起不来（端口被占、参数错误等），reason 是给用户看的原因
+  void startFailed(const QString &reason);
   void missingKeyboardLayouts(const QString &layouts);
 
 private Q_SLOTS:

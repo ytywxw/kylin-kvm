@@ -18,6 +18,9 @@
 
 #include <QCoreApplication>
 #include <QDir>
+#include <QHostAddress>
+#include <QTcpServer>
+#include <QThread>
 #include <QFile>
 #include <QMetaEnum>
 #include <QMutexLocker>
@@ -170,6 +173,50 @@ void CoreProcess::checkExistingProcess()
   client->connectToServer();
 }
 
+#if defined(Q_OS_LINUX)
+namespace {
+
+/// @brief 端口是否已经有人监听
+bool isPortBusy(quint16 port)
+{
+  QTcpServer probe;
+  const bool bound = probe.listen(QHostAddress::Any, port);
+  if (bound)
+    probe.close();
+  return !bound;
+}
+
+/// @brief 清掉上次残留的 core（它占着端口，新 core 会 "cannot bind address" 直接退出）
+int killStaleCores()
+{
+  int killed = 0;
+  QDir proc(QStringLiteral("/proc"));
+  for (const auto &entry : proc.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+    bool ok = false;
+    entry.toInt(&ok);
+    if (!ok)
+      continue;
+    QFile comm(proc.filePath(entry + QStringLiteral("/comm")));
+    if (!comm.open(QIODevice::ReadOnly))
+      continue;
+    if (comm.readAll().trimmed() != QByteArrayLiteral("kylin-kvm-core"))
+      continue;
+    QFile cmdline(proc.filePath(entry + QStringLiteral("/cmdline")));
+    if (!cmdline.open(QIODevice::ReadOnly))
+      continue;
+    if (!cmdline.readAll().contains("/kylin-kvm/bin/kylin-kvm-core"))
+      continue;
+    if (::kill(entry.toInt(), SIGTERM) == 0) {
+      ++killed;
+      qInfo("killed stale core process %s", qPrintable(entry));
+    }
+  }
+  return killed;
+}
+
+} // namespace
+#endif
+
 void CoreProcess::onProcessFinished(int exitCode, QProcess::ExitStatus)
 {
   using enum ProcessState;
@@ -186,6 +233,7 @@ void CoreProcess::onProcessFinished(int exitCode, QProcess::ExitStatus)
       return;
     }
     qWarning("desktop process exited with code: %d", exitCode);
+    Q_EMIT startFailed(tr("服务启动失败（退出码 %1），请检查端口是否被占用").arg(exitCode));
     return;
   }
 
@@ -230,6 +278,18 @@ void CoreProcess::startForegroundProcess(const QStringList &args)
     // so ensure the os also kills the core when that happens to the gui.
     prctl(PR_SET_PDEATHSIG, SIGTERM);
   });
+#endif
+
+#if defined(Q_OS_LINUX)
+  // 上一次的 core 如果还活着（比如 GUI 被强杀、PDEATHSIG 没生效），
+  // 它会占着监听端口，新 core 直接 "cannot bind address" 退出——
+  // 用户看到的就是"程序在，但什么都不工作"。启动前先清掉。
+  if (const auto port = Settings::value(Settings::Core::Port).toInt(); port > 0 && isPortBusy(quint16(port))) {
+    const auto killed = killStaleCores();
+    qInfo("port %d busy before start, killed %d stale core(s)", port, killed);
+    if (killed > 0)
+      QThread::msleep(300); // 给它一点时间释放端口
+  }
 #endif
 
   m_process->start(m_appPath, args);

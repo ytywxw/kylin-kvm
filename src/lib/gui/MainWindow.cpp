@@ -298,6 +298,16 @@ void MainWindow::connectSlots()
 
   connect(&m_coreProcess, &CoreProcess::error, this, &MainWindow::coreProcessError);
   connect(&m_coreProcess, &CoreProcess::logLine, this, &MainWindow::handleLogLine);
+
+  // core 起不来（端口被占等）：必须让用户看见，否则界面看着正常、功能全废
+  connect(&m_coreProcess, &CoreProcess::startFailed, this, [this](const QString &reason) {
+    handleLogLine(tr("[Error] %1").arg(reason));
+    m_actionStartCore->setVisible(true);
+    m_actionStopCore->setVisible(false);
+    if (m_trayIcon) {
+      m_trayIcon->showMessage(tr("跨屏键鼠服务未启动"), reason, QSystemTrayIcon::Warning, 8000);
+    }
+  });
   connect(
       &m_coreProcess, &CoreProcess::processStateChanged, this, &MainWindow::coreProcessStateChanged,
       Qt::QueuedConnection
