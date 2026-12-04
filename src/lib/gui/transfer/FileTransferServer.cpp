@@ -5,6 +5,9 @@
  */
 
 #include "FileTransferServer.h"
+
+#include <QPointer>
+#include <thread>
 #include "FileTransferUtils.h"
 
 using namespace deskflow::gui::transfer;
@@ -317,20 +320,59 @@ void FileTransferServer::offer(const QStringList &paths, bool asClipboard)
     return;
   }
 
-  qint64 total = 0;
-  m_queue = expandTransferEntries(paths, &total);
+  if (m_dropping || m_expanding) {
+    Q_EMIT logMessage(tr("[Warning] A transfer is already running, please retry later"));
+    return;
+  }
   m_offerClipboard = asClipboard;
+  m_dropPending = false;
+  beginOffer(paths, asClipboard);
+}
+
+void FileTransferServer::beginOffer(const QStringList &paths, bool asClipboard)
+{
+  // 目录可能很大（几万个文件），展开放在后台线程，避免卡住界面
+  m_expanding = true;
+  QPointer<FileTransferServer> guard(this);
+  std::thread([guard, paths, asClipboard] {
+    qint64 total = 0;
+    int skipped = 0;
+    int links = 0;
+    const auto queue = expandTransferEntries(paths, &total, &skipped, &links);
+    if (!guard)
+      return;
+    QMetaObject::invokeMethod(
+        guard,
+        [guard, queue, total, skipped, links, asClipboard] {
+          if (guard)
+            guard->onExpanded(queue, total, links, skipped);
+        },
+        Qt::QueuedConnection
+    );
+  }).detach();
+}
+
+void FileTransferServer::onExpanded(
+    const QList<deskflow::gui::transfer::TransferEntry> &queue, qint64 total, int skippedLinks, int skipped
+)
+{
+  m_expanding = false;
+
+  if (skippedLinks > 0)
+    Q_EMIT logMessage(tr("[Warning] Skipped %1 symbolic link(s)").arg(skippedLinks));
+  if (skipped > skippedLinks)
+    Q_EMIT logMessage(tr("[Warning] Skipped %1 unreadable item(s)").arg(skipped - skippedLinks));
+
+  m_queue = queue;
   m_index = -1;
   m_totalBytes = total;
   m_sentBytes = 0;
   m_lastProgressAt = 0;
   m_elapsed.start();
-  m_dropping = false;
 
   if (m_queue.isEmpty())
     return;
 
-  // 清单里列出文件（目录通过 p 字段体现实体结构）
   QJsonArray files;
   for (const auto &entry : m_queue) {
     if (entry.isDir)
@@ -343,10 +385,20 @@ void FileTransferServer::offer(const QStringList &paths, bool asClipboard)
 
   sendLine(QJsonDocument(QJsonObject{{QStringLiteral("t"), QStringLiteral("offer")}, {QStringLiteral("files"), files}})
                .toJson(QJsonDocument::Compact));
+
+  // 展开期间就按下了"松手"（commitDrop）
+  if (m_dropPending) {
+    m_dropPending = false;
+    commitDrop();
+  }
 }
 
 void FileTransferServer::commitDrop()
 {
+  if (m_expanding) {
+    m_dropPending = true;  // 等展开完再真正开始
+    return;
+  }
   if (!hasPeer() || m_queue.isEmpty())
     return;
 

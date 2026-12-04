@@ -86,6 +86,8 @@ private:
   void pump();
   void sendLine(const QByteArray &json);
   void resetTransfer();
+  void beginOffer(const QStringList &paths, bool asClipboard);
+  void onExpanded(const QList<deskflow::gui::transfer::TransferEntry> &queue, qint64 total, int skippedLinks, int skipped);
 
   QTcpServer *m_server = nullptr;
   QTcpSocket *m_socket = nullptr;
@@ -107,6 +109,8 @@ private:
   bool m_accepting = false;
   QByteArray m_expectedToken;
   bool m_offerClipboard = false;
+  bool m_expanding = false;      ///< 正在后台展开目录
+  bool m_dropPending = false;    ///< 展开期间收到了 commitDrop
   bool m_inClipboard = false;
   QString m_inDir;
   QStringList m_inTops;  ///< 顶层条目（相对路径无 '/'），剪贴板只引用这些

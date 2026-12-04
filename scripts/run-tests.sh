@@ -26,7 +26,7 @@ g++ -std=c++17 -fPIC -O1 \
   "$OUT/moc_FileTransferClient.cpp" \
   -I "$SRC/src/lib/gui" -I "$SRC/src/lib" \
   -I "$QT/include" -I "$QT/include/QtCore" -I "$QT/include/QtNetwork" \
-  -L "$QT/lib" -lQt6Network -lQt6Core \
+  -L "$QT/lib" -lQt6Network -lQt6Core -pthread \
   -o "$OUT/transfer_selftest"
 
 echo "== 运行"

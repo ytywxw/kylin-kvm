@@ -64,12 +64,14 @@ private:
   void handleControlLine(const QByteArray &line);
   void closeCurrentFile();
   void pumpOut();
+  void beginSend(const QStringList &paths, bool asClipboard);
   void finishOut(bool ok);
 
   QTcpSocket *m_socket = nullptr;
   QByteArray m_buffer;
   QByteArray m_token;
   bool m_outClipboard = false;
+  bool m_expanding = false;
   bool m_inClipboard = false;
   QString m_inDir;
   QStringList m_inTops;  ///< 顶层条目，剪贴板只引用这些

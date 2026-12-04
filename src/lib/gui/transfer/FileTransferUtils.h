@@ -86,12 +86,14 @@ inline bool isSafeRelativePath(const QString &relative)
 /// @param totalBytes 输出：所有文件的总字节数（进度条要用）
 /// @param skipped 输出：被跳过的项数（符号链接、读不了的等）
 inline QList<TransferEntry> expandTransferEntries(
-    const QStringList &paths, qint64 *totalBytes = nullptr, int *skipped = nullptr, int maxEntries = 20000
+    const QStringList &paths, qint64 *totalBytes = nullptr, int *skipped = nullptr, int *skippedLinks = nullptr,
+    int maxEntries = 20000
 )
 {
   QList<TransferEntry> entries;
   qint64 total = 0;
   int skip = 0;
+  int skipLinks = 0;
 
   std::function<void(const QString &, const QString &, int)> walk = [&](const QString &absolute,
                                                                        const QString &relative, int depth) {
@@ -103,6 +105,7 @@ inline QList<TransferEntry> expandTransferEntries(
     const QFileInfo info(absolute);
     if (info.isSymLink()) {  // 跟随容易成环，统一跳过
       ++skip;
+      ++skipLinks;
       return;
     }
 
@@ -139,6 +142,8 @@ inline QList<TransferEntry> expandTransferEntries(
     *totalBytes = total;
   if (skipped)
     *skipped = skip;
+  if (skippedLinks)
+    *skippedLinks = skipLinks;
   return entries;
 }
 

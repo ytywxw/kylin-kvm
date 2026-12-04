@@ -5,6 +5,9 @@
  */
 
 #include "FileTransferClient.h"
+
+#include <QPointer>
+#include <thread>
 #include "FileTransferUtils.h"
 
 using namespace deskflow::gui::transfer;
@@ -89,19 +92,53 @@ bool FileTransferClient::sendFiles(const QStringList &paths, bool asClipboard)
   if (!isConnected() || paths.isEmpty())
     return false;
 
-  m_outQueue = expandTransferEntries(paths, &m_outTotal);
-  if (!m_outSending) {
-    m_outClipboard = asClipboard;
-    m_outFileCount = m_outQueue.size();
-    m_outSent = 0;
-    m_outLastProgressAt = 0;
-    m_outElapsed.start();
-    m_outSending = true;
-    Q_EMIT transferProgress(0, m_outTotal);
-    m_outPump->start();
-    pumpOut();
+  if (m_outSending) {
+    // 已经在发了：这一批先不接，避免和进行中的传输抢同一个队列
+    Q_EMIT logMessage(tr("[Warning] A transfer is already running, please retry later"));
+    return false;
   }
+  beginSend(paths, asClipboard);
   return true;
+}
+
+void FileTransferClient::beginSend(const QStringList &paths, bool asClipboard)
+{
+  // 目录可能在几万个文件量级，展开放到后台线程，避免卡住界面
+  m_expanding = true;
+  m_outSending = true;
+  m_outClipboard = asClipboard;
+  QPointer<FileTransferClient> guard(this);
+  std::thread([guard, paths] {
+    qint64 total = 0;
+    int skipped = 0;
+    int links = 0;
+    const auto queue = expandTransferEntries(paths, &total, &skipped, &links);
+    if (!guard)
+      return;
+    QMetaObject::invokeMethod(
+        guard,
+        [guard, queue, total, skipped, links] {
+          if (!guard)
+            return;
+          auto *self = guard.data();
+          self->m_expanding = false;
+          if (links > 0)
+            Q_EMIT self->logMessage(tr("[Warning] Skipped %1 symbolic link(s)").arg(links));
+          if (skipped > links)
+            Q_EMIT self->logMessage(tr("[Warning] Skipped %1 unreadable item(s)").arg(skipped - links));
+          self->m_outQueue = queue;
+          self->m_outTotal = total;
+          self->m_outFileCount = queue.size();
+          self->m_outSent = 0;
+          self->m_outLastProgressAt = 0;
+          self->m_outElapsed.start();
+          Q_EMIT self->transferProgress(0, self->m_outTotal);
+          self->m_outPump->start();
+          self->pumpOut();
+        },
+        Qt::QueuedConnection
+    );
+  }).detach();
 }
 
 void FileTransferClient::pumpOut()

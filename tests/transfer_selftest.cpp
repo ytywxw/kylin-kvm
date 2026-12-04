@@ -437,6 +437,20 @@ static void testDirectoryTransfer()
   CHECK(!isSafeRelativePath("/etc/passwd"), "绝对路径被拒");
   CHECK(!isSafeRelativePath("a/../b"), "中间 .. 被拒");
 
+  // 符号链接：跳过并计数（对端不会收到一个空壳）
+  QTemporaryDir linkDir;
+  QFile target(linkDir.filePath("real.txt"));
+  target.open(QIODevice::WriteOnly);
+  target.write("real");
+  target.close();
+  QFile::link(linkDir.filePath("real.txt"), linkDir.filePath("alias.txt"));
+  qint64 linkTotal = 0;
+  int linkSkipped = 0;
+  int linkCount = 0;
+  const auto linkEntries = expandTransferEntries({linkDir.path()}, &linkTotal, &linkSkipped, &linkCount);
+  CHECK(linkCount == 1, qPrintable(QStringLiteral("识别出 1 个符号链接（实际 %1）").arg(linkCount)));
+  CHECK(linkEntries.size() == 1, "符号链接没有进入传输队列");
+
   // 真的传一遍：服务端发目录，裸 socket 收，检查对端建出同样的结构
   FileTransferServer server;
   CHECK(server.start(0), "服务端监听");
@@ -495,6 +509,50 @@ static void testDirectoryTransfer()
   }
 }
 
+
+// -------------------------------------------------- 大目录不阻塞（异步展开）
+
+static void testLargeDirectoryDoesNotBlock()
+{
+  std::printf("\n== 大目录不阻塞\n");
+
+  QTemporaryDir root;
+  QDir().mkpath(root.filePath("big"));
+  for (int i = 0; i < 40; ++i) {
+    const auto sub = root.filePath(QStringLiteral("big/d%1").arg(i));
+    QDir().mkpath(sub);
+    for (int j = 0; j < 50; ++j) {
+      QFile f(QDir(sub).filePath(QStringLiteral("f%1.txt").arg(j)));
+      f.open(QIODevice::WriteOnly);
+      f.write("x");
+      f.close();
+    }
+  }
+
+  FileTransferServer server;
+  server.start(0);
+  server.setAcceptingPeers(true);
+  QTcpSocket peer;
+  peer.connectToHost(QHostAddress::LocalHost, server.port());
+  peer.waitForConnected(2000);
+  peer.write("{\"t\":\"hello\",\"name\":\"peer\"}\n");
+  peer.flush();
+  CHECK(waitFor([&] { return server.hasPeer(); }, 3000), "握手完成");
+
+  QElapsedTimer timer;
+  timer.start();
+  server.offer({root.filePath("big")});
+  const auto offerMs = timer.elapsed();
+  CHECK(offerMs < 50, qPrintable(QStringLiteral("2000 个文件的目录，offer 立刻返回（%1 ms）").arg(offerMs)));
+
+  bool finished = false;
+  QObject::connect(&server, &FileTransferServer::transferFinished, [&](bool, int, qint64, int) {
+    finished = true;
+  });
+  server.commitDrop();
+  CHECK(waitFor([&] { return finished; }, 30000), "异步展开后仍能完成发送");
+}
+
 int main(int argc, char **argv)
 {
   QCoreApplication app(argc, argv);
@@ -504,6 +562,7 @@ int main(int argc, char **argv)
   testTokenGate();
   testClipboardMode();
   testDirectoryTransfer();
+  testLargeDirectoryDoesNotBlock();
   testClientAsyncSend();
   testServerSend();
 
