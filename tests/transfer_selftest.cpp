@@ -451,6 +451,28 @@ static void testDirectoryTransfer()
   CHECK(linkCount == 1, qPrintable(QStringLiteral("识别出 1 个符号链接（实际 %1）").arg(linkCount)));
   CHECK(linkEntries.size() == 1, "符号链接没有进入传输队列");
 
+  // 真发一次，确认日志里会提示跳过了软链
+  FileTransferServer srv;
+  srv.start(0);
+  srv.setAcceptingPeers(true);
+  QTcpSocket p2;
+  p2.connectToHost(QHostAddress::LocalHost, srv.port());
+  p2.waitForConnected(2000);
+  p2.write("{\"t\":\"hello\",\"name\":\"peer\"}\n");
+  p2.flush();
+  CHECK(waitFor([&] { return srv.hasPeer(); }, 3000), "握手完成（软链用例）");
+
+  QStringList logs;
+  QObject::connect(&srv, &FileTransferServer::logMessage, [&](const QString &line) { logs << line; });
+  srv.offer({linkDir.path()});
+  CHECK(waitFor([&] { return !logs.isEmpty(); }, 5000), "收到日志");
+  bool warned = false;
+  for (const auto &line : logs) {
+    if (line.contains(QLatin1String("symbolic link")))
+      warned = true;
+  }
+  CHECK(warned, qPrintable(QStringLiteral("日志里提示跳过软链：%1").arg(logs.join(" | "))));
+
   // 真的传一遍：服务端发目录，裸 socket 收，检查对端建出同样的结构
   FileTransferServer server;
   CHECK(server.start(0), "服务端监听");
