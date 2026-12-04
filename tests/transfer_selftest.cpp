@@ -483,17 +483,16 @@ static void testDirectoryTransfer()
   sender.write("{\"t\":\"end\"}\n");
   sender.flush();
 
-  CHECK(waitFor([&] { return staged.size() >= 2; }, 5000), "接收端报告了 2 项");
-  bool foundEmptyDir = false;
-  bool foundNestedFile = false;
-  for (const auto &p : staged) {
-    if (p.endsWith("/tree/empty"))
-      foundEmptyDir = QDir(p).exists();
-    if (p.endsWith("/tree/sub/b.txt"))
-      foundNestedFile = QFileInfo::exists(p);
+  CHECK(waitFor([&] { return !staged.isEmpty(); }, 5000), "接收端报告了落地项");
+  CHECK(staged.size() == 1, qPrintable(QStringLiteral("剪贴板只引用顶层 1 项（实际 %1）").arg(staged.size())));
+  if (!staged.isEmpty()) {
+    const auto top = staged.first();
+    CHECK(top.endsWith("/tree"), qPrintable(QStringLiteral("顶层是 tree 目录：%1").arg(top)));
+    CHECK(QDir(top + "/empty").exists(), "空目录被创建");
+    CHECK(QFileInfo::exists(top + "/sub/b.txt"), "嵌套文件按相对路径落盘");
+    QFile nested(top + "/sub/b.txt");
+    Q_UNUSED(nested);
   }
-  CHECK(foundEmptyDir, "空目录被创建");
-  CHECK(foundNestedFile, "嵌套文件按相对路径落盘");
 }
 
 int main(int argc, char **argv)

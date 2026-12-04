@@ -250,6 +250,10 @@ void FileTransferServer::consumeIncoming()
         continue;
       }
       m_inSaved << m_inFile->fileName();
+      if (!relative.isEmpty() && !relative.contains(QLatin1Char('/')))
+        m_inTops << m_inFile->fileName();
+      else if (relative.isEmpty())
+        m_inTops << m_inFile->fileName();
       m_inRemaining = size;
       continue;
     }
@@ -258,10 +262,17 @@ void FileTransferServer::consumeIncoming()
       const auto relative = obj.value(QStringLiteral("p")).toString();
       if (!isSafeRelativePath(relative))
         continue;
+      // 只有目录的传输（例如复制空目录）也要落到暂存目录，不能掉到桌面
+      if (obj.value(QStringLiteral("clip")).toBool() && m_inDir.isEmpty()) {
+        m_inClipboard = true;
+        m_inDir = newClipboardDir();
+      }
       const auto root = m_inClipboard && !m_inDir.isEmpty() ? m_inDir : desktopDir();
       const auto made = QDir(root).filePath(relative);
       QDir().mkpath(made);
       m_inSaved << made;
+      if (!relative.contains(QLatin1Char('/')))
+        m_inTops << made;
       continue;
     }
 
@@ -273,8 +284,10 @@ void FileTransferServer::consumeIncoming()
       }
       if (!m_inSaved.isEmpty()) {
         if (m_inClipboard) {
-          Q_EMIT logMessage(tr("[Info] Received %1 file(s) for clipboard").arg(m_inSaved.size()));
-          Q_EMIT clipboardFilesReceived(m_inSaved);
+          Q_EMIT logMessage(tr("[Info] Received %1 item(s) for clipboard").arg(m_inSaved.size()));
+          const auto rootDir = m_inDir.isEmpty() ? desktopDir() : m_inDir;
+          const auto tops = topLevelPaths(rootDir, m_inSaved);
+          Q_EMIT clipboardFilesReceived(tops.isEmpty() ? m_inSaved : tops);
         } else {
           Q_EMIT logMessage(tr("[Info] Received %1 file(s) from peer").arg(m_inSaved.size()));
           Q_EMIT filesReceived(m_inSaved);
@@ -284,6 +297,7 @@ void FileTransferServer::consumeIncoming()
       m_inRemaining = 0;
       m_inClipboard = false;
       m_inDir.clear();
+      m_inTops.clear();
     }
   }
 }

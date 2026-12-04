@@ -142,6 +142,24 @@ inline QList<TransferEntry> expandTransferEntries(
   return entries;
 }
 
+
+/// @brief 从一批落地路径里取出"顶层项"（第一条路径段），剪贴板只引用这些，
+///        否则粘贴时会把目录内容和平铺的文件混在一起。
+inline QStringList topLevelPaths(const QString &root, const QStringList &saved)
+{
+  QStringList tops;
+  for (const auto &path : saved) {
+    const auto rel = QDir(root).relativeFilePath(path);
+    if (rel.isEmpty() || rel.startsWith(QLatin1String("..")))
+      continue;
+    const auto first = rel.section(QLatin1Char('/'), 0, 0);
+    const auto top = QDir(root).filePath(first);
+    if (!tops.contains(top))
+      tops << top;
+  }
+  return tops;
+}
+
 /// @brief 剪贴板粘贴用的暂存根目录：~/.cache/kylin-kvm/clipboard
 inline QString clipboardRootDir()
 {

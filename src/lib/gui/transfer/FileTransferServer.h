@@ -109,6 +109,7 @@ private:
   bool m_offerClipboard = false;
   bool m_inClipboard = false;
   QString m_inDir;
+  QStringList m_inTops;  ///< 顶层条目（相对路径无 '/'），剪贴板只引用这些
 
   // 进度统计
   qint64 m_totalBytes = 0;

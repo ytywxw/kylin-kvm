@@ -72,6 +72,7 @@ private:
   bool m_outClipboard = false;
   bool m_inClipboard = false;
   QString m_inDir;
+  QStringList m_inTops;  ///< 顶层条目，剪贴板只引用这些
 
   QString m_host;
   quint16 m_port = 0;

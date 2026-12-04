@@ -287,6 +287,7 @@ void FileTransferClient::handleControlLine(const QByteArray &line)
 
   if (type == QLatin1String("drop")) {
     m_saved.clear();
+    m_inTops.clear();
     return;
   }
 
@@ -307,6 +308,8 @@ void FileTransferClient::handleControlLine(const QByteArray &line)
       const auto target = QDir(root).filePath(relative);
       QDir().mkpath(QFileInfo(target).absolutePath());
       path = uniquePath(QFileInfo(target).absolutePath(), QFileInfo(target).fileName());
+      if (!relative.contains(QLatin1Char('/')))
+        m_inTops << path;
     } else {
       path = uniquePath(root, name.isEmpty() ? defaultFileName() : name);
     }
@@ -326,10 +329,16 @@ void FileTransferClient::handleControlLine(const QByteArray &line)
   if (type == QLatin1String("dir")) {
     const auto relative = obj.value(QStringLiteral("p")).toString();
     if (isSafeRelativePath(relative)) {
+      if (obj.value(QStringLiteral("clip")).toBool() && m_inDir.isEmpty()) {
+        m_inClipboard = true;
+        m_inDir = newClipboardDir();
+      }
       const auto root = m_inClipboard && !m_inDir.isEmpty() ? m_inDir : desktopDir();
       const auto made = QDir(root).filePath(relative);
       QDir().mkpath(made);
       m_saved << made;
+      if (!relative.contains(QLatin1Char('/')))
+        m_inTops << made;
     }
     return;
   }
@@ -338,13 +347,16 @@ void FileTransferClient::handleControlLine(const QByteArray &line)
     closeCurrentFile();
     if (!m_saved.isEmpty())
       if (m_inClipboard) {
-        Q_EMIT logMessage(tr("[Info] Received %1 file(s) for clipboard").arg(m_saved.size()));
-        Q_EMIT clipboardFilesReceived(m_saved);
+        Q_EMIT logMessage(tr("[Info] Received %1 item(s) for clipboard").arg(m_saved.size()));
+        const auto rootDir = m_inDir.isEmpty() ? desktopDir() : m_inDir;
+        const auto tops = topLevelPaths(rootDir, m_saved);
+        Q_EMIT clipboardFilesReceived(tops.isEmpty() ? m_saved : tops);
       } else {
         Q_EMIT filesSaved(m_saved);
       }
       m_inClipboard = false;
       m_inDir.clear();
+      m_inTops.clear();
     m_saved.clear();
     m_remaining = 0;
   }
