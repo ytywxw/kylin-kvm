@@ -553,8 +553,11 @@ void MainWindow::setupFileTransfer()
     lastSent = paths;
     lastSentAt = now;
 
-    if (m_transfer->sendToPeer(paths, true))
-      handleLogLine(tr("[Info] Copied %1 item(s), sending to peer for paste").arg(paths.size()));
+    if (m_transfer->sendToPeer(paths, true)) {
+      const auto line = tr("[Info] Copied %1 item(s), sending to peer for paste").arg(paths.size());
+      handleLogLine(line);
+      qInfo("%s", qPrintable(line));
+    }
   });
 
   connect(m_transfer, &FileTransferController::transferProgress, this, [this](qint64 sent, qint64 total) {
@@ -609,6 +612,7 @@ void MainWindow::setupFileTransfer()
     QGuiApplication::clipboard()->setMimeData(mime);
 
     handleLogLine(tr("[Info] %1 file(s) ready to paste").arg(paths.size()));
+    qInfo("clipboard ready: %d item(s), top=%s", int(paths.size()), qPrintable(paths.value(0)));
     if (m_trayIcon) {
       m_trayIcon->showMessage(
           tr("文件可以粘贴了"), tr("对端复制的 %1 个文件已就绪，在文件管理器里 Ctrl+V").arg(paths.size()),
