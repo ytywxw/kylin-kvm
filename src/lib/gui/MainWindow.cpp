@@ -952,6 +952,8 @@ void MainWindow::handleLogLine(const QString &line)
 
   const auto now = QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-ddTHH:mm:ss.zzz"));
   m_logPage->appendLine(QStringLiteral("[%1] %2").arg(now, text));
+  // 同时进文件日志：界面卡片看过就没了，排查时要能翻历史
+  qInfo("%s", qPrintable(text));
 }
 
 void MainWindow::handleUnrecognisedClient(const QString &clientName)
