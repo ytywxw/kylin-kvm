@@ -164,7 +164,9 @@ private:
 
   void serverClientsChanged(const QStringList &clients);
 
-  inline static const auto m_guiSocketName = QStringLiteral("deskflow-gui");
+  inline static const auto m_guiSocketName = QStringLiteral("kylin-kvm-gui");
+  // 旧名字：插件是 peony 加载的，升级后 peony 不重启时还在用旧名连，这里同时监听
+  inline static const auto m_guiLegacySocketName = QStringLiteral("deskflow-gui");
   inline static const auto m_nameRegEx = QRegularExpression(QStringLiteral("^[\\w\\-_\\.]{0,255}$"));
 
   QButtonGroup *m_modeGroup = nullptr;
@@ -177,6 +179,7 @@ private:
   QStringList m_checkedServers;
   QSystemTrayIcon *m_trayIcon = nullptr;
   QLocalServer *m_guiDupeChecker = nullptr;
+  QLocalServer *m_guiLegacyServer = nullptr;
   deskflow::gui::ipc::DaemonIpcClient *m_daemonIpcClient = nullptr;
 
   LogPage *m_logPage;

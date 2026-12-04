@@ -29,7 +29,9 @@
 
 namespace {
 
-constexpr auto kGuiSocket = "deskflow-gui";
+constexpr auto kGuiSocket = "kylin-kvm-gui";
+// 旧版主程序用的名字：升级过渡期两边都试一下
+constexpr auto kGuiSocketLegacy = "deskflow-gui";
 // 右键菜单是同步构建的，这里的等待会直接变成"右键卡顿"，
 // 所以给短一点；主程序没开时最多也就卡 120ms。
 constexpr int kTimeoutMs = 120;
@@ -43,8 +45,12 @@ QString askGui(const QString &request)
 {
   QLocalSocket socket;
   socket.connectToServer(QString::fromLatin1(kGuiSocket));
-  if (!socket.waitForConnected(kTimeoutMs))
-    return {};
+  if (!socket.waitForConnected(kTimeoutMs)) {
+    socket.abort();
+    socket.connectToServer(QString::fromLatin1(kGuiSocketLegacy));
+    if (!socket.waitForConnected(kTimeoutMs))
+      return {};
+  }
 
   socket.write(request.toUtf8());
   socket.write("\n");

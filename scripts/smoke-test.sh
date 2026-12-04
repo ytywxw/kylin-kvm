@@ -59,10 +59,11 @@ fail() {
 
 # 等本地 socket 起来（最多 20 秒）
 for _ in $(seq 1 40); do
-  [ -S /tmp/deskflow-gui ] && break
+  [ -S /tmp/kylin-kvm-gui ] && break
   sleep 0.5
 done
-[ -S /tmp/deskflow-gui ] || fail "主程序没有监听 deskflow-gui"
+[ -S /tmp/kylin-kvm-gui ] || fail "主程序没有监听 kylin-kvm-gui"
+[ -S /tmp/deskflow-gui ] || fail "没有监听旧 socket（旧插件会失效）"
 
 sleep 1
 
@@ -72,7 +73,7 @@ import socket, sys, time
 def ask(req: bytes) -> bytes:
     s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     s.settimeout(3)
-    s.connect("/tmp/deskflow-gui")
+    s.connect("/tmp/kylin-kvm-gui")
     s.sendall(req)
     data = s.recv(200)
     s.close()

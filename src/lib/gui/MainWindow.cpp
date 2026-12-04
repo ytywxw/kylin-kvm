@@ -144,6 +144,7 @@ MainWindow::MainWindow()
       m_coreProcess(m_serverConfig),
       m_trayIcon{new QSystemTrayIcon(this)},
       m_guiDupeChecker{new QLocalServer(this)},
+      m_guiLegacyServer{new QLocalServer(this)},
       m_daemonIpcClient{new ipc::DaemonIpcClient(this)},
       m_logPage{new LogPage(this)},
       m_statusBar{new StatusBar(this)},
@@ -177,6 +178,12 @@ MainWindow::MainWindow()
   // In case of a previous crash remove first
   QLocalServer::removeServer(m_guiSocketName);
   m_guiDupeChecker->listen(m_guiSocketName);
+
+  // 兼容旧插件：同时监听历史 socket 名（升级后 peony 不重启也能用）
+  QLocalServer::removeServer(m_guiLegacySocketName);
+  if (!m_guiLegacyServer->listen(m_guiLegacySocketName)) {
+    handleLogLine(tr("[Warning] Cannot listen on legacy IPC socket: %1").arg(m_guiLegacySocketName));
+  }
 
   setupControls();
   setupUiWiring();
@@ -330,6 +337,7 @@ void MainWindow::connectSlots()
   connect(m_statusBar, &StatusBar::requestShowMyFingerprints, this, &MainWindow::showMyFingerprint);
 
   connect(m_guiDupeChecker, &QLocalServer::newConnection, this, &MainWindow::onGuiSocketConnection);
+  connect(m_guiLegacyServer, &QLocalServer::newConnection, this, &MainWindow::onGuiSocketConnection);
 
   connect(m_networkMonitor, &NetworkMonitor::ipAddressesChanged, this, &MainWindow::updateIpLabel);
 }
