@@ -27,6 +27,7 @@
 #include <QFile>
 #include <QDir>
 #include <QCommandLineParser>
+#include <QLocalServer>
 #include <QLocalSocket>
 #include <QLoggingCategory>
 #include <QMessageBox>
@@ -54,6 +55,10 @@ const static auto kHeader = QStringLiteral("%1: %2\n").arg(kAppName, kPackageVer
 // 首次启动时做一次迁移，避免用户丢失服务端布局与设置。
 
 namespace {
+
+constexpr auto kGuiSocketName = "kylin-kvm-gui";
+constexpr auto kGuiLegacySocketName = "deskflow-gui";
+
 
 /// @brief 把日志同时写到文件：桌面启动的程序 stdout 进不了 journal，
 ///        出问题时完全看不到线索。这里固定落到 ~/.cache/kylin-kvm/logs/。
@@ -86,6 +91,44 @@ void installFileLogger()
       file->flush();
     }
   });
+}
+
+} // namespace
+
+
+namespace {
+
+/// @brief 已存在的实例是否真的活着：连上 IPC socket 问一句 HELLO。
+///        只看共享内存会把"僵尸段"当成运行中，用户那边表现就是
+///        "点了图标没反应 / 启动后无声退出"。
+bool existingInstanceHealthy()
+{
+  for (const auto *name : {kGuiSocketName, kGuiLegacySocketName}) {
+    QLocalSocket socket;
+    socket.connectToServer(QString::fromLatin1(name));
+    if (!socket.waitForConnected(500))
+      continue;
+    socket.write("KVMKVM HELLO\n");
+    socket.flush();
+    if (socket.waitForReadyRead(600)) {
+      const auto reply = QString::fromUtf8(socket.readAll());
+      socket.disconnectFromServer();
+      if (reply.startsWith(QLatin1String("OK")))
+        return true;
+    }
+    socket.disconnectFromServer();
+  }
+  return false;
+}
+
+/// @brief 通知已有实例把窗口拉到前面（用户点第二次图标时的正常行为）
+void raiseExistingWindow(const QString &shmId)
+{
+  QLocalSocket socket;
+  socket.connectToServer(shmId, QLocalSocket::ReadOnly);
+  if (socket.waitForConnected())
+    socket.waitForBytesWritten();
+  socket.disconnectFromServer();
 }
 
 } // namespace
@@ -178,16 +221,25 @@ int main(int argc, char *argv[])
   if (sharedMemory.attach())
     sharedMemory.detach();
 
-  // If we can create 1 byte of SHM we are the only instance
+  // 能创建 1 字节共享内存说明没有别的实例
   if (!sharedMemory.create(1)) {
-    // 已经有一份在跑：只通知它把窗口置顶，不弹任何提示
-    QLocalSocket socket;
-    socket.connectToServer(shmId, QLocalSocket::ReadOnly);
-    if (socket.waitForConnected()) {
-      socket.waitForBytesWritten();
+    // 占着段的实例可能已经死了（被 kill -9、崩溃、或残留）：先确认它应答
+    if (existingInstanceHealthy()) {
+      raiseExistingWindow(shmId);
+      return s_exitDuplicate;
     }
-    socket.disconnectFromServer();
-    return s_exitDuplicate;
+
+    // 僵尸：清掉共享内存段和残留 socket，自己接管
+    qInfo("found stale instance (no IPC response), taking over");
+    if (sharedMemory.attach())
+      sharedMemory.detach();
+    QLocalServer::removeServer(kGuiSocketName);
+    QLocalServer::removeServer(kGuiLegacySocketName);
+
+    if (!sharedMemory.create(1)) {
+      raiseExistingWindow(shmId);
+      return s_exitDuplicate;
+    }
   }
 
   // 统一主题：调色板 + 中文字体 + 样式表（见 gui/theme/kylin.qss）
