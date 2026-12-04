@@ -92,5 +92,14 @@ void ClipboardWatcher::onClipboardChanged()
   if (!paths.isEmpty()) {
     qInfo("clipboard: %d item(s) picked up, first=%s", int(paths.size()), qPrintable(paths.first()));
     Q_EMIT filesCopied(paths);
+    return;
+  }
+
+  // 没识别出文件：把剪贴板实际提供的格式记下来，方便定位"复制了但没反应"
+  static qint64 lastReported = 0;
+  const auto now = QDateTime::currentMSecsSinceEpoch();
+  if (now - lastReported > 3000) {
+    lastReported = now;
+    qInfo("clipboard: no file recognized, formats=[%s]", qPrintable(mime->formats().join(QLatin1Char(','))));
   }
 }
