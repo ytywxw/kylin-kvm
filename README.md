@@ -105,7 +105,7 @@ scripts/smoke-test.sh
 `1.27.0+kylin1` = 上游版本 `1.27.0` + 本地修订 `1`。
 
 - 上游数字在 `CMakeLists.txt`（`DESKFLOW_VERSION_*`），跟上游 release 改；
-- 本地修订在 `CMakeLists.txt` 的 `KYLIN_REV`，每次本地发版 +1；
+- 本地修订在 `CMakeLists.txt` 的 `KYLIN_REV`，**只在正式发版时 +1**（开发期间的构建沿用同一版本号）；
 - 关于窗口、日志首行、`--version` 显示完整版本；deb 包版本同样是完整版本。
 
 ## 已知限制

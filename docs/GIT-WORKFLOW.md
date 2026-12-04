@@ -32,7 +32,9 @@ scripts/smoke-test.sh              # 必跑
 ## 版本号
 
 - `CMakeLists.txt` 的 `DESKFLOW_VERSION_MAJOR/MINOR/PATCH` = **上游版本**（当前 1.27.0）；
-- `CMakeLists.txt` 的 `KYLIN_REV` = 本地修订号（当前 1），每次本地发版 +1；
+- `CMakeLists.txt` 的 `KYLIN_REV` = 本地修订号（当前 1）；
+  **开发期间固定不变**，只有正式发版才 +1——否则每次测试都生成一个新版本号，
+  既污染包列表，也让"第一个发布版"无从确认；
 - deb 包版本 = `1.27.0+kylin1`，由 `scripts/build-native.sh` 拼；
 - 程序内显示 `kPackageVersion`（关于窗口 / 日志首行 / `--version`）。
 
