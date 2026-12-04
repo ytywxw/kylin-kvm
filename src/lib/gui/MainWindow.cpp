@@ -596,21 +596,12 @@ void MainWindow::setupFileTransfer()
       handleLogLine(
           tr("[Info] Sent %1 file(s), %2 MB in %3 s").arg(fileCount).arg(mb, 0, 'f', 1).arg(elapsedMs / 1000.0, 0, 'f', 1)
       );
-      if (m_trayIcon) {
-        m_trayIcon->showMessage(
-            tr("文件已发送"), tr("已发送 %1 个文件（%2 MB）").arg(fileCount).arg(mb, 0, 'f', 1),
-            QSystemTrayIcon::Information, 4000
-        );
-      }
+      // 文件收发不弹托盘提示：图标和提示文字保持默认即可
     } else {
       handleLogLine(
           tr("[Warning] Sending was interrupted after %1 MB").arg(mb, 0, 'f', 1)
       );
-      if (m_trayIcon) {
-        m_trayIcon->showMessage(
-            tr("文件发送中断"), tr("已发送 %1 MB 后连接断开").arg(mb, 0, 'f', 1), QSystemTrayIcon::Warning, 5000
-        );
-      }
+
     }
   });
   // 对端"复制"的文件已落地到暂存目录：写进本机剪贴板，用户直接 Ctrl+V 即可粘贴
@@ -633,21 +624,12 @@ void MainWindow::setupFileTransfer()
 
     handleLogLine(tr("[Info] %1 file(s) ready to paste").arg(paths.size()));
     qInfo("clipboard ready: %d item(s), top=%s", int(paths.size()), qPrintable(paths.value(0)));
-    if (m_trayIcon) {
-      m_trayIcon->showMessage(
-          tr("文件可以粘贴了"), tr("对端复制的 %1 个文件已就绪，在文件管理器里 Ctrl+V").arg(paths.size()),
-          QSystemTrayIcon::Information, 4000
-      );
-    }
+
   });
 
   connect(m_transfer, &FileTransferController::filesReceived, this, [this](const QStringList &paths) {
     handleLogLine(tr("[Info] Received %1 file(s) to Desktop").arg(paths.size()));
-    if (m_trayIcon) {
-      m_trayIcon->showMessage(
-          tr("文件已接收"), tr("已复制 %1 个文件到桌面").arg(paths.size()), QSystemTrayIcon::Information, 4000
-      );
-    }
+
   });
 }
 
