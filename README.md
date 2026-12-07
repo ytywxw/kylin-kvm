@@ -52,7 +52,35 @@ sudo apt -f install
 | 键鼠 | 24800 | 设置页「端口」 |
 | 文件传输 | 24801 | 设置页「文件传输端口」（`core/transferPort`） |
 
-两端填相同端口即可；跨网段/防火墙场景需要同时放行两个端口。
+两端填相同端口即可。
+
+### 要不要放行端口
+
+**同网段、防火墙宽松时不用管**，装完就能用。以下情况才需要手动放行：
+对端防火墙默认拒绝入站（`ufw` 严格模式 / `firewalld` 未开端口），或者跨网段、中间有 ACL。
+
+```bash
+# ufw（麒麟桌面默认装的是这个）
+sudo ufw allow 24800/tcp
+sudo ufw allow 24801/tcp
+
+# firewalld
+sudo firewall-cmd --permanent --add-port=24800/tcp --add-port=24801/tcp
+sudo firewall-cmd --reload
+
+# 纯 iptables
+sudo iptables -I INPUT -p tcp --dport 24800 -j ACCEPT
+sudo iptables -I INPUT -p tcp --dport 24801 -j ACCEPT
+```
+
+### 连不上时先看报错类型
+
+| 日志里的报错 | 含义 | 该查什么 |
+|---|---|---|
+| `Connection refused`（拒绝连接） | 端口上没有程序在监听 | 本机服务是否启动、是否被残留进程占了端口 |
+| `Connection timed out`（超时，要等几秒） | 包被丢弃，没有任何回应 | 防火墙、路由、安全组 |
+
+两种情况的处理方式完全不同，先分清再动手。日志在 `~/.cache/kylin-kvm/logs/kylin-kvm.log`。
 
 ## 构建
 

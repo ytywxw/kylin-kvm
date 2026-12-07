@@ -212,7 +212,12 @@ void FileTransferServer::consumeIncoming()
           continue;
         }
       }
+      // 名字是握手包里才带来的：刚连上时 peerName 还是空的，
+      // 控制器那一侧会直接 return，结果"对端名→IP"永远登记不上（布局页显示未连接）。
+      // 这里补发一次，让上层拿到完整信息。
       m_peerName = obj.value(QStringLiteral("name")).toString();
+      Q_EMIT peerChanged(true);
+      Q_EMIT logMessage(tr("[Info] Peer identified: %1 (%2)").arg(m_peerName, m_peerAddress));
       continue;
     }
 

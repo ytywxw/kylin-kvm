@@ -47,6 +47,9 @@
 #include <QCloseEvent>
 #include <QComboBox>
 #include <QLineEdit>
+#include <QKeyEvent>
+
+#include <utility>
 #include <QLocalServer>
 #include <QLocalSocket>
 #include <QListWidget>
@@ -173,6 +176,16 @@ MainWindow::MainWindow()
   m_actionStartCore->setMenuRole(QAction::NoRole);
   m_actionStopCore->setMenuRole(QAction::NoRole);
   m_actionTrayQuit->setMenuRole(QAction::NoRole);
+
+  // TLS 加密与"需要客户端证书"不再提供开关，始终开启。
+  // 旧配置里可能残留 false，这里纠正一次并把界面上的联动一起收口。
+  if (!Settings::value(Settings::Security::TlsEnabled).toBool() ||
+      !Settings::value(Settings::Security::CheckPeers).toBool()) {
+    Settings::setValue(Settings::Security::TlsEnabled, true);
+    Settings::setValue(Settings::Security::CheckPeers, true);
+    Settings::save();
+    handleLogLine(tr("[Info] TLS 与客户端证书校验已强制开启（不再提供开关）"));
+  }
 
   // Setup the Instance Checking
   // In case of a previous crash remove first
@@ -1056,6 +1069,17 @@ bool MainWindow::maybeHideToTray()
   return true;
 }
 
+void MainWindow::keyPressEvent(QKeyEvent *event)
+{
+  // Esc 关闭主窗口（和点标题栏关闭一致：收进托盘，不结束进程）
+  if (event->key() == Qt::Key_Escape && !(event->modifiers() & ~Qt::KeypadModifier)) {
+    close();
+    event->accept();
+    return;
+  }
+  QMainWindow::keyPressEvent(event);
+}
+
 void MainWindow::closeEvent(QCloseEvent *event)
 {
   // 关窗口 = 收进托盘；只有菜单里的「退出」才真正结束进程
@@ -1233,9 +1257,57 @@ void MainWindow::openScreenLayout()
   if (!localIp.isEmpty())
     knownIps.insert(m_serverConfig.getServerName(), localIp);
 
+  // 注意：客户端报上来的名字是它的主机名（比如 "kylin-pc"），
+  // 而布局里这一屏可能叫 "fn"，两边对不上——所以按名字查经常查不到，
+  // 色块就显示"未连接"。这里按"名字 → 别名 → 单客户端直接对应"三级匹配。
   knownIps.insert(m_clientIps);
-  if (m_transfer)
-    knownIps.insert(m_transfer->peerAddresses());
+
+  const auto peers = m_transfer ? m_transfer->peerAddresses() : QHash<QString, QString>();
+  const auto &computers = std::as_const(m_serverConfig).computers();
+
+  for (const auto &computer : computers) {
+    if (computer.isServer())
+      continue;
+    if (peers.contains(computer.name())) {
+      knownIps.insert(computer.name(), peers.value(computer.name()));
+      continue;
+    }
+    for (const auto &alias : computer.aliases()) {
+      if (peers.contains(alias)) {
+        knownIps.insert(computer.name(), peers.value(alias));
+        break;
+      }
+    }
+  }
+
+  // 兜底：只连了一台客户端、布局里也只剩一屏没有地址时，直接对应上
+  QStringList emptyScreens;
+  for (const auto &computer : computers) {
+    if (!computer.isServer() && !knownIps.contains(computer.name()))
+      emptyScreens << computer.name();
+  }
+  if (emptyScreens.size() == 1 && peers.size() == 1) {
+    knownIps.insert(emptyScreens.first(), peers.cbegin().value());
+    qInfo("screen layout: %s <- %s（按名字没匹配上，单客户端直接对应）",
+          qPrintable(emptyScreens.first()), qPrintable(peers.cbegin().value()));
+  }
+
+  // 排查用：把参与匹配的三份数据都记下来，缺哪一份一眼就能看出来
+  {
+    QStringList names;
+    for (const auto &computer : computers)
+      names << QStringLiteral("%1%2").arg(computer.name(), computer.isServer() ? QStringLiteral("(server)") : QString());
+    QStringList ipPairs;
+    for (auto it = knownIps.cbegin(); it != knownIps.cend(); ++it)
+      ipPairs << it.key() + QStringLiteral("=") + it.value();
+    QStringList peerPairs;
+    for (auto it = peers.cbegin(); it != peers.cend(); ++it)
+      peerPairs << it.key() + QStringLiteral("=") + it.value();
+    qInfo(
+        "screen layout: screens=[%s] knownIps=[%s] peers=[%s]", qPrintable(names.join(QLatin1Char(','))),
+        qPrintable(ipPairs.join(QLatin1Char(','))), qPrintable(peerPairs.join(QLatin1Char(',')))
+    );
+  }
 
   ScreenLayoutDialog dialog(this, m_serverConfig, knownIps);
   // 拖动即写回配置：窗口开着的时候就重启 core 让新布局生效

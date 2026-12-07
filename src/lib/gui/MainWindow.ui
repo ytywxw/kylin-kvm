@@ -426,7 +426,7 @@
     <item>
      <widget class="QFrame" name="logCard">
       <property name="class" stdset="0">
-       <string notr="true">card</string>
+       <string notr="true">modeCard</string>
       </property>
       <property name="frameShape">
        <enum>QFrame::Shape::NoFrame</enum>

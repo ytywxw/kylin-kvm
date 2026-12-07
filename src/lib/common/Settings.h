@@ -60,6 +60,8 @@ public:
     inline static const auto ComputerName = QStringLiteral("core/computerName");
     inline static const auto Display = QStringLiteral("core/display");
     inline static const auto Language = QStringLiteral("core/language");
+    // 开机自启（默认开）。关闭时写一个 user 级 Hidden=true 覆盖项，不动 /etc
+    inline static const auto AutoStart = QStringLiteral("core/autoStart");
     inline static const auto EnableEnterCommand = QStringLiteral("core/enableEnterCommand");
     inline static const auto ComputerEnterCommand = QStringLiteral("core/enterCommand");
     inline static const auto EnableExitCommand = QStringLiteral("core/enableExitCommand");

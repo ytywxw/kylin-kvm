@@ -79,7 +79,10 @@ void installFileLogger()
       return;
   }
 
-  qInstallMessageHandler([](QtMsgType type, const QMessageLogContext &, const QString &msg) {
+  // 关键：这里必须链式安装。应用后面还会装自己的 handler（负责界面的日志卡片），
+  // 直接覆盖会导致"文件日志只记到启动那一行"。
+  static QtMessageHandler s_previous = nullptr;
+  s_previous = qInstallMessageHandler([](QtMsgType type, const QMessageLogContext &ctx, const QString &msg) {
     const auto level = type == QtDebugMsg ? "DEBUG" : type == QtInfoMsg ? "INFO"
                        : type == QtWarningMsg ? "WARN" : type == QtCriticalMsg ? "ERROR" : "FATAL";
     const auto line =
@@ -90,6 +93,8 @@ void installFileLogger()
       file->write(line.toUtf8());
       file->flush();
     }
+    if (s_previous)
+      s_previous(type, ctx, msg);
   });
 }
 
@@ -158,8 +163,6 @@ int main(int argc, char *argv[])
     }
   }
 
-  installFileLogger();
-  qInfo("=== %s %s starting (pid %d) ===", kAppName, kPackageVersion, int(QCoreApplication::applicationPid()));
 
   QCoreApplication::setApplicationName(kAppName);
   QCoreApplication::setOrganizationName(kAppName);
@@ -249,6 +252,11 @@ int main(int argc, char *argv[])
   updateIconTheme();
 
   qInstallMessageHandler(deskflow::gui::messages::messageHandler);
+
+  // 再挂一层文件日志（内部会转给上面的界面 handler），
+  // 这样界面和 ~/.cache/kylin-kvm/logs/kylin-kvm.log 都有完整记录
+  installFileLogger();
+  qInfo("=== %s %s starting (pid %d) ===", kAppName, kPackageVersion, int(QCoreApplication::applicationPid()));
   qInfo("%s v%s", kAppName, kPackageVersion);
 
 #if defined(Q_OS_MACOS)

@@ -7,6 +7,9 @@
  */
 
 #include "SettingsDialog.h"
+
+#include <QDir>
+#include <QFile>
 #include "ui_SettingsDialog.h"
 
 #include "widgets/TitleBar.h"
@@ -89,9 +92,7 @@ void SettingsDialog::initConnections() const
   connect(ui->sbPort, &QSpinBox::valueChanged, this, &SettingsDialog::applyNow);
   connect(ui->sbTransferPort, &QSpinBox::valueChanged, this, &SettingsDialog::applyNow);
   connect(ui->comboInterface, &QComboBox::currentIndexChanged, this, &SettingsDialog::applyNow);
-  connect(ui->groupSecurity, &QCheckBox::toggled, this, &SettingsDialog::applyNow);
-  connect(ui->groupSecurity, &QCheckBox::toggled, this, &SettingsDialog::updateTlsControlsEnabled);
-  connect(ui->cbRequireClientCert, &QCheckBox::toggled, this, &SettingsDialog::applyNow);
+  connect(ui->cbAutoStart, &QCheckBox::toggled, this, &SettingsDialog::applyNow);
 }
 
 void SettingsDialog::loadFromConfig()
@@ -99,8 +100,7 @@ void SettingsDialog::loadFromConfig()
   QSignalBlocker portBlocker(ui->sbPort);
   QSignalBlocker transferPortBlocker(ui->sbTransferPort);
   QSignalBlocker interfaceBlocker(ui->comboInterface);
-  QSignalBlocker tlsBlocker(ui->groupSecurity);
-  QSignalBlocker peerBlocker(ui->cbRequireClientCert);
+  QSignalBlocker autoStartBlocker(ui->cbAutoStart);
 
   ui->sbPort->setValue(Settings::value(Settings::Core::Port).toInt());
   const auto transferPort = Settings::value(Settings::Core::TransferPort).toInt();
@@ -110,11 +110,37 @@ void SettingsDialog::loadFromConfig()
   const int interfaceIndex = ui->comboInterface->findData(interface);
   ui->comboInterface->setCurrentIndex(interfaceIndex < 0 ? 0 : interfaceIndex);
 
-  ui->groupSecurity->setChecked(Settings::value(Settings::Security::TlsEnabled).toBool());
-  ui->cbRequireClientCert->setChecked(Settings::value(Settings::Security::CheckPeers).toBool());
+  // 默认开启：读不到配置时当作勾选（包里本来就装了 /etc/xdg 自启项）
+  const auto autoStartValue = Settings::value(Settings::Core::AutoStart);
+  ui->cbAutoStart->setChecked(autoStartValue.isValid() ? autoStartValue.toBool() : true);
 
-  updateTlsControlsEnabled();
   initConnections();
+}
+
+/// @brief 开机自启：系统级条目在 /etc/xdg/autostart，用户要关就在
+///        ~/.config/autostart 里放一个 Hidden=true 的覆盖项（XDG 标准做法）
+static void applyAutoStart(bool enabled)
+{
+  const auto dir = QDir(QDir::homePath()).filePath(QStringLiteral(".config/autostart"));
+  const auto path = QDir(dir).filePath(QStringLiteral("kylin-kvm.desktop"));
+
+  if (enabled) {
+    if (QFile::exists(path))
+      QFile::remove(path);
+    return;
+  }
+
+  QDir().mkpath(dir);
+  QFile file(path);
+  if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate))
+    return;
+  file.write("[Desktop Entry]\n"
+             "Type=Application\n"
+             "Name=麒麟跨屏键鼠\n"
+             "Exec=/opt/kylin-kvm/bin/kylin-kvm --tray\n"
+             "X-GNOME-Autostart-enabled=false\n"
+             "Hidden=true\n");
+  file.close();
 }
 
 void SettingsDialog::applyNow()
@@ -122,14 +148,10 @@ void SettingsDialog::applyNow()
   Settings::setValue(Settings::Core::Port, ui->sbPort->value());
   Settings::setValue(Settings::Core::TransferPort, ui->sbTransferPort->value());
   Settings::setValue(Settings::Core::Interface, ui->comboInterface->currentData());
-  Settings::setValue(Settings::Security::TlsEnabled, ui->groupSecurity->isChecked());
-  Settings::setValue(Settings::Security::CheckPeers, ui->cbRequireClientCert->isChecked());
+  Settings::setValue(Settings::Core::AutoStart, ui->cbAutoStart->isChecked());
+  applyAutoStart(ui->cbAutoStart->isChecked());
   Settings::save();
 
   m_applyTimer->start();
 }
 
-void SettingsDialog::updateTlsControlsEnabled()
-{
-  ui->cbRequireClientCert->setEnabled(ui->groupSecurity->isChecked());
-}
