@@ -10,8 +10,10 @@
 
 LogPage::LogPage(QWidget *parent) : QWidget(parent), m_textLog{new LogWidget(this)}
 {
+  // 卡片（含标题）在 MainWindow.ui 的 logCard 里，这里只放文本，
+  // 不要再套一层边框，否则会变成"卡片套卡片"、标题被挤到边框外。
   auto layout = new QVBoxLayout(this);
-  layout->setContentsMargins(12, 12, 12, 8);
+  layout->setContentsMargins(14, 6, 14, 10);
   layout->setSpacing(0);
   layout->addWidget(m_textLog, 1);
 

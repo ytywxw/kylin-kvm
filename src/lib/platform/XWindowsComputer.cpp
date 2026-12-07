@@ -281,7 +281,9 @@ bool XWindowsComputer::canLeave()
   XMapRaised(m_display, m_window);
 
   // see if grabbing the mouse and keyboard, if primary, is possible
-  return !(m_isPrimary && !grabMouseAndKeyboard());
+  const auto ok = !(m_isPrimary && !grabMouseAndKeyboard());
+  LOG_INFO("canLeave: primary=%d grab=%s", m_isPrimary ? 1 : 0, ok ? "ok" : "FAILED");
+  return ok;
 }
 
 void XWindowsComputer::leave()
@@ -305,6 +307,8 @@ void XWindowsComputer::leave()
 
   // grab the mouse and keyboard, if primary and possible
   if (m_isPrimary && !grabMouseAndKeyboard()) {
+    // 抓不到键盘就直接放行的话，本机窗管会继续收到按键（Win 键两边弹菜单就是这个）
+    LOG_ERR("leave: failed to grab keyboard, keys will still reach the local session");
     XUnmapWindow(m_display, m_window);
   }
 
@@ -1861,15 +1865,15 @@ bool XWindowsComputer::grabMouseAndKeyboard()
       result = XGrabKeyboard(m_display, m_window, True, GrabModeAsync, GrabModeAsync, CurrentTime);
       assert(result != GrabNotViewable);
       if (result != GrabSuccess) {
-        LOG_VERBOSE("waiting to grab keyboard");
+        LOG_INFO("waiting to grab keyboard (result=%d)", result);
         Arch::sleep(0.05);
         if (timer.getTime() >= s_timeout) {
-          LOG_VERBOSE("grab keyboard timed out");
+          LOG_ERR("grab keyboard timed out");
           return false;
         }
       }
     } while (result != GrabSuccess);
-    LOG_VERBOSE("grabbed keyboard");
+    LOG_INFO("grabbed keyboard");
 
     // now the mouse --- use event_mask to get EnterNotify, LeaveNotify events
     result =
@@ -1878,7 +1882,7 @@ bool XWindowsComputer::grabMouseAndKeyboard()
     if (result != GrabSuccess) {
       // back off to avoid grab deadlock
       XUngrabKeyboard(m_display, CurrentTime);
-      LOG_VERBOSE("ungrabbed keyboard, waiting to grab pointer");
+      LOG_WARN("ungrabbed keyboard, waiting to grab pointer");
       Arch::sleep(0.05);
       if (timer.getTime() >= s_timeout) {
         LOG_VERBOSE("grab pointer timed out");
@@ -1887,7 +1891,7 @@ bool XWindowsComputer::grabMouseAndKeyboard()
     }
   } while (result != GrabSuccess);
 
-  LOG_VERBOSE("grabbed pointer and keyboard");
+  LOG_INFO("grabbed pointer and keyboard");
   return true;
 }
 

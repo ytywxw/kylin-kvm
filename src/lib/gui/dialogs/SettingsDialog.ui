@@ -176,16 +176,12 @@
          <number>24</number>
         </property>
         <item>
-         <widget class="QCheckBox" name="groupSecurity">
+         <widget class="QCheckBox" name="cbAutoStart">
           <property name="text">
-           <string>启用 TLS 加密</string>
+           <string>开机自动启动</string>
           </property>
-         </widget>
-        </item>
-        <item>
-         <widget class="QCheckBox" name="cbRequireClientCert">
-          <property name="text">
-           <string>需要客户端证书</string>
+          <property name="checked">
+           <bool>true</bool>
           </property>
          </widget>
         </item>

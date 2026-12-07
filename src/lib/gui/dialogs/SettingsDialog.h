@@ -37,7 +37,6 @@ private:
   void initConnections() const;
   void loadFromConfig();
   void applyNow();
-  void updateTlsControlsEnabled();
 
   std::unique_ptr<Ui::SettingsDialog> ui;
   const ServerConfig &m_serverConfig;
